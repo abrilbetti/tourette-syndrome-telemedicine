@@ -4,10 +4,13 @@
          xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
     <modelVersion>4.0.0</modelVersion>
 
+
     <groupId>org.tourette</groupId>
     <artifactId>tourette-telemedicine</artifactId>
     <version>1.0-SNAPSHOT</version>
+    <!-- pom parent -->
     <packaging>pom</packaging>
+    <name>Tourette Telemedicine</name>
 
     <modules>
         <module>common</module>
@@ -17,24 +20,77 @@
     </modules>
 
     <properties>
-        <maven.compiler.source>25</maven.compiler.source>
-        <maven.compiler.target>25</maven.compiler.target>
+        <!-- Java version -->
+        <maven.compiler.release>25</maven.compiler.release>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
+
+        <!-- Library versions, defined only one time for the whole project -->
+        <junit.version>5.10.2</junit.version>
+        <flatlaf.version>3.5.4</flatlaf.version>
+        <jfreechart.version>1.5.5</jfreechart.version>
+        <jserialcomm.version>2.11.2</jserialcomm.version>
+        <bluecove.version>2.1.1</bluecove.version>
     </properties>
 
-    <!-- every module gets JUnit -->
+    <!--
+        Versions offered to the modules. A module only receives a library if it
+        declares it, and then it declares it WITHOUT a version: the version comes from here.
+        This guarantees the three applications never use different versions.
+    -->
+    <dependencyManagement>
+        <dependencies>
+            <dependency>
+                <groupId>org.tourette</groupId>
+                <artifactId>common</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <!-- Swing -->
+            <dependency>
+                <groupId>com.formdev</groupId>
+                <artifactId>flatlaf</artifactId>
+                <version>${flatlaf.version}</version>
+            </dependency>
+            <!-- Charts for Swing: ECG/EMG signal plots -->
+            <dependency>
+                <groupId>org.jfree</groupId>
+                <artifactId>jfreechart</artifactId>
+                <version>${jfreechart.version}</version>
+            </dependency>
+            <!-- BITalino over a serial port: macOS (and Linux) -->
+            <dependency>
+                <groupId>com.fazecast</groupId>
+                <artifactId>jSerialComm</artifactId>
+                <version>${jserialcomm.version}</version>
+            </dependency>
+            <!-- BITalino over Bluetooth with BlueCove -->
+            <dependency>
+                <groupId>io.ultreia</groupId>
+                <artifactId>bluecove</artifactId>
+                <version>${bluecove.version}</version>
+            </dependency>
+        </dependencies>
+    </dependencyManagement>
+
+    <!-- Dependencies inherited by EVERY module -->
     <dependencies>
+        <!-- JUnit 5 for unit tests -->
         <dependency>
             <groupId>org.junit.jupiter</groupId>
             <artifactId>junit-jupiter</artifactId>
-            <version>5.10.2</version>
+            <version>${junit.version}</version>
             <scope>test</scope>
         </dependency>
     </dependencies>
 
     <build>
+        <!-- Plugin versions -->
         <pluginManagement>
             <plugins>
+                <plugin>
+                    <groupId>org.apache.maven.plugins</groupId>
+                    <artifactId>maven-compiler-plugin</artifactId>
+                    <version>3.14.1</version>
+                </plugin>
                 <plugin>
                     <groupId>org.apache.maven.plugins</groupId>
                     <artifactId>maven-surefire-plugin</artifactId>

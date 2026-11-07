@@ -4,6 +4,7 @@
          xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
     <modelVersion>4.0.0</modelVersion>
 
+    <!--  library versions from the parent -->
     <parent>
         <groupId>org.tourette</groupId>
         <artifactId>tourette-telemedicine</artifactId>
@@ -11,17 +12,30 @@
     </parent>
 
     <artifactId>patient-client</artifactId>
+    <name>Patient Client</name>
 
     <dependencies>
         <dependency>
             <groupId>org.tourette</groupId>
             <artifactId>common</artifactId>
-            <version>${project.version}</version>
         </dependency>
+        <!-- Swing GUI -->
+        <dependency>
+            <groupId>com.formdev</groupId>
+            <artifactId>flatlaf</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.jfree</groupId>
+            <artifactId>jfreechart</artifactId>
+        </dependency>
+        <!-- BITalino connection for serial port (macOS) and BlueCove (Windows) -->
         <dependency>
             <groupId>com.fazecast</groupId>
             <artifactId>jSerialComm</artifactId>
-            <version>2.11.0</version>
+        </dependency>
+        <dependency>
+            <groupId>io.ultreia</groupId>
+            <artifactId>bluecove</artifactId>
         </dependency>
     </dependencies>
 </project>

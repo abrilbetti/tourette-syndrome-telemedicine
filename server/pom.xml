@@ -4,6 +4,7 @@
          xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
     <modelVersion>4.0.0</modelVersion>
 
+    <!-- library versions from the parent -->
     <parent>
         <groupId>org.tourette</groupId>
         <artifactId>tourette-telemedicine</artifactId>
@@ -11,12 +12,12 @@
     </parent>
 
     <artifactId>server</artifactId>
+    <name>Hospital Server</name>
 
     <dependencies>
         <dependency>
             <groupId>org.tourette</groupId>
             <artifactId>common</artifactId>
-            <version>${project.version}</version>
         </dependency>
     </dependencies>
 </project>
