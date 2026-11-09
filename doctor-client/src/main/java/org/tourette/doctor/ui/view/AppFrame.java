@@ -1,4 +1,6 @@
-package org.tourette.doctor.ui;
+package org.tourette.doctor.ui.view;
+
+import org.tourette.doctor.ui.DoctorActions;
 
 import javax.swing.*;
 import java.awt.*;
@@ -27,7 +29,11 @@ public class AppFrame extends JFrame {
         LoginPanel loginPanel = new LoginPanel(doctorActions);
         containerPanel.add(loginPanel, "LOGIN");
 
-        // We add the RegisterPersonalPanel as a "card"
+        // We add the RegistrationAccountPanel as a "card"
+        RegistrationAccountPanel registrationAccountPanel = new RegistrationAccountPanel(doctorActions);
+        containerPanel.add(registrationAccountPanel, "REGISTRATION_ACCOUNT");
+
+        // We add the  RegistrationPersonalInfoPanel as a "card"
         RegistrationPersonalInfoPanel registrationPersonalInfoPanel = new RegistrationPersonalInfoPanel(doctorActions);
         containerPanel.add(registrationPersonalInfoPanel, "REGISTRATION_PERSONAL");
 

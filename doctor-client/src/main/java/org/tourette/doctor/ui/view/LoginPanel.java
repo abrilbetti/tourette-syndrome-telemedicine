@@ -1,4 +1,6 @@
-package org.tourette.doctor.ui;
+package org.tourette.doctor.ui.view;
+
+import org.tourette.doctor.ui.DoctorActions;
 
 import javax.swing.*;
 import java.awt.*;
@@ -6,6 +8,7 @@ import java.awt.event.ActionEvent;
 import java.awt.event.ActionListener;
 
 public class LoginPanel extends JPanel {
+
     private JTextField usernameField;
     private JPasswordField passwordField;
     private JButton loginButton;
@@ -239,7 +242,7 @@ public class LoginPanel extends JPanel {
                 } else if(o == registerButton){
                     // TODO redirect the flow to the registration page
                     //JOptionPane.showMessageDialog(LoginPanel.this, "Redirecting to registration...");
-                    doctorActions.showRegistrationPersonalInfoScreen(); // Redirects from login to registration when the Register button is clicked
+                    doctorActions.showRegistrationAccountScreen(); // Redirects from login to registration when the Register button is clicked
                 }
             }
         };

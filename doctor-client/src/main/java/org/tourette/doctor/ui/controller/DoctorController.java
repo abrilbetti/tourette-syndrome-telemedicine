@@ -1,6 +1,6 @@
-package org.tourette.doctor.network;
+package org.tourette.doctor.ui.controller;
 
-import org.tourette.doctor.ui.AppFrame;
+import org.tourette.doctor.ui.view.AppFrame;
 import org.tourette.doctor.ui.DoctorActions;
 
 import javax.swing.*;
@@ -38,6 +38,14 @@ public class DoctorController implements DoctorActions {
             appFrame.showScreen("REGISTRATION_PERSONAL");
         }
     }
+
+    @Override
+    public void showRegistrationAccountScreen(){
+        if (appFrame != null) {
+            appFrame.showScreen("REGISTRATION_ACCOUNT");
+        }
+    }
+
 
     @Override
     public void registerDoctor(String name, String surname, String specialty, String gender){

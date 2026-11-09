@@ -1,19 +1,19 @@
-package org.tourette.doctor.ui;
+package org.tourette.doctor.ui.view;
 
-import org.tourette.common.Gender;
-import org.tourette.doctor.model.Specialty;
+import org.tourette.common.Role;
+import org.tourette.doctor.ui.DoctorActions;
 
 import javax.swing.*;
 import java.awt.*;
 import java.awt.event.ActionEvent;
 import java.awt.event.ActionListener;
 
-public class RegistrationPersonalInfoPanel extends JPanel {
-    private JTextField nameField;
-    private JTextField surnameField;
-    // Both Specialty and Gender are enums and will be displayed as drop down menus
-    private JComboBox<Specialty> specialtyComboBox;
-    private JComboBox<Gender> genderComboBox;
+
+public class RegistrationAccountPanel extends JPanel{
+    private JTextField usernameField;
+    private JPasswordField passwordField;
+    private JPasswordField confirmPasswordField;
+    private JComboBox<Role> roleComboBox;
     private JButton nextButton;
     private JButton backButton;
 
@@ -25,7 +25,7 @@ public class RegistrationPersonalInfoPanel extends JPanel {
     private final Color ACCENT_BLUE = new Color(29, 138, 201);  // Bright teal-blue
     private final Color BG_COLOR = new Color(245, 247, 250);    // Soft gray-blue
 
-    public RegistrationPersonalInfoPanel(DoctorActions doctorActions) {
+    public RegistrationAccountPanel(DoctorActions doctorActions) {
         this.doctorActions = doctorActions;
 
         setLayout(new GridBagLayout());
@@ -41,17 +41,17 @@ public class RegistrationPersonalInfoPanel extends JPanel {
         // Set the Panel Title
         setPanelTitle(constraints, 0, row++, 2);
 
-        // Set the Name Field
-        setNameField(constraints, row++);
+        // Set the username Label & Field
+        setUsernameField(constraints, 0, row++, 1);
 
-        // Set the Surname Field
-        setSurnameField(constraints, row++);
+        // Set the password Label & Field
+        setPasswordField(constraints, 0, row++, 1);
 
-        // Set the Specialty Dropdown
-        setSpecialtyField(constraints, row++);
+        // Set the password Label & Field
+        setConfirmPasswordField(constraints, 0, row++, 1);
 
-        // Set the Gender Dropdown
-        setGenderField(constraints, row++);
+        // Set the role
+        setRoleField(constraints, row++);
 
         // Set the Navigation Buttons (Back & Next)
         setNavigationButtons(constraints, row++);
@@ -97,72 +97,77 @@ public class RegistrationPersonalInfoPanel extends JPanel {
         constraints.gridwidth = gridwidth;
         constraints.anchor = GridBagConstraints.CENTER;
 
-        JLabel titleLabel = new JLabel("Doctor Registration (1/2)", SwingConstants.CENTER);
+        JLabel titleLabel = new JLabel("Registration (1/2)", SwingConstants.CENTER);
         titleLabel.setFont(new Font("Arial", Font.BOLD, 18));
         titleLabel.setForeground(PRIMARY_BLUE);
         add(titleLabel, constraints);
     }
 
-    private void setNameField(GridBagConstraints constraints, int currentRow) {
-        constraints.gridwidth = 1;
+    private void setUsernameField(GridBagConstraints constraints, int gridx, int gridy, int gridwidth){
+        constraints.gridx = gridx;
+        constraints.gridy = gridy;
+        constraints.gridwidth = gridwidth;
 
-        constraints.gridx = 0;
-        constraints.gridy = currentRow;
-        JLabel nameLabel = new JLabel("Name:");
-        nameLabel.setForeground(PRIMARY_BLUE);
-        nameLabel.setFont(new Font("Arial", Font.BOLD, 12));
-        add(nameLabel, constraints);
+        // Set the username Label
+        JLabel userLabel = new JLabel("Username:");
+        userLabel.setForeground(PRIMARY_BLUE);
+        userLabel.setFont(new Font("Arial", Font.BOLD, 12));
+        add(userLabel, constraints);
 
+        // Username field
         constraints.gridx = 1;
-        nameField = new JTextField(15);
-        add(nameField, constraints);
+        usernameField = new JTextField(15);
+        add(usernameField, constraints);
     }
 
-    private void setSurnameField(GridBagConstraints constraints, int currentRow) {
-        constraints.gridwidth = 1;
+    private void setPasswordField(GridBagConstraints constraints, int gridx, int gridy, int gridwidth){
+        constraints.gridx = gridx;
+        constraints.gridy = gridy;
+        constraints.gridwidth = gridwidth;
 
-        constraints.gridx = 0;
-        constraints.gridy = currentRow;
-        JLabel surnameLabel = new JLabel("Surname:");
-        surnameLabel.setForeground(PRIMARY_BLUE);
-        surnameLabel.setFont(new Font("Arial", Font.BOLD, 12));
-        add(surnameLabel, constraints);
+        // Set the username label
+        JLabel passwordLabel = new JLabel("Password:");
+        passwordLabel.setForeground(PRIMARY_BLUE);
+        passwordLabel.setFont(new Font("Arial", Font.BOLD, 12));
+        add(passwordLabel, constraints);
 
+        // Password field
         constraints.gridx = 1;
-        surnameField = new JTextField(15);
-        add(surnameField, constraints);
+        passwordField = new JPasswordField(15);
+        add(passwordField, constraints);
     }
 
-    private void setSpecialtyField(GridBagConstraints constraints, int currentRow) {
-        constraints.gridwidth = 1;
+    private void setConfirmPasswordField(GridBagConstraints constraints, int gridx, int gridy, int gridwidth){
+        constraints.gridx = gridx;
+        constraints.gridy = gridy;
+        constraints.gridwidth = gridwidth;
 
-        constraints.gridx = 0;
-        constraints.gridy = currentRow;
-        JLabel specialtyLabel = new JLabel("Specialty:");
-        specialtyLabel.setForeground(PRIMARY_BLUE);
-        specialtyLabel.setFont(new Font("Arial", Font.BOLD, 12));
-        add(specialtyLabel, constraints);
+        // Set the username label
+        JLabel confirmedPasswordLabel = new JLabel("Confirm password:");
+        confirmedPasswordLabel.setForeground(PRIMARY_BLUE);
+        confirmedPasswordLabel.setFont(new Font("Arial", Font.BOLD, 12));
+        add(confirmedPasswordLabel, constraints);
 
+        // Password field
         constraints.gridx = 1;
-        constraints.gridy = currentRow;
-        specialtyComboBox = new JComboBox<>(Specialty.values());
-        add(specialtyComboBox, constraints);
+        confirmPasswordField = new JPasswordField(15);
+        add(confirmPasswordField, constraints);
     }
 
-    private void setGenderField(GridBagConstraints constraints, int currentRow) {
+    private void setRoleField(GridBagConstraints constraints, int currentRow) {
         constraints.gridwidth = 1;
 
         constraints.gridx = 0;
         constraints.gridy = currentRow;
-        JLabel genderLabel = new JLabel("Gender:");
+        JLabel genderLabel = new JLabel("Role:");
         genderLabel.setForeground(PRIMARY_BLUE);
         genderLabel.setFont(new Font("Arial", Font.BOLD, 12));
         add(genderLabel, constraints);
 
         constraints.gridx = 1;
         constraints.gridy = currentRow;
-        genderComboBox = new JComboBox<>(Gender.values());
-        add(genderComboBox, constraints);
+        roleComboBox = new JComboBox<>(new Role[] { Role.DOCTOR, Role.PATIENT });
+        add(roleComboBox, constraints);
     }
 
     private void setNavigationButtons(GridBagConstraints constraints, int currentRow) {
@@ -173,14 +178,14 @@ public class RegistrationPersonalInfoPanel extends JPanel {
         JPanel buttonPanel = new JPanel(new GridLayout(1, 2, 10, 0));
         buttonPanel.setBackground(BG_COLOR);
 
-        backButton = new JButton("Back to Login");
+        backButton = new JButton("Back");
         backButton.setBackground(new Color(120, 144, 156)); // Muted gray-blue for back
         backButton.setForeground(Color.WHITE);
         backButton.setOpaque(true);
         backButton.setBorderPainted(false);
         backButton.setFocusPainted(false);
 
-        nextButton = new JButton("Next: Account Info");
+        nextButton = new JButton("Next: Personal Info");
         nextButton.setBackground(ACCENT_BLUE);
         nextButton.setForeground(Color.WHITE);
         nextButton.setOpaque(true);
@@ -200,20 +205,30 @@ public class RegistrationPersonalInfoPanel extends JPanel {
                 Object source = e.getSource();
 
                 if (source == nextButton) {
-                    String name = nameField.getText().trim();
-                    String surname = surnameField.getText().trim();
+                    String username = usernameField.getText().trim();
+                    String password = passwordField.getText().trim();
+                    String confirmPassword = confirmPasswordField.getText().trim();
 
-                    if (name.isEmpty() || surname.isEmpty()) {
-                        JOptionPane.showMessageDialog(RegistrationPersonalInfoPanel.this,
-                                "Name and surname cannot be empty.",
+                    if (username.isEmpty() || password.isEmpty() || confirmPassword.isEmpty()) {
+                        JOptionPane.showMessageDialog(RegistrationAccountPanel.this,
+                                "Username and password fields cannot be empty.",
                                 "Validation Error",
                                 JOptionPane.WARNING_MESSAGE);
                         return;
+                    } else if(!password.equals(confirmPassword)) {
+                        JOptionPane.showMessageDialog(RegistrationAccountPanel.this,
+                                "Passwords do not match!",
+                                "Validation Error",
+                                JOptionPane.WARNING_MESSAGE);
+                        return;
+                    } else{
+                        // We set the application's flow to continue through the personal information registration
+                        doctorActions.showRegistrationPersonalInfoScreen();
                     }
 
                     // TODO: Save personal data temporarily and navigate to Account panel
-                    JOptionPane.showMessageDialog(RegistrationPersonalInfoPanel.this,
-                            "Personal info saved! Proceeding to Step 2 (Account info)...");
+                    JOptionPane.showMessageDialog(RegistrationAccountPanel.this,
+                            "Username and password saved!");
 
                 } else if (source == backButton) {
                     // Navigate back to the Login panel via the Navigator

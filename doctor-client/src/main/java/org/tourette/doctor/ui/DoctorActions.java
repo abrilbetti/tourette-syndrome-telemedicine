@@ -10,6 +10,7 @@ public interface DoctorActions {
     // Methods to handle navigation between screens
     void showLoginScreen();
     void showRegistrationPersonalInfoScreen();
+    void showRegistrationAccountScreen();
 
     //This method is called whenever the doctor clicks register
     void registerDoctor(String name, String surname, String specialty, String gender);
