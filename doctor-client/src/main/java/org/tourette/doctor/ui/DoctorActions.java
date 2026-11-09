@@ -15,4 +15,6 @@ public interface DoctorActions {
     //This method is called whenever the doctor clicks register
     void registerDoctor(String name, String surname, String specialty, String gender);
     // TODO add the username and password to the registerDoctor method once I've done step 2 of the registration
+
+    void updatePassword(String username);
 }

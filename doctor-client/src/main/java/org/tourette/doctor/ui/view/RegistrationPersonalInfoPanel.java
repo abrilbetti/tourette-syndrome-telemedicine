@@ -1,6 +1,6 @@
 package org.tourette.doctor.ui.view;
 
-import org.tourette.common.Gender;
+import org.tourette.common.model.Gender;
 import org.tourette.doctor.model.Specialty;
 import org.tourette.doctor.ui.DoctorActions;
 

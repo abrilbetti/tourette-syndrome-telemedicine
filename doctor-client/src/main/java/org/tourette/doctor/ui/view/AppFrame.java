@@ -37,6 +37,11 @@ public class AppFrame extends JFrame {
         RegistrationPersonalInfoPanel registrationPersonalInfoPanel = new RegistrationPersonalInfoPanel(doctorActions);
         containerPanel.add(registrationPersonalInfoPanel, "REGISTRATION_PERSONAL");
 
+        // We add the UpdatePasswordPanel as a "card"
+        PasswordUpdatePanel passwordUpdatePanel = new PasswordUpdatePanel(doctorActions);
+        containerPanel.add(passwordUpdatePanel, "UPDATE_PASSWORD");
+
+
         // We add the container to the frame
         add(containerPanel);
 

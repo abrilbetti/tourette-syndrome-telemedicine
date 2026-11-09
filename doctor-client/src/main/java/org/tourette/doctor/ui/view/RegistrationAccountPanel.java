@@ -1,6 +1,6 @@
 package org.tourette.doctor.ui.view;
 
-import org.tourette.common.Role;
+import org.tourette.common.model.Role;
 import org.tourette.doctor.ui.DoctorActions;
 
 import javax.swing.*;

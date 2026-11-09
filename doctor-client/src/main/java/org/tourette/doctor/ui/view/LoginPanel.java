@@ -239,6 +239,7 @@ public class LoginPanel extends JPanel {
                 } else if(o == forgotPasswordButton){
                     // TODO redirect to the forgot password window
                     JOptionPane.showMessageDialog(LoginPanel.this, "Redirecting to password recovery...");
+                    doctorActions.updatePassword(usernameField.toString());
                 } else if(o == registerButton){
                     // TODO redirect the flow to the registration page
                     //JOptionPane.showMessageDialog(LoginPanel.this, "Redirecting to registration...");

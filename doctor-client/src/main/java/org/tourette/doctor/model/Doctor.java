@@ -1,6 +1,6 @@
 package org.tourette.doctor.model;
 
-import org.tourette.common.Gender;
+import org.tourette.common.model.Gender;
 
 public class Doctor {
     final int doctorId;

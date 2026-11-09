@@ -1,6 +1,6 @@
 package patient.model;
 
-import org.tourette.common.Gender;
+import org.tourette.common.model.Gender;
 
 import java.time.LocalDate;
 

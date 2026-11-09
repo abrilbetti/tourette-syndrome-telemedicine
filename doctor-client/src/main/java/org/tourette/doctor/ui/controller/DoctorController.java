@@ -51,4 +51,11 @@ public class DoctorController implements DoctorActions {
     public void registerDoctor(String name, String surname, String specialty, String gender){
         // TODO HANDLE REGISTRATION LOGIC IN THE BACKEND
     }
+
+    @Override
+    public void updatePassword(String username){
+        if (appFrame != null) {
+            appFrame.showScreen("UPDATE_PASSWORD");
+        }
+    }
 }
