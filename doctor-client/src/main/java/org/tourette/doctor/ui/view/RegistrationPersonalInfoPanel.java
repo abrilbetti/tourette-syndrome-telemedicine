@@ -43,16 +43,16 @@ public class RegistrationPersonalInfoPanel extends JPanel {
         setPanelTitle(constraints, 0, row++, 2);
 
         // Set the Name Field
-        setNameField(constraints, row++);
+        setNameField(constraints, 0, row++, 1);
 
         // Set the Surname Field
-        setSurnameField(constraints, row++);
+        setSurnameField(constraints, 0, row++, 1);
 
         // Set the Specialty Dropdown
-        setSpecialtyField(constraints, row++);
+        setSpecialtyField(constraints, 0, row++, 1);
 
         // Set the Gender Dropdown
-        setGenderField(constraints, row++);
+        setGenderField(constraints, 0, row++, 1);
 
         // Set the Navigation Buttons (Back & Next)
         setNavigationButtons(constraints, row++);
@@ -98,17 +98,17 @@ public class RegistrationPersonalInfoPanel extends JPanel {
         constraints.gridwidth = gridwidth;
         constraints.anchor = GridBagConstraints.CENTER;
 
-        JLabel titleLabel = new JLabel("Registration (2/2)", SwingConstants.CENTER);
+        JLabel titleLabel = new JLabel("Doctor Registration (2/2)", SwingConstants.CENTER);
         titleLabel.setFont(new Font("Arial", Font.BOLD, 18));
         titleLabel.setForeground(PRIMARY_BLUE);
         add(titleLabel, constraints);
     }
 
-    private void setNameField(GridBagConstraints constraints, int currentRow) {
-        constraints.gridwidth = 1;
+    private void setNameField(GridBagConstraints constraints, int gridx, int gridy, int gridwidth) {
+        constraints.gridx = gridx;
+        constraints.gridy = gridy;
+        constraints.gridwidth = gridwidth;
 
-        constraints.gridx = 0;
-        constraints.gridy = currentRow;
         JLabel nameLabel = new JLabel("Name:");
         nameLabel.setForeground(PRIMARY_BLUE);
         nameLabel.setFont(new Font("Arial", Font.BOLD, 12));
@@ -119,11 +119,11 @@ public class RegistrationPersonalInfoPanel extends JPanel {
         add(nameField, constraints);
     }
 
-    private void setSurnameField(GridBagConstraints constraints, int currentRow) {
-        constraints.gridwidth = 1;
+    private void setSurnameField(GridBagConstraints constraints, int gridx, int gridy, int gridwidth) {
+        constraints.gridx = gridx;
+        constraints.gridy = gridy;
+        constraints.gridwidth = gridwidth;
 
-        constraints.gridx = 0;
-        constraints.gridy = currentRow;
         JLabel surnameLabel = new JLabel("Surname:");
         surnameLabel.setForeground(PRIMARY_BLUE);
         surnameLabel.setFont(new Font("Arial", Font.BOLD, 12));
@@ -134,41 +134,39 @@ public class RegistrationPersonalInfoPanel extends JPanel {
         add(surnameField, constraints);
     }
 
-    private void setSpecialtyField(GridBagConstraints constraints, int currentRow) {
-        constraints.gridwidth = 1;
+    private void setSpecialtyField(GridBagConstraints constraints, int gridx, int gridy, int gridwidth) {
+        constraints.gridx = gridx;
+        constraints.gridy = gridy;
+        constraints.gridwidth = gridwidth;
 
-        constraints.gridx = 0;
-        constraints.gridy = currentRow;
         JLabel specialtyLabel = new JLabel("Specialty:");
         specialtyLabel.setForeground(PRIMARY_BLUE);
         specialtyLabel.setFont(new Font("Arial", Font.BOLD, 12));
         add(specialtyLabel, constraints);
 
         constraints.gridx = 1;
-        constraints.gridy = currentRow;
         specialtyComboBox = new JComboBox<>(Specialty.values());
         add(specialtyComboBox, constraints);
     }
 
-    private void setGenderField(GridBagConstraints constraints, int currentRow) {
-        constraints.gridwidth = 1;
+    private void setGenderField(GridBagConstraints constraints, int gridx, int gridy, int gridwidth) {
+        constraints.gridx = gridx;
+        constraints.gridy = gridy;
+        constraints.gridwidth = gridwidth;
 
-        constraints.gridx = 0;
-        constraints.gridy = currentRow;
         JLabel genderLabel = new JLabel("Gender:");
         genderLabel.setForeground(PRIMARY_BLUE);
         genderLabel.setFont(new Font("Arial", Font.BOLD, 12));
         add(genderLabel, constraints);
 
         constraints.gridx = 1;
-        constraints.gridy = currentRow;
         genderComboBox = new JComboBox<>(Gender.values());
         add(genderComboBox, constraints);
     }
 
-    private void setNavigationButtons(GridBagConstraints constraints, int currentRow) {
+    private void setNavigationButtons(GridBagConstraints constraints, int gridy) {
         constraints.gridx = 0;
-        constraints.gridy = currentRow;
+        constraints.gridy = gridy;
         constraints.gridwidth = 2;
 
         JPanel buttonPanel = new JPanel(new GridLayout(1, 2, 10, 0));
@@ -203,6 +201,9 @@ public class RegistrationPersonalInfoPanel extends JPanel {
                 if (source == nextButton) {
                     String name = nameField.getText().trim();
                     String surname = surnameField.getText().trim();
+                    Gender gender = (Gender) genderComboBox.getSelectedItem();
+                    Specialty specialty = (Specialty) specialtyComboBox.getSelectedItem();
+
 
                     if (name.isEmpty() || surname.isEmpty()) {
                         JOptionPane.showMessageDialog(RegistrationPersonalInfoPanel.this,
@@ -215,6 +216,8 @@ public class RegistrationPersonalInfoPanel extends JPanel {
                     // TODO: Save personal data temporarily and navigate to Account panel
                     JOptionPane.showMessageDialog(RegistrationPersonalInfoPanel.this,
                             "Personal info saved! Registering account...");
+                    doctorActions.registerDoctor(name, surname, specialty.name(), gender.name());
+                    doctorActions.showLoginScreen(); // makes the doctor login after registering
 
                 } else if (source == backButton) {
                     // Navigate back to the Login panel via the Navigator

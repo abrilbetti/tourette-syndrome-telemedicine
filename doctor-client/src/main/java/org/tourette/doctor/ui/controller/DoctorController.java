@@ -35,13 +35,6 @@ public class DoctorController implements DoctorActions {
         }
     }
 
-//    @Override
-//    public void showRegistrationPersonalInfoScreen(){
-//        if (appFrame != null) {
-//            appFrame.showScreen("REGISTRATION_PERSONAL");
-//        }
-//    }
-
     @Override
     public void showRegistrationAccountScreen(){
         if (appFrame != null) {

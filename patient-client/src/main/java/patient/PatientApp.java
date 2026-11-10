@@ -1,5 +1,30 @@
 package patient;
 
-public class PatientApp {
+import org.tourette.common.ui.view.AppFrame;
+import patient.ui.controller.PatientController;
 
+import javax.swing.*;
+
+public class PatientApp {
+    public static void main(String[] args) {
+        // Rule: Always initialize Swing components on the Event Dispatch Thread
+        SwingUtilities.invokeLater(() -> {
+            try {
+                // Optional: Set native look and feel
+                UIManager.setLookAndFeel(UIManager.getSystemLookAndFeelClassName());
+            } catch (Exception e) {
+                e.printStackTrace();
+            }
+
+            // Create the controller implementing DoctorActions
+            PatientController controller = new PatientController();
+
+            // Create the main window frame passing the actions
+            AppFrame frame = new AppFrame(controller);
+            controller.setAppFrame(frame);
+
+            // Make the window visible
+            frame.setVisible(true);
+        });
+    }
 }
