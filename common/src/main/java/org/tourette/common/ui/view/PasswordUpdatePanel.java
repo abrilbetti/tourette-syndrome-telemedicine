@@ -1,13 +1,12 @@
-package org.tourette.doctor.ui.view;
-
-import org.tourette.doctor.ui.DoctorActions;
+package org.tourette.common.ui.view;
+import org.tourette.common.ui.CommonActions;
 
 import javax.swing.*;
 import java.awt.*;
 import java.awt.event.ActionEvent;
 import java.awt.event.ActionListener;
 
-public class PasswordUpdatePanel extends JPanel {
+public class PasswordUpdatePanel extends JPanel{
     private JTextField usernameField;
     private JPasswordField passwordField;
     private JPasswordField confirmPasswordField;
@@ -15,7 +14,7 @@ public class PasswordUpdatePanel extends JPanel {
     private JButton backButton;
 
     private int row = 0;
-    private DoctorActions doctorActions;
+    private CommonActions commonActions;
 
     // Color scheme matching the TicTrack logo and LoginPanel
     private final Color PRIMARY_BLUE = new Color(11, 60, 93);   // Deep navy
@@ -28,8 +27,8 @@ public class PasswordUpdatePanel extends JPanel {
      * @param actions receives an object of the DoctorActions interface so that
      * the panel knows what to trigger when clicked.
      */
-    public PasswordUpdatePanel(DoctorActions actions){
-        this.doctorActions = actions;
+    public PasswordUpdatePanel(CommonActions actions){
+        this.commonActions = actions;
 
         setLayout(new GridBagLayout());
         setBackground(BG_COLOR);
@@ -46,6 +45,12 @@ public class PasswordUpdatePanel extends JPanel {
 
         // Set the username/email input field
         setInputField(constraints, row++);
+
+        // Set the new password field
+        setPasswordField(constraints, 0, row++, 1);
+
+        // Set the "confirm new password" field
+        setConfirmPasswordField(constraints, 0, row++, 1);
 
         // Set the action buttons (Submit & Back)
         setButtons(constraints, row++);
@@ -130,7 +135,7 @@ public class PasswordUpdatePanel extends JPanel {
         constraints.gridwidth = gridwidth;
 
         // Set the username label
-        JLabel passwordLabel = new JLabel("Password:");
+        JLabel passwordLabel = new JLabel("New Password:");
         passwordLabel.setForeground(PRIMARY_BLUE);
         passwordLabel.setFont(new Font("Arial", Font.BOLD, 12));
         add(passwordLabel, constraints);
@@ -150,7 +155,7 @@ public class PasswordUpdatePanel extends JPanel {
         constraints.gridwidth = gridwidth;
 
         // Set the username label
-        JLabel confirmedPasswordLabel = new JLabel("Confirm password:");
+        JLabel confirmedPasswordLabel = new JLabel("Confirm new password:");
         confirmedPasswordLabel.setForeground(PRIMARY_BLUE);
         confirmedPasswordLabel.setFont(new Font("Arial", Font.BOLD, 12));
         add(confirmedPasswordLabel, constraints);
@@ -226,13 +231,16 @@ public class PasswordUpdatePanel extends JPanel {
                                 JOptionPane.WARNING_MESSAGE);
                         return;
                     } else{
-                        //doctorActions.updatePassword();
+                        JOptionPane.showMessageDialog(PasswordUpdatePanel.this,
+                                "Password successfully updated!");
+                        commonActions.showPasswordUpdateScreen(username.toString(), password.toString());
                         // TODO what should I do here?
                         // I am making the user log in after changing the password, but I should also call an update method of the JDBC to update the password in the DB
-                        doctorActions.showLoginScreen();
+                        commonActions.showLoginScreen();
                     }
                 } else if(o == backButton){
-                    doctorActions.showLoginScreen();
+
+                    commonActions.showLoginScreen();
                     JOptionPane.showMessageDialog(PasswordUpdatePanel.this, "Returning to login...");
                 }
             }

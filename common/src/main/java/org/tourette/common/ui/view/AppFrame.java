@@ -1,21 +1,18 @@
-package org.tourette.doctor.ui.view;
+package org.tourette.common.ui.view;
 
-import org.tourette.doctor.ui.DoctorActions;
+import org.tourette.common.ui.CommonActions;
 
 import javax.swing.*;
 import java.awt.*;
 
-/**
- * This class serves as our main container window (JFrame) that will hold your screens using CardLayout.
- */
-public class AppFrame extends JFrame {
+public class AppFrame extends JFrame{
     private CardLayout layout;
     private JPanel containerPanel;
 
-    private DoctorActions doctorActions;
+    private CommonActions commonActions;
 
-    public AppFrame(DoctorActions doctorActions) {
-        this.doctorActions = doctorActions;
+    public AppFrame(CommonActions commonActions) {
+        this.commonActions = commonActions;
 
         setTitle("TicTrack: Tourette Syndrome Telemonitoring Application");
         setSize(700, 700);
@@ -26,19 +23,15 @@ public class AppFrame extends JFrame {
         containerPanel = new JPanel(layout);
 
         // We add the login panel as a "card"
-        LoginPanel loginPanel = new LoginPanel(doctorActions);
+        LoginPanel loginPanel = new LoginPanel(commonActions);
         containerPanel.add(loginPanel, "LOGIN");
 
         // We add the RegistrationAccountPanel as a "card"
-        RegistrationAccountPanel registrationAccountPanel = new RegistrationAccountPanel(doctorActions);
+        RegistrationAccountPanel registrationAccountPanel = new RegistrationAccountPanel(commonActions);
         containerPanel.add(registrationAccountPanel, "REGISTRATION_ACCOUNT");
 
-        // We add the  RegistrationPersonalInfoPanel as a "card"
-        RegistrationPersonalInfoPanel registrationPersonalInfoPanel = new RegistrationPersonalInfoPanel(doctorActions);
-        containerPanel.add(registrationPersonalInfoPanel, "REGISTRATION_PERSONAL");
-
         // We add the UpdatePasswordPanel as a "card"
-        PasswordUpdatePanel passwordUpdatePanel = new PasswordUpdatePanel(doctorActions);
+        PasswordUpdatePanel passwordUpdatePanel = new PasswordUpdatePanel(commonActions);
         containerPanel.add(passwordUpdatePanel, "UPDATE_PASSWORD");
 
 
@@ -49,9 +42,13 @@ public class AppFrame extends JFrame {
         layout.show(containerPanel, "LOGIN");
     }
 
-    // TODO
     // Method to switch screens later when needed (part of Navigator pattern)
     public void showScreen(String screenName) {
         layout.show(containerPanel, screenName);
+    }
+
+    // We add manually the addCard method since the helper method did not work when calling it
+    public void addCard(JPanel panel, String cardName) {
+        containerPanel.add(panel, cardName);
     }
 }

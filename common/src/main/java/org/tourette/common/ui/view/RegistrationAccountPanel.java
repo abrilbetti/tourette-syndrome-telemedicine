@@ -1,15 +1,14 @@
-package org.tourette.doctor.ui.view;
+package org.tourette.common.ui.view;
 
 import org.tourette.common.model.Role;
-import org.tourette.doctor.ui.DoctorActions;
+import org.tourette.common.ui.CommonActions;
 
 import javax.swing.*;
 import java.awt.*;
 import java.awt.event.ActionEvent;
 import java.awt.event.ActionListener;
 
-
-public class RegistrationAccountPanel extends JPanel{
+public class RegistrationAccountPanel extends JPanel {
     private JTextField usernameField;
     private JPasswordField passwordField;
     private JPasswordField confirmPasswordField;
@@ -18,15 +17,15 @@ public class RegistrationAccountPanel extends JPanel{
     private JButton backButton;
 
     private int row = 0;
-    private DoctorActions doctorActions;
+    private CommonActions commonActions;
 
     // Color scheme matching the TicTrack logo
     private final Color PRIMARY_BLUE = new Color(11, 60, 93);   // Deep navy
     private final Color ACCENT_BLUE = new Color(29, 138, 201);  // Bright teal-blue
     private final Color BG_COLOR = new Color(245, 247, 250);    // Soft gray-blue
 
-    public RegistrationAccountPanel(DoctorActions doctorActions) {
-        this.doctorActions = doctorActions;
+    public RegistrationAccountPanel(CommonActions commonActions) {
+        this.commonActions = commonActions;
 
         setLayout(new GridBagLayout());
         setBackground(BG_COLOR);
@@ -208,6 +207,7 @@ public class RegistrationAccountPanel extends JPanel{
                     String username = usernameField.getText().trim();
                     String password = passwordField.getText().trim();
                     String confirmPassword = confirmPasswordField.getText().trim();
+                    Role selectedRole = (Role) roleComboBox.getSelectedItem();
 
                     if (username.isEmpty() || password.isEmpty() || confirmPassword.isEmpty()) {
                         JOptionPane.showMessageDialog(RegistrationAccountPanel.this,
@@ -223,7 +223,7 @@ public class RegistrationAccountPanel extends JPanel{
                         return;
                     } else{
                         // We set the application's flow to continue through the personal information registration
-                        doctorActions.showRegistrationPersonalInfoScreen();
+                        commonActions.handleRegistrationStep1(username, password, selectedRole);
                     }
 
                     // TODO: Save personal data temporarily and navigate to Account panel
@@ -232,7 +232,7 @@ public class RegistrationAccountPanel extends JPanel{
 
                 } else if (source == backButton) {
                     // Navigate back to the Login panel via the Navigator
-                    doctorActions.showLoginScreen();
+                    commonActions.showLoginScreen();
                 }
             }
         };

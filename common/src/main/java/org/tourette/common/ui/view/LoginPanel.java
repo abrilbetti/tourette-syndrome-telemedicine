@@ -1,6 +1,6 @@
-package org.tourette.doctor.ui.view;
+package org.tourette.common.ui.view;
 
-import org.tourette.doctor.ui.DoctorActions;
+import org.tourette.common.ui.CommonActions;
 
 import javax.swing.*;
 import java.awt.*;
@@ -16,8 +16,8 @@ public class LoginPanel extends JPanel {
     private JButton forgotPasswordButton;
     private int row = 0; //variable to determine the y grid
 
-    // Object of DoctorActions so the listener can use it
-    private DoctorActions doctorActions;
+    // Object of Actions so the listener can use it
+    private CommonActions commonActions;
 
     // Color scheme matching the TicTrack logo
     private final Color PRIMARY_BLUE = new Color(11, 60, 93);   // Deep navy
@@ -26,10 +26,10 @@ public class LoginPanel extends JPanel {
 
     /**
      * Constructor for the LoginPanel class.
-     * @param actions receives an object of the DoctorActions interface so that the panel knows what to trigger when clicked.
+     * @param commonActions receives an object of the DoctorActions interface so that the panel knows what to trigger when clicked.
      */
-    public LoginPanel(DoctorActions actions){
-        this.doctorActions = actions;
+    public LoginPanel(CommonActions commonActions){
+        this.commonActions = commonActions;
 
         setLayout(new GridBagLayout());
         /* We are using GridBagLayout because it does not place components in fixed rows or rigid grids, but in a grid
@@ -235,15 +235,13 @@ public class LoginPanel extends JPanel {
                         JOptionPane.showMessageDialog(LoginPanel.this, "Please enter a valid username/password", "Error", JOptionPane.WARNING_MESSAGE);
                         return;
                     }
-                    doctorActions.login(username, password);
+                    commonActions.login(username, password);
                 } else if(o == forgotPasswordButton){
-                    // TODO redirect to the forgot password window
                     JOptionPane.showMessageDialog(LoginPanel.this, "Redirecting to password recovery...");
-                    doctorActions.updatePassword(usernameField.toString());
+                    commonActions.showPasswordUpdateScreen(usernameField.getText(), passwordField.getText());
                 } else if(o == registerButton){
-                    // TODO redirect the flow to the registration page
                     //JOptionPane.showMessageDialog(LoginPanel.this, "Redirecting to registration...");
-                    doctorActions.showRegistrationAccountScreen(); // Redirects from login to registration when the Register button is clicked
+                    commonActions.showRegistrationAccountScreen(); // Redirects from login to registration when the Register button is clicked
                 }
             }
         };

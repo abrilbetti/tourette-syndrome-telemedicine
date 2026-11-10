@@ -1,7 +1,7 @@
 package org.tourette.doctor;
 
 import org.tourette.doctor.ui.controller.DoctorController;
-import org.tourette.doctor.ui.view.AppFrame;
+import org.tourette.common.ui.view.AppFrame;
 
 import javax.swing.*;
 
