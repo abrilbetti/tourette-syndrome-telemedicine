@@ -15,9 +15,11 @@ public class PatientController implements PatientActions {
 
         PatientRegistrationPersonalInfoPanel regPatientPersonalPanel = new PatientRegistrationPersonalInfoPanel(this);
         appFrame.addCard(regPatientPersonalPanel, "PATIENT_REGISTRATION_PERSONAL");
-
+        /*
         DoctorRegistrationPersonalInfoPanel regDoctorPersonalPanel = new DoctorRegistrationPersonalInfoPanel(this);
         appFrame.addCard(regDoctorPersonalPanel, "DOCTOR_REGISTRATION_PERSONAL");
+
+         */
     }
 
     @Override
