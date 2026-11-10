@@ -3,18 +3,19 @@ package patient.ui.controller;
 import org.tourette.common.model.Role;
 import patient.ui.PatientActions;
 import org.tourette.common.ui.view.AppFrame;
-import patient.ui.view.PatientRegistrationPersonalInfoPanel;
 
 import javax.swing.*;
 
 public class PatientController implements PatientActions {
     private AppFrame appFrame;
+    private String tempUsername; // This variables will store the username and password of the Client we are registering
+    private String tempPassword;
 
     public void setAppFrame(AppFrame appFrame) {
         this.appFrame = appFrame;
 
-        PatientRegistrationPersonalInfoPanel regPatientPersonalPanel = new PatientRegistrationPersonalInfoPanel(this);
-        appFrame.addCard(regPatientPersonalPanel, "PATIENT_REGISTRATION_PERSONAL");
+//        PatientRegistrationPersonalInfoPanel regPatientPersonalPanel = new PatientRegistrationPersonalInfoPanel(this);
+//        appFrame.addCard(regPatientPersonalPanel, "PATIENT_REGISTRATION_PERSONAL");
         /*
         DoctorRegistrationPersonalInfoPanel regDoctorPersonalPanel = new DoctorRegistrationPersonalInfoPanel(this);
         appFrame.addCard(regDoctorPersonalPanel, "DOCTOR_REGISTRATION_PERSONAL");
@@ -48,11 +49,6 @@ public class PatientController implements PatientActions {
     }
 
     @Override
-    public void registerPatient(String name, String surname, String gender, String email, String telephone, String dob){
-        // TODO HANDLE REGISTRATION LOGIC IN THE BACKEND
-    }
-
-    @Override
     public void showPasswordUpdateScreen(String username, String newPassword){
         if (appFrame != null) {
             appFrame.showScreen("UPDATE_PASSWORD");
@@ -62,16 +58,27 @@ public class PatientController implements PatientActions {
 
     @Override
     public void handleRegistrationStep1(String username, String password, Role role) {
+        this.tempUsername = username;
+        this.tempPassword = password;
+
         if (role == Role.PATIENT) {
-            // TODO: Save username/password temporarily if needed for the final registration step
-            appFrame.showScreen("REGISTRATION_PERSONAL");
+            appFrame.showScreen("REGISTRATION_PERSONAL_PATIENT");
         } else {
-            // todo delete this message?
-            JOptionPane.showMessageDialog(appFrame,
-                    "Please use the Doctor portal for patient registrations.",
-                    "Invalid Role",
-                    JOptionPane.WARNING_MESSAGE);
-            // TODO I SHOULD CHANGE THIS SO THAT REDIRECTS TO THE DOCTOR PERSONAL REGISTRATION STEP
+            appFrame.showScreen("REGISTRATION_PERSONAL_DOCTOR");
         }
+    }
+
+    @Override
+    public void registerPatient(String name, String surname, String gender, String email, String telephone, String dob) {
+        System.out.println("Registering Patient: " + name + " " + surname + " (" + tempUsername + ")");
+        JOptionPane.showMessageDialog(appFrame, "Patient account created successfully!");
+        showLoginScreen();
+    }
+
+    @Override
+    public void registerDoctor(String name, String surname, String specialty, String gender) {
+        System.out.println("Registering Doctor from Patient Portal: " + name + " " + surname + " (" + tempUsername + ")");
+        JOptionPane.showMessageDialog(appFrame, "Doctor account created successfully!");
+        showLoginScreen();
     }
 }
