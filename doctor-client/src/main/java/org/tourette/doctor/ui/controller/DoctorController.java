@@ -3,7 +3,9 @@ package org.tourette.doctor.ui.controller;
 import org.tourette.common.model.Role;
 import org.tourette.doctor.ui.DoctorActions;
 import org.tourette.common.ui.view.AppFrame;
-import org.tourette.doctor.ui.view.RegistrationPersonalInfoPanel;
+import org.tourette.doctor.ui.view.DoctorRegistrationPersonalInfoPanel;
+import patient.ui.view.PatientRegistrationPersonalInfoPanel;
+
 
 import javax.swing.*;
 
@@ -13,8 +15,11 @@ public class DoctorController implements DoctorActions {
     public void setAppFrame(AppFrame appFrame) {
         this.appFrame = appFrame;
 
-        RegistrationPersonalInfoPanel regPersonalPanel = new RegistrationPersonalInfoPanel(this);
-        appFrame.addCard(regPersonalPanel, "REGISTRATION_PERSONAL");
+        DoctorRegistrationPersonalInfoPanel regDoctorPersonalPanel = new DoctorRegistrationPersonalInfoPanel(this);
+        appFrame.addCard(regDoctorPersonalPanel, "DOCTOR_REGISTRATION_PERSONAL");
+
+        PatientRegistrationPersonalInfoPanel regPatientPersonalPanel = new PatientRegistrationPersonalInfoPanel(this);
+        appFrame.addCard(regPatientPersonalPanel, "PATIENT_REGISTRATION_PERSONAL");
     }
 
     @Override

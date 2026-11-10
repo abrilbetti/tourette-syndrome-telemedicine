@@ -1,34 +1,33 @@
-package patient.ui.view;
+package org.tourette.doctor.ui.view;
 
 import org.tourette.common.model.Gender;
-import patient.ui.PatientActions;
+import org.tourette.doctor.model.Specialty;
+import org.tourette.doctor.ui.DoctorActions;
 
 import javax.swing.*;
 import java.awt.*;
 import java.awt.event.ActionEvent;
 import java.awt.event.ActionListener;
 
-public class RegistrationPersonalInfoPanel extends JPanel {
+public class DoctorRegistrationPersonalInfoPanel extends JPanel {
     private JTextField nameField;
     private JTextField surnameField;
     // Both Specialty and Gender are enums and will be displayed as drop down menus
+    private JComboBox<Specialty> specialtyComboBox;
     private JComboBox<Gender> genderComboBox;
-    private JTextField emailField;
-    private JTextField phoneField;
-    private JTextField dateOfBirthField;
     private JButton nextButton;
     private JButton backButton;
 
     private int row = 0;
-    private PatientActions patientActions;
+    private DoctorActions doctorActions;
 
     // Color scheme matching the TicTrack logo
     private final Color PRIMARY_BLUE = new Color(11, 60, 93);   // Deep navy
     private final Color ACCENT_BLUE = new Color(29, 138, 201);  // Bright teal-blue
     private final Color BG_COLOR = new Color(245, 247, 250);    // Soft gray-blue
 
-    public RegistrationPersonalInfoPanel(PatientActions patientActions) {
-        this.patientActions = patientActions;
+    public DoctorRegistrationPersonalInfoPanel(DoctorActions doctorActions) {
+        this.doctorActions = doctorActions;
 
         setLayout(new GridBagLayout());
         setBackground(BG_COLOR);
@@ -49,17 +48,11 @@ public class RegistrationPersonalInfoPanel extends JPanel {
         // Set the Surname Field
         setSurnameField(constraints, 0, row++, 1);
 
+        // Set the Specialty Dropdown
+        setSpecialtyField(constraints, 0, row++, 1);
+
         // Set the Gender Dropdown
         setGenderField(constraints, 0, row++, 1);
-
-        // Set Email Field
-        setEmailField(constraints, 0, row++, 1);
-
-        // Set Phone Field
-        setPhoneField(constraints, 0, row++, 1);
-
-        // Set Date of Birth Field
-        setDateOfBirthField(constraints, 0, row++, 1);
 
         // Set the Navigation Buttons (Back & Next)
         setNavigationButtons(constraints, row++);
@@ -105,7 +98,7 @@ public class RegistrationPersonalInfoPanel extends JPanel {
         constraints.gridwidth = gridwidth;
         constraints.anchor = GridBagConstraints.CENTER;
 
-        JLabel titleLabel = new JLabel("Patient Registration (2/2)", SwingConstants.CENTER);
+        JLabel titleLabel = new JLabel("Doctor Registration (2/2)", SwingConstants.CENTER);
         titleLabel.setFont(new Font("Arial", Font.BOLD, 18));
         titleLabel.setForeground(PRIMARY_BLUE);
         add(titleLabel, constraints);
@@ -141,6 +134,21 @@ public class RegistrationPersonalInfoPanel extends JPanel {
         add(surnameField, constraints);
     }
 
+    private void setSpecialtyField(GridBagConstraints constraints, int gridx, int gridy, int gridwidth) {
+        constraints.gridx = gridx;
+        constraints.gridy = gridy;
+        constraints.gridwidth = gridwidth;
+
+        JLabel specialtyLabel = new JLabel("Specialty:");
+        specialtyLabel.setForeground(PRIMARY_BLUE);
+        specialtyLabel.setFont(new Font("Arial", Font.BOLD, 12));
+        add(specialtyLabel, constraints);
+
+        constraints.gridx = 1;
+        specialtyComboBox = new JComboBox<>(Specialty.values());
+        add(specialtyComboBox, constraints);
+    }
+
     private void setGenderField(GridBagConstraints constraints, int gridx, int gridy, int gridwidth) {
         constraints.gridx = gridx;
         constraints.gridy = gridy;
@@ -156,54 +164,9 @@ public class RegistrationPersonalInfoPanel extends JPanel {
         add(genderComboBox, constraints);
     }
 
-    private void setEmailField(GridBagConstraints constraints, int gridx, int gridy, int gridwidth) {
-        constraints.gridx = gridx;
-        constraints.gridy = gridy;
-        constraints.gridwidth = gridwidth;
-
-        JLabel emailLabel = new JLabel("Email:");
-        emailLabel.setForeground(PRIMARY_BLUE);
-        emailLabel.setFont(new Font("Arial", Font.BOLD, 12));
-        add(emailLabel, constraints);
-
-        constraints.gridx = 1;
-        emailField = new JTextField(15);
-        add(emailField, constraints);
-    }
-
-    private void setPhoneField(GridBagConstraints constraints, int gridx, int gridy, int gridwidth) {
-        constraints.gridx = gridx;
-        constraints.gridy = gridy;
-        constraints.gridwidth = gridwidth;
-
-        JLabel phoneLabel = new JLabel("Phone:");
-        phoneLabel.setForeground(PRIMARY_BLUE);
-        phoneLabel.setFont(new Font("Arial", Font.BOLD, 12));
-        add(phoneLabel, constraints);
-
-        constraints.gridx = 1;
-        phoneField = new JTextField(15);
-        add(phoneField, constraints);
-    }
-
-    private void setDateOfBirthField(GridBagConstraints constraints, int gridx, int gridy, int gridwidth) {
-        constraints.gridx = gridx;
-        constraints.gridy = gridy;
-        constraints.gridwidth = gridwidth;
-
-        JLabel dobLabel = new JLabel("Date Of Birth (YYYY-MM-DD):");
-        dobLabel.setForeground(PRIMARY_BLUE);
-        dobLabel.setFont(new Font("Arial", Font.BOLD, 12));
-        add(dobLabel, constraints);
-
-        constraints.gridx = 1;
-        dateOfBirthField = new JTextField(15);
-        add(dateOfBirthField, constraints);
-    }
-
-    private void setNavigationButtons(GridBagConstraints constraints, int currentRow) {
+    private void setNavigationButtons(GridBagConstraints constraints, int gridy) {
         constraints.gridx = 0;
-        constraints.gridy = currentRow;
+        constraints.gridy = gridy;
         constraints.gridwidth = 2;
 
         JPanel buttonPanel = new JPanel(new GridLayout(1, 2, 10, 0));
@@ -239,27 +202,26 @@ public class RegistrationPersonalInfoPanel extends JPanel {
                     String name = nameField.getText().trim();
                     String surname = surnameField.getText().trim();
                     Gender gender = (Gender) genderComboBox.getSelectedItem();
-                    String email = emailField.getText().trim();
-                    String phone = phoneField.getText().trim();
-                    String dob = dateOfBirthField.getText().trim();
+                    Specialty specialty = (Specialty) specialtyComboBox.getSelectedItem();
 
-                    if (name.isEmpty() || surname.isEmpty() || email.isEmpty()) {
-                        JOptionPane.showMessageDialog(RegistrationPersonalInfoPanel.this,
-                                "Please fill in all mandatory fields (Name, Surname, Email).",
+
+                    if (name.isEmpty() || surname.isEmpty()) {
+                        JOptionPane.showMessageDialog(DoctorRegistrationPersonalInfoPanel.this,
+                                "Name and surname cannot be empty.",
                                 "Validation Error",
                                 JOptionPane.WARNING_MESSAGE);
                         return;
                     }
 
                     // TODO: Save personal data temporarily and navigate to Account panel
-                    // Call patient actions interface to complete registration
-                    JOptionPane.showMessageDialog(RegistrationPersonalInfoPanel.this,
+                    JOptionPane.showMessageDialog(DoctorRegistrationPersonalInfoPanel.this,
                             "Personal info saved! Registering account...");
-                    patientActions.registerPatient(name, surname, gender.name(), email, phone, dob);
-                    patientActions.showLoginScreen(); // makes the doctor login after registering
+                    doctorActions.registerDoctor(name, surname, specialty.name(), gender.name());
+                    doctorActions.showLoginScreen(); // makes the doctor login after registering
+
                 } else if (source == backButton) {
                     // Navigate back to the Login panel via the Navigator
-                    patientActions.showRegistrationAccountScreen();
+                    doctorActions.showRegistrationAccountScreen();
                 }
             }
         };
