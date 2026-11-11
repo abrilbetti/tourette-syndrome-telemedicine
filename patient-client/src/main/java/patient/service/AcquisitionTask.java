@@ -1,0 +1,98 @@
+package patient.service;
+
+import patient.infrastructure.bitalino.BITalino;
+import patient.infrastructure.bitalino.BITalinoErrorTypes;
+import patient.infrastructure.bitalino.BITalinoException;
+import patient.infrastructure.bitalino.Frame;
+
+import java.util.ArrayList;
+import java.util.List;
+
+/**
+ * This class implements Runnable and is exclusively responsible for acquiring physiological signals.
+ */
+public class AcquisitionTask implements Runnable{
+    private final BITalino bitalino;
+    private final String macAddress;
+    private int samplingFrequency;
+    private int[] channelsToAcquire;
+    private final List<Frame> recordedFrames;
+    // Volatile keyword is used to ensure that changes made to a variable are immediately visible to all threads!
+    private volatile boolean isStopRequested = false;
+    private volatile Throwable acquisitionError;
+
+    /**
+     * Constructor that initializes an empty list of recorded frames.
+     * @param bitalino
+     * @param macAddress
+     * @param samplingFrequency
+     * @param channelsToAcquire
+     */
+    public AcquisitionTask(BITalino bitalino, String macAddress, int samplingFrequency, int[] channelsToAcquire) {
+        this.bitalino = bitalino;
+        this.macAddress = macAddress;
+        this.samplingFrequency = samplingFrequency;
+        this.channelsToAcquire = channelsToAcquire;
+        this.recordedFrames = new ArrayList<>();
+    }
+
+    @Override
+    public void run() {
+        boolean isConnected = false;
+        boolean isAcquiring = false;
+        // NOTE: I have used these booleans to close the resources in the inverse order as they were opened.
+        // They also avoid using several nested try-catch-finally blocks
+
+        try{
+            bitalino.open(macAddress, samplingFrequency); // throws BITalinoException
+            isConnected = true;
+
+            if(!isStopRequested){
+                bitalino.start(channelsToAcquire); // throws Throwable
+                isAcquiring = true;
+                int blockSize = Math.max(1, samplingFrequency/5); // number of samples to read TODO REVISE THIS
+                while(!isStopRequested){
+                    Frame[] frames = bitalino.read(blockSize);
+
+                    // Store the recorded frames
+                    for(Frame frame : frames){
+                        recordedFrames.add(frame);
+                    }
+                }
+            }
+        } catch (Throwable e) {
+            acquisitionError = e;
+            // NOTE: I cannot rethrow the Bitalino exception because I cannot modify the signature of the run() method!
+            // TODO RETHROW THIS EXCEPTION IN MonitoringService
+        } finally{
+            if(isAcquiring){
+                try{
+                    bitalino.stop(); // stops the acquisition process
+                } catch (BITalinoException e) {
+                    acquisitionError = e;
+                }
+            }
+
+            if(isConnected){
+                try{
+                    bitalino.close(); // closes the Bluetooth connection
+                } catch (BITalinoException e) {
+                    acquisitionError = e;
+                }
+            }
+
+        }
+    }
+
+    public Throwable getAcquisitionError() {
+        return acquisitionError;
+    }
+
+    public void requestStop(){
+        isStopRequested = true;
+    }
+
+    public List<Frame> getRecordedFrames() {
+        return recordedFrames;
+    }
+}

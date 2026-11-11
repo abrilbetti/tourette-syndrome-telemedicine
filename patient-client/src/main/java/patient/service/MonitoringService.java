@@ -1,14 +1,88 @@
 package patient.service;
 
+import patient.infrastructure.bitalino.BITalino;
+import patient.infrastructure.bitalino.Frame;
+import patient.model.MonitoringSession;
 import patient.model.MonitoringState;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Objects;
 
 /**
  * Central class for monitoring functionality.
+ * This class coordinates the connection, acquisition, stopping and session management.
  */
 public class MonitoringService {
-//    private String macAddress;
-//    private int samplingFrequency;
-//    private MonitoringState monitoringState;
-//    private Patient patient;
-    // TODO DETERMINE WHICH ATTRIBUTES BELONGS TO THIS CLASS
+    private final BITalino bitalino;
+    //private MonitoringSession monitoringSession;
+    private AcquisitionTask acquisitionTask;
+    private Thread acquisitionThread;
+
+
+    /*
+    * This class is responsible for:
+    * handling monitoring failures
+    * update state
+    * release resources and propagate errors*/
+
+    /**
+     * Constructor that initializes a not null Bitalino device.
+     * @param biTalino not null Bitalino device
+     */
+    public MonitoringService(BITalino biTalino){
+        this.bitalino = Objects.requireNonNull(biTalino, "Bitalino cannot be null");
+    }
+
+    /**
+     * Starts a monitoring session in a background thread.
+     * @param macAddress Bitalino device MAC address
+     * @param samplingFrequency sampling frequency at which samples are taken
+     * @param channelsToAcquire channel numbers to perform the monitoring of a physiological parameter
+     */
+    public void startMonitoring(String macAddress, int samplingFrequency, int[] channelsToAcquire){
+        // Clause guards
+        if(acquisitionThread !=null && acquisitionThread.isAlive()){
+            throw new IllegalStateException("The previous monitoring session is still finishing");
+        }
+
+        if(macAddress == null || channelsToAcquire == null){
+            throw new IllegalArgumentException("Monitoring parameters cannot be null");
+        }
+        if(channelsToAcquire.length == 0){
+            throw new IllegalArgumentException("At least one channel must be selected");
+        }
+
+        acquisitionTask = new AcquisitionTask(bitalino, macAddress, samplingFrequency, channelsToAcquire);
+        acquisitionThread = new Thread(acquisitionTask);
+        acquisitionThread.start();
+
+        // Connect to Bitalino
+        // Start acquisition
+        // If an error occurs, update the state of the monitoring to FAILED
+        // Initialize the monitoring session
+
+    }
+
+    public void stopMonitoring(){
+        // Stop acquisition
+        // Close connection
+        if(acquisitionThread == null || !acquisitionThread.isAlive()){
+            throw new IllegalStateException("No monitoring session is active");
+        }
+        acquisitionTask.requestStop();
+    }
+
+    public List<Frame> getRecordedFrames(){
+        if(acquisitionTask == null || acquisitionThread == null || acquisitionThread.isAlive()){
+            throw new IllegalStateException("The monitoring has not finished");
+        }
+
+        return acquisitionTask.getRecordedFrames();
+    }
+
+    // TODO SAVE THIS FOR LATER AFTER NETWORK COMMUNICATION IS IMPLEMENTED
+    // submitRecording() --> sends the recording to the server and sets the state of the monitoring to WAITING FOR FEEDBACK
+    // receiveFeedback() --> sets the state of the monitoring to COMPLETED
+
 }

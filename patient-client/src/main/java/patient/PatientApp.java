@@ -5,6 +5,9 @@ import patient.ui.controller.PatientController;
 
 import javax.swing.*;
 
+/**
+ * This class initializes the application components and starts the application.
+ */
 public class PatientApp {
     public static void main(String[] args) {
         // Rule: Always initialize Swing components on the Event Dispatch Thread

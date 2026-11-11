@@ -7,7 +7,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * This class stores the personal information of the patient.
+ * This class stores the personal information of a patient and its monitoring sessions.
  */
 public class Patient {
     private final int patientId;
