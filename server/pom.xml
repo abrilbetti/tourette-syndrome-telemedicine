@@ -19,5 +19,10 @@
             <groupId>org.tourette</groupId>
             <artifactId>common</artifactId>
         </dependency>
+        <!-- SQLite JDBC driver: reads and writes the database file -->
+        <dependency>
+            <groupId>org.xerial</groupId>
+            <artifactId>sqlite-jdbc</artifactId>
+        </dependency>
     </dependencies>
 </project>

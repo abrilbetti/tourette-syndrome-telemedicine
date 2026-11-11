@@ -30,6 +30,7 @@
         <jfreechart.version>1.5.5</jfreechart.version>
         <jserialcomm.version>2.11.2</jserialcomm.version>
         <bluecove.version>2.1.1</bluecove.version>
+        <sqlite.version>3.53.4.0</sqlite.version>
     </properties>
 
     <!--
@@ -50,17 +51,23 @@
                 <artifactId>flatlaf</artifactId>
                 <version>${flatlaf.version}</version>
             </dependency>
-            <!-- Charts for Swing: ECG/EMG signal plots -->
+            <!-- Swing: ECG/EMG signal plots -->
             <dependency>
                 <groupId>org.jfree</groupId>
                 <artifactId>jfreechart</artifactId>
                 <version>${jfreechart.version}</version>
             </dependency>
-            <!-- BITalino over a serial port: macOS (and Linux) -->
+            <!-- BITalino over a serial port: macOS-->
             <dependency>
                 <groupId>com.fazecast</groupId>
                 <artifactId>jSerialComm</artifactId>
                 <version>${jserialcomm.version}</version>
+            </dependency>
+            <!-- SQLite -->
+            <dependency>
+                <groupId>org.xerial</groupId>
+                <artifactId>sqlite-jdbc</artifactId>
+                <version>${sqlite.version}</version>
             </dependency>
             <!-- BITalino over Bluetooth with BlueCove -->
             <dependency>
@@ -73,7 +80,7 @@
 
     <!-- Dependencies inherited by EVERY module -->
     <dependencies>
-        <!-- JUnit 5 for unit tests -->
+        <!-- JUnit 5 for tests -->
         <dependency>
             <groupId>org.junit.jupiter</groupId>
             <artifactId>junit-jupiter</artifactId>
