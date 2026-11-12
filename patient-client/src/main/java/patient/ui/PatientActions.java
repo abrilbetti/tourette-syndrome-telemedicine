@@ -8,8 +8,11 @@ public interface PatientActions extends CommonActions {
     // TODO should I include the Role??
     // TODO include the username and password??
 
-    // Method used for changing the patient's personal data
-    void changePersonalData();
+    // Method used for showing the patient's principal panel
+    void showMainPanelPatient();
+
+    // Method used to update a patient's personal data
+    void updatePatientData(String updatedName, String updatedSurname, String updatedEmail, String updatedPhone, String updatedDob);
 
     // Method used for showing the patient the settings panel (where they can change their personal data)
     void showAccountSettingsScreen();
@@ -23,6 +26,5 @@ public interface PatientActions extends CommonActions {
     void registerSymptomsAndSignals();
 
     void showMedicalReports(); // should this method receive a patientID as parameter?
-
 
 }

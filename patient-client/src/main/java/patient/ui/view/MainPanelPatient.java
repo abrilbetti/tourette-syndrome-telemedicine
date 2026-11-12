@@ -244,7 +244,6 @@ public class MainPanelPatient extends JPanel {
 
                 if (source == settingsButton) {
                     // redirect to AccountSettingsPanel
-                    patientActions.changePersonalData();
                     patientActions.showAccountSettingsScreen();
                 } else if (source == logOutButton) {
                     // Redirect to disconnect method
@@ -271,5 +270,21 @@ public class MainPanelPatient extends JPanel {
         registerSymptomsButton.addActionListener(listener);
         medicalReportsButton.addActionListener(listener);
         doctorActionButton.addActionListener(listener);
+    }
+
+    /**
+     * This method is used in the PatientController in methods related to updating patient's personal data so that the patient's
+     * principal menu display updated personal information of the logged in patient.
+     */
+    public void refreshPatientData() {
+        if (patient != null) {
+            if (nameValueLabel != null) nameValueLabel.setText(patient.getName());
+            if (surnameValueLabel != null) surnameValueLabel.setText(patient.getSurname());
+            if (emailValueLabel != null) emailValueLabel.setText(patient.getEmail());
+            if (phoneValueLabel != null) phoneValueLabel.setText(patient.getPhoneNumber());
+            if (dobValueLabel != null && patient.getDateOfBirth() != null) {
+                dobValueLabel.setText(patient.getDateOfBirth().toString());
+            }
+        }
     }
 }

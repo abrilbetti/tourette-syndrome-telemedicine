@@ -5,6 +5,7 @@ import org.tourette.common.model.Role;
 import patient.model.Patient;
 import patient.ui.PatientActions;
 import org.tourette.common.ui.view.AppFrame;
+import patient.ui.view.AccountSettingsPanel;
 import patient.ui.view.MainPanelPatient;
 
 import javax.swing.*;
@@ -15,6 +16,7 @@ public class PatientController implements PatientActions {
     private String tempUsername; // This variables will store the username and password of the Client we are registering
     private String tempPassword;
     private Patient loggedInPatient;
+    private MainPanelPatient mainPanelPatient;
 
     public void setAppFrame(AppFrame appFrame) {
         this.appFrame = appFrame;
@@ -32,15 +34,10 @@ public class PatientController implements PatientActions {
         &&&& REMOVE THE LINE BELOW SINCE IT IS CREATING AN IMAGINARY PATIENT
          */
         loggedInPatient = new Patient(1, "name", "surname", "email", LocalDate.of(2000,12,8), "phoneNumber", Gender.MALE);
-        MainPanelPatient mainPanelPatient = new MainPanelPatient(loggedInPatient, this);
+        mainPanelPatient = new MainPanelPatient(loggedInPatient, this);
 
         appFrame.addCard(mainPanelPatient, "PATIENT_MAIN_DASHBOARD");
-        appFrame.showScreen("PATIENT_MAIN_DASHBOARD");
-
-//        JOptionPane.showMessageDialog(appFrame,
-//                "Login clicked for user: " + username + "\n(Network implementation pending)",
-//                "Info",
-//                JOptionPane.INFORMATION_MESSAGE);
+        showMainPanelPatient(); // method that shows the patients principal dashboard
     }
 
     @Override
@@ -90,15 +87,47 @@ public class PatientController implements PatientActions {
         JOptionPane.showMessageDialog(appFrame, "Doctor account created successfully!");
         showLoginScreen();
     }
+
     @Override
-    public void changePersonalData(){
-        //
+    public void showMainPanelPatient(){
+        if (appFrame != null) {
+            appFrame.showScreen("PATIENT_MAIN_DASHBOARD");
+        }
+
+        if(mainPanelPatient != null) {
+            mainPanelPatient.refreshPatientData();
+        }
+    }
+
+    // Method used to update a patient's personal information
+    @Override
+    public void updatePatientData(String name, String surname, String email, String telephone, String dob) {
+        // TODO CALL THE JDBC METHODS THAT UPDATE THE PATIENT'S DATA IN THE DB !!!
+
+        loggedInPatient.setName(name);
+        loggedInPatient.setSurname(surname);
+        loggedInPatient.setEmail(email);
+        loggedInPatient.setPhoneNumber(telephone);
+        loggedInPatient.setDateOfBirth(LocalDate.parse(dob));
+
+        if(mainPanelPatient != null) {
+            mainPanelPatient.refreshPatientData();
+        }
+
+        JOptionPane.showMessageDialog(appFrame, "Account settings updated successfully!"); // success message
+
+        showMainPanelPatient(); // we redirect the patient to its principal panel once data has been changed.
     }
 
     // Method used for showing the patient the settings panel (where they can change their personal data)
     @Override
     public void showAccountSettingsScreen(){
+        AccountSettingsPanel settingsPanel = new AccountSettingsPanel(loggedInPatient, this);
 
+        if (appFrame != null) {
+            appFrame.addCard(settingsPanel, "PATIENT_SETTINGS");
+            appFrame.showScreen("PATIENT_SETTINGS");
+        }
     }
 
     // These 2 functions are used to show the user the "My doctor" or "Find a doctor" panel.
