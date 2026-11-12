@@ -10,8 +10,8 @@ import java.util.List;
  * This class stores the personal information of a patient and its monitoring sessions.
  */
 public class Patient {
-    private final int patientId;
-    private int assignedDoctorId; // Not final to enable a patient to change its doctor
+    private final int patientID;
+    private int assignedDoctorID; // Not final to enable a patient to change its doctor
     private String name;
     private String surname;
     private String email;
@@ -19,11 +19,13 @@ public class Patient {
     private String phoneNumber;
     private Gender gender;
     private final List<MonitoringSession> monitoringSessionList; // parametric polymorphism; final because the reference to the List will never change
+    private static int numPatients; // this variable is used for generating the autoincrement unique doctor ID
+
 
     /**
      * Fully parametrized constructor.
-     * @param patientId unique identifier of the patient
-     * @param assignedDoctorId identification of the assigned doctor. It can be mutable
+     * @param patientID unique identifier of the patient
+     * @param assignedDoctorID identification of the assigned doctor. It can be mutable
      * @param name patient's name
      * @param surname patient's surname
      * @param email patient's email address
@@ -32,10 +34,11 @@ public class Patient {
      * @param gender patient's sex
      * @param monitoringSessionList list of the monitoring sessions of a patient
      */
-    public Patient(int patientId, int assignedDoctorId, String name, String surname, String email, LocalDate dateOfBirth,
+    public Patient(int patientID, int assignedDoctorID, String name, String surname, String email, LocalDate dateOfBirth,
                    String phoneNumber, Gender gender, List<MonitoringSession> monitoringSessionList) {
-        this.patientId = patientId;
-        this.assignedDoctorId = assignedDoctorId;
+        this.patientID = patientID; // TODO I THINK HERE WE SHOULD CALL THE METHOD THAT AUTOMATICALLY GENERATES AN INCREASING ID
+        // this.patientID = generatePatientID(); // i.e. THE CONSTRUCTOR SHOULD NOT RECEIVE THE PATIENTID
+        this.assignedDoctorID = assignedDoctorID;
         this.name = name;
         this.surname = surname;
         this.email = email;
@@ -49,8 +52,8 @@ public class Patient {
 
     /**
      * Constructor that initializes an empty list of monitoring sessions.
-     * @param patientId unique identifier of the patient
-     * @param assignedDoctorId identification of the assigned doctor. It can be mutable
+     * @param patientID unique identifier of the patient
+     * @param assignedDoctorID identification of the assigned doctor. It can be mutable
      * @param name patient's name
      * @param surname patient's surname
      * @param email patient's email address
@@ -58,19 +61,75 @@ public class Patient {
      * @param phoneNumber patient's phone number
      * @param gender patient's sex
      */
-    public Patient(int patientId, int assignedDoctorId, String name, String surname, String email, LocalDate dateOfBirth,
+    public Patient(int patientID, int assignedDoctorID, String name, String surname, String email, LocalDate dateOfBirth,
                    String phoneNumber, Gender gender) {
-        this(patientId, assignedDoctorId, name, surname, email, dateOfBirth, phoneNumber, gender, new ArrayList<>());
+        // TODO I THINK HERE WE SHOULD CALL THE METHOD THAT AUTOMATICALLY GENERATES AN INCREASING ID
+        // this.patientID = generatePatientID(); // i.e. THE CONSTRUCTOR SHOULD NOT RECEIVE THE PATIENTID
+        this(patientID, assignedDoctorID, name, surname, email, dateOfBirth, phoneNumber, gender, new ArrayList<>());
 
     }
 
-    public int getPatientId() {
-        return patientId;
+    /**
+     * This constructor was built with the purpose of creating a patient instance with their information that we consider to be
+     * relevant for the "My account" panel of the Patient's main panel.
+     * @param patientID the ID of the patient
+     * @param name name of the patient
+     * @param surname surname of the patient
+     * @param email the email of the patient
+     * @param dateOfBirth the dob of the patient
+     * @param phoneNumber the patient's phone number
+     * @param gender the gender of the patient
+     */
+    public Patient(int patientID, String name, String surname, String email, LocalDate dateOfBirth, String phoneNumber, Gender gender) {
+        this.patientID = patientID;
+        // here we do have patientID in the constructor because this is the patient's information that is retrieved from the DB --> it already has an ID generated and stored in the DB
+        this.name = name;
+        this.surname = surname;
+        this.email = email;
+        this.dateOfBirth = dateOfBirth;
+        this.phoneNumber = phoneNumber;
+        this.gender = gender;
+        this.monitoringSessionList = new ArrayList<>();
     }
 
-    public int getAssignedDoctorId() {
-        return assignedDoctorId;
+    /**
+     * Method that generates a unique patient ID for each patient. It does it increasingly.
+     * @return the generated patient ID.
+     */
+    private static int generatePatientID(){
+        numPatients++;
+        return numPatients;
     }
 
+    public int getPatientID() {
+        return patientID;
+    }
 
+    public int getAssignedDoctorID() {
+        return assignedDoctorID;
+    }
+
+    public String getName() {
+        return name;
+    }
+
+    public String getSurname() {
+        return surname;
+    }
+
+    public String getEmail() {
+        return email;
+    }
+
+    public LocalDate getDateOfBirth() {
+        return dateOfBirth;
+    }
+
+    public String getPhoneNumber() {
+        return phoneNumber;
+    }
+
+    public Gender getGender() {
+        return gender;
+    }
 }

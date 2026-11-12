@@ -15,7 +15,7 @@ public class AppFrame extends JFrame{
         this.commonActions = commonActions;
 
         setTitle("TicTrack: Tourette Syndrome Telemonitoring Application");
-        setSize(700, 700);
+        setSize(1100, 700);
         setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
         setLocationRelativeTo(null); // center on the screen
 

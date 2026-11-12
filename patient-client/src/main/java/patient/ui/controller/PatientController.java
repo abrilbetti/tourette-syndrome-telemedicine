@@ -1,26 +1,23 @@
 package patient.ui.controller;
 
+import org.tourette.common.model.Gender;
 import org.tourette.common.model.Role;
+import patient.model.Patient;
 import patient.ui.PatientActions;
 import org.tourette.common.ui.view.AppFrame;
+import patient.ui.view.MainPanelPatient;
 
 import javax.swing.*;
+import java.time.LocalDate;
 
 public class PatientController implements PatientActions {
     private AppFrame appFrame;
     private String tempUsername; // This variables will store the username and password of the Client we are registering
     private String tempPassword;
+    private Patient loggedInPatient;
 
     public void setAppFrame(AppFrame appFrame) {
         this.appFrame = appFrame;
-
-//        PatientRegistrationPersonalInfoPanel regPatientPersonalPanel = new PatientRegistrationPersonalInfoPanel(this);
-//        appFrame.addCard(regPatientPersonalPanel, "PATIENT_REGISTRATION_PERSONAL");
-        /*
-        DoctorRegistrationPersonalInfoPanel regDoctorPersonalPanel = new DoctorRegistrationPersonalInfoPanel(this);
-        appFrame.addCard(regDoctorPersonalPanel, "DOCTOR_REGISTRATION_PERSONAL");
-
-         */
     }
 
     @Override
@@ -28,10 +25,22 @@ public class PatientController implements PatientActions {
         // Temporary feedback for testing purposes
         // Later, this is where you will call your ServerConnection!
         System.out.println("Attempting login for: " + username);
-        JOptionPane.showMessageDialog(appFrame,
-                "Login clicked for user: " + username + "\n(Network implementation pending)",
-                "Info",
-                JOptionPane.INFORMATION_MESSAGE);
+        // TODO CALL A METHOD THAT RETRIEVES THE INFORMATION OF THE PATIENT WITH THE INTRODUCED USERNAME FROM THE DATABASE
+        // when this method is ready, we should do:
+        /*
+        loggedInPatient = server.JDBCConnection.getPatientFromUsername();
+        &&&& REMOVE THE LINE BELOW SINCE IT IS CREATING AN IMAGINARY PATIENT
+         */
+        loggedInPatient = new Patient(1, "name", "surname", "email", LocalDate.of(2000,12,8), "phoneNumber", Gender.MALE);
+        MainPanelPatient mainPanelPatient = new MainPanelPatient(loggedInPatient, this);
+
+        appFrame.addCard(mainPanelPatient, "PATIENT_MAIN_DASHBOARD");
+        appFrame.showScreen("PATIENT_MAIN_DASHBOARD");
+
+//        JOptionPane.showMessageDialog(appFrame,
+//                "Login clicked for user: " + username + "\n(Network implementation pending)",
+//                "Info",
+//                JOptionPane.INFORMATION_MESSAGE);
     }
 
     @Override
@@ -80,5 +89,41 @@ public class PatientController implements PatientActions {
         System.out.println("Registering Doctor from Patient Portal: " + name + " " + surname + " (" + tempUsername + ")");
         JOptionPane.showMessageDialog(appFrame, "Doctor account created successfully!");
         showLoginScreen();
+    }
+    @Override
+    public void changePersonalData(){
+        //
+    }
+
+    // Method used for showing the patient the settings panel (where they can change their personal data)
+    @Override
+    public void showAccountSettingsScreen(){
+
+    }
+
+    // These 2 functions are used to show the user the "My doctor" or "Find a doctor" panel.
+    @Override
+    public void showDoctorSearchDialog(){
+
+    }
+    @Override
+    public void showAssignedDoctorDetailsDialog(){
+
+    }
+
+    @Override
+    public void disconnect(){
+        loggedInPatient = null;
+        showLoginScreen();
+    }
+
+    @Override
+    public void registerSymptomsAndSignals(){
+
+    }
+
+    @Override
+    public void showMedicalReports(){
+
     }
 }

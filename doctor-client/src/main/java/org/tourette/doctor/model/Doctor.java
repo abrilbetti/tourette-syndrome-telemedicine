@@ -4,13 +4,13 @@ import org.tourette.common.model.Gender;
 import org.tourette.common.model.DoctorSpecialty;
 
 public class Doctor {
-    final int doctorId;
-    String name;
-    String surname;
-    String email;
-    DoctorSpecialty doctorSpecialty;
-    Gender gender;
-    static int numDoctors; // this variable is used for generating the autoincrement unique doctor ID
+    private final int doctorId;
+    private String name;
+    private String surname;
+    private String email;
+    private DoctorSpecialty doctorSpecialty;
+    private Gender gender;
+    private static int numDoctors; // this variable is used for generating the autoincrement unique doctor ID
 
 
     public Doctor(String name, String surname, String email, DoctorSpecialty doctorSpecialty, Gender gender) {
