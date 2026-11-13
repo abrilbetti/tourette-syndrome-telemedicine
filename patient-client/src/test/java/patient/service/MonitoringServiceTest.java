@@ -13,7 +13,7 @@ import static org.junit.jupiter.api.Assertions.*;
 public class MonitoringServiceTest {
     private MonitoringService monitoringService;
 
-    @BeforeEach // runs before each test method TODO SHOULD I USE BEFOREALL?
+    @BeforeEach // runs before each test method
     public void setUp(){
         BITalino bitalino = new BITalino();
         monitoringService = new MonitoringService(bitalino);
@@ -91,7 +91,7 @@ public class MonitoringServiceTest {
         // Define the parameters to use in this monitoring
         String macAddress = "98:D3:41:FD:4E:E8";
         int samplingFrequency = 100;
-        int[] channelsToAcquire = {0};
+        int[] channelsToAcquire = {0}; // EMG
 
         // Start monitoring
         monitoringService.startMonitoring(macAddress, samplingFrequency, channelsToAcquire);
@@ -104,19 +104,9 @@ public class MonitoringServiceTest {
             e.getMessage();
         }
 
-//        // Check that frames cannot be retrieved when the acquisition thread is still running
-//        if(monitoringService.isAcquisitionThreadAlive()){
-//            assertThrows(IllegalStateException.class, new Executable() {
-//                @Override
-//                public void execute() throws Throwable {
-//                    monitoringService.getRecordedFrames();
-//                }
-//            });
-//        }
-
         // Request stop monitoring
         // NOTE: stopMonitoring DOES NOT immediately stop the acquisition thread.
-        // This thread must finish its current read() operation (until the block size has finished), exite the while loop
+        // This thread must finish its current read() operation (until the block size has finished), exit the while loop
         //and execute the finally block to stop and close the Bitalino
         monitoringService.stopMonitoring();
 
@@ -148,4 +138,42 @@ public class MonitoringServiceTest {
                     + " // A1: " + frame.analog[0]);
         }
     }
+
+    @Test
+    public void getRecordedFramesShouldFailWhileAcquisitionIsRunning(){
+        // The setup has already been initialized under the BeforeEach tag
+
+        // Define the parameters to use in this monitoring
+        String macAddress = "98:D3:41:FD:4E:E8";
+        int samplingFrequency = 100;
+        int[] channelsToAcquire = {0}; // EMG
+
+        // Start monitoring
+        monitoringService.startMonitoring(macAddress, samplingFrequency, channelsToAcquire);
+        assertTrue(monitoringService.isAcquisitionThreadAlive(), "Acquisition thread should be active after starting");
+
+        // Attempt to retrieve frames WHILE the acquisition thread is still alive
+        // This should trigger the guard clause in getRecordedFrames() and throw an IllegalStateException
+        assertThrows(IllegalStateException.class, new Executable() {
+            @Override
+            public void execute() throws Throwable {
+                monitoringService.getRecordedFrames();
+            }
+        });
+
+        // Request stop monitoring
+        // NOTE: stopMonitoring DOES NOT immediately stop the acquisition thread.
+        // This thread must finish its current read() operation (until the block size has finished), exit the while loop
+        //and execute the finally block to stop and close the Bitalino
+        monitoringService.stopMonitoring();
+
+        // Therefore, wait for the acquisition thread to wrap up
+        try {
+            Thread.sleep(5000); // wait 5 seconds
+            assertFalse(monitoringService.isAcquisitionThreadAlive(), "Acquisition thread should have terminated");
+        } catch (InterruptedException e) {
+            e.getMessage();
+        }
+    }
+
 }
