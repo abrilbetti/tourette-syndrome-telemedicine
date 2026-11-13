@@ -261,6 +261,13 @@ public class PatientRegistrationPersonalInfoPanel extends JPanel {
                     // Navigate back to the Login panel via the Navigator
                     commonActions.showRegistrationAccountScreen();
                 }
+
+                // We reset the fields after interaction with a button
+                nameField.setText("");
+                surnameField.setText("");
+                emailField.setText("");
+                phoneField.setText("");
+                dateOfBirthField.setText("");
             }
         };
 

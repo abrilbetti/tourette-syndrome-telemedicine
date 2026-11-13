@@ -12,6 +12,7 @@ import java.awt.event.ActionListener;
 public class DoctorRegistrationPersonalInfoPanel extends JPanel {
     private JTextField nameField;
     private JTextField surnameField;
+    private JTextField emailField;
     // Both Specialty and Gender are enums and will be displayed as drop down menus
     private JComboBox<DoctorSpecialty> specialtyComboBox;
     private JComboBox<Gender> genderComboBox;
@@ -47,6 +48,9 @@ public class DoctorRegistrationPersonalInfoPanel extends JPanel {
 
         // Set the Surname Field
         setSurnameField(constraints, 0, row++, 1);
+
+        // Set the Email Field
+        setEmailField(constraints, 0, row++, 1);
 
         // Set the Specialty Dropdown
         setSpecialtyField(constraints, 0, row++, 1);
@@ -134,6 +138,21 @@ public class DoctorRegistrationPersonalInfoPanel extends JPanel {
         add(surnameField, constraints);
     }
 
+    private void setEmailField(GridBagConstraints constraints, int gridx, int gridy, int gridwidth) {
+        constraints.gridx = gridx;
+        constraints.gridy = gridy;
+        constraints.gridwidth = gridwidth;
+
+        JLabel emailLabel = new JLabel("Email:");
+        emailLabel.setForeground(PRIMARY_BLUE);
+        emailLabel.setFont(new Font("Arial", Font.BOLD, 12));
+        add(emailLabel, constraints);
+
+        constraints.gridx = 1;
+        emailField = new JTextField(15);
+        add(emailField, constraints);
+    }
+
     private void setSpecialtyField(GridBagConstraints constraints, int gridx, int gridy, int gridwidth) {
         constraints.gridx = gridx;
         constraints.gridy = gridy;
@@ -201,6 +220,7 @@ public class DoctorRegistrationPersonalInfoPanel extends JPanel {
                 if (source == nextButton) {
                     String name = nameField.getText().trim();
                     String surname = surnameField.getText().trim();
+                    String email = emailField.getText().trim();
                     Gender gender = (Gender) genderComboBox.getSelectedItem();
                     DoctorSpecialty specialty = (DoctorSpecialty) specialtyComboBox.getSelectedItem();
 
@@ -216,13 +236,17 @@ public class DoctorRegistrationPersonalInfoPanel extends JPanel {
                     // TODO: Save personal data temporarily and navigate to Account panel
                     JOptionPane.showMessageDialog(DoctorRegistrationPersonalInfoPanel.this,
                             "Personal info saved! Registering account...");
-                    commonActions.registerDoctor(name, surname, specialty.name(), gender.name());
+                    commonActions.registerDoctor(name, surname, email, specialty.name(), gender.name());
                     commonActions.showLoginScreen(); // makes the doctor login after registering
 
                 } else if (source == backButton) {
                     // Navigate back to the Login panel via the Navigator
                     commonActions.showRegistrationAccountScreen();
                 }
+                // We reset the fields after interaction with a button
+                nameField.setText("");
+                surnameField.setText("");
+                emailField.setText("");
             }
         };
 

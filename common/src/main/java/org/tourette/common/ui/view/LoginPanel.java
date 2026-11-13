@@ -243,6 +243,10 @@ public class LoginPanel extends JPanel {
                     //JOptionPane.showMessageDialog(LoginPanel.this, "Redirecting to registration...");
                     commonActions.showRegistrationAccountScreen(); // Redirects from login to registration when the Register button is clicked
                 }
+
+                // We reset the fields after interaction with a button
+                usernameField.setText("");
+                passwordField.setText("");
             }
         };
         loginButton.addActionListener(buttonListener);

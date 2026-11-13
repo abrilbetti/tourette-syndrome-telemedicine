@@ -243,6 +243,11 @@ public class PasswordUpdatePanel extends JPanel{
                     commonActions.showLoginScreen();
                     JOptionPane.showMessageDialog(PasswordUpdatePanel.this, "Returning to login...");
                 }
+
+                // We reset the fields after interaction with a button
+                usernameField.setText("");
+                passwordField.setText("");
+                confirmPasswordField.setText("");
             }
         };
 

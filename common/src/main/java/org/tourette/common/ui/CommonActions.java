@@ -12,6 +12,6 @@ public interface CommonActions {
     void showPasswordUpdateScreen(String username, String password);
     void handleRegistrationStep1(String username, String password, Role role);
     // Common callbacks for step 2 registration
-    void registerDoctor(String name, String surname, String specialty, String gender);
+    void registerDoctor(String name, String surname, String email, String specialty, String gender);
     void registerPatient(String name, String surname, String gender, String email, String telephone, String dob);
 }

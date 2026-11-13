@@ -15,9 +15,13 @@ public class MyDoctorPanel extends JPanel {
     private final Color CARD_BLUE = new Color(220, 252, 255);   // Light blue for doctor details
 
     // Buttons
-    private JButton contactDoctor;
     private JButton changeDoctor;
     private JButton back;
+    private JButton sendMessage;
+
+    // Text fields for the "Contact My Doctor" panel
+    private JTextField subjectField;
+    private JTextArea messageTextArea;
 
     private PatientActions patientActions;
     private Doctor assignedDoctor;
@@ -42,8 +46,8 @@ public class MyDoctorPanel extends JPanel {
         // Set the header of the panel
         setHeaderPanel();
 
-        // Set the doctors' list
-        setDoctorInfoPanel(containerCard);
+        // Set a split workspace since the doctor's info will go on the left and the contact panel on the right
+        setWorkspacePanel(containerCard);
 
         // Set the buttons that go on the bottom
         setBottomButtons(containerCard);
@@ -69,8 +73,15 @@ public class MyDoctorPanel extends JPanel {
         add(headerPanel, BorderLayout.NORTH);
     }
 
-    private void setDoctorInfoPanel(JPanel card){
-        JLabel instructionLabel = new JLabel("Your currently assigned doctor's information");
+    private void setWorkspacePanel(JPanel card){
+        JPanel splitWorkspace = new JPanel(new GridLayout(1, 2, 15, 0));
+        splitWorkspace.setBackground(Color.WHITE);
+
+        // We set the left side
+        JPanel leftPanel = new JPanel(new BorderLayout(0, 10));
+        leftPanel.setBackground(Color.WHITE);
+
+        JLabel instructionLabel = new JLabel("Assigned Doctor Information");
         instructionLabel.setFont(new Font("Arial", Font.BOLD, 14));
         instructionLabel.setForeground(PRIMARY_BLUE);
         card.add(instructionLabel, BorderLayout.NORTH);
@@ -114,7 +125,78 @@ public class MyDoctorPanel extends JPanel {
             patientActions.showDoctorSearchDialog();
         }
         detailsCard.add(infoContentPanel, BorderLayout.CENTER);
-        card.add(detailsCard, BorderLayout.CENTER);
+        leftPanel.add(detailsCard, BorderLayout.CENTER);
+        splitWorkspace.add(leftPanel);
+
+        // We set the right side
+        JPanel rightPanel = new JPanel(new BorderLayout(0, 10));
+        rightPanel.setBackground(Color.WHITE);
+
+        JLabel contactTitle = new JLabel("Contact Dr. " + assignedDoctor.getName() + " " + assignedDoctor.getSurname());
+        contactTitle.setFont(new Font("Arial", Font.BOLD, 14));
+        contactTitle.setForeground(PRIMARY_BLUE);
+        rightPanel.add(contactTitle, BorderLayout.NORTH);
+
+        JPanel formCard = new JPanel();
+        formCard.setLayout(new BoxLayout(formCard, BoxLayout.Y_AXIS));
+        formCard.setBackground(Color.WHITE);
+        formCard.setBorder(BorderFactory.createCompoundBorder(BorderFactory.createLineBorder(new Color(200, 225, 230)),
+                BorderFactory.createEmptyBorder(15, 15, 15, 15)));
+
+
+        // Subject of message Input
+        JLabel subjectLabel = new JLabel("Subject: ");
+        subjectLabel.setFont(new Font("Arial", Font.BOLD, 12));
+        subjectLabel.setForeground(PRIMARY_BLUE);
+        formCard.add(subjectLabel);
+        formCard.add(Box.createVerticalStrut(4));
+
+        subjectField = new JTextField();
+        subjectField.setFont(new Font("Arial", Font.PLAIN, 12));
+        subjectField.setMaximumSize(new Dimension(Integer.MAX_VALUE, 30));
+        subjectField.setBorder(BorderFactory.createCompoundBorder(BorderFactory.createLineBorder(new Color(200, 205, 210)),
+                BorderFactory.createEmptyBorder(4, 6, 4, 6)));
+        formCard.add(subjectField);
+        formCard.add(Box.createVerticalStrut(10));
+
+
+        // Message Input
+        JLabel messageLabel = new JLabel("Message: ");
+        messageLabel.setFont(new Font("Arial", Font.BOLD, 12));
+        messageLabel.setForeground(PRIMARY_BLUE);
+        formCard.add(messageLabel);
+        formCard.add(Box.createVerticalStrut(4));
+
+        messageTextArea = new JTextArea();
+        messageTextArea.setFont(new Font("Arial", Font.PLAIN, 12));
+        messageTextArea.setLineWrap(true);
+        messageTextArea.setWrapStyleWord(true);
+
+        JScrollPane messageScrollPane = new JScrollPane(messageTextArea);
+        messageScrollPane.setBorder(BorderFactory.createLineBorder(new Color(200, 205, 210)));
+        formCard.add(messageScrollPane);
+        formCard.add(Box.createVerticalStrut(12));
+
+
+        // Send button within the contact panel
+        sendMessage = new JButton("Send");
+        sendMessage.setFont(new Font("Arial", Font.BOLD, 13));
+        sendMessage.setForeground(Color.WHITE);
+        sendMessage.setBackground(ACCENT_BLUE);
+        sendMessage.setFocusPainted(false);
+        sendMessage.setOpaque(true);
+        sendMessage.setBorderPainted(false);
+        sendMessage.setAlignmentX(Component.RIGHT_ALIGNMENT);
+
+        JPanel sendButtonWrapper = new JPanel(new FlowLayout(FlowLayout.RIGHT, 0, 0));
+        sendButtonWrapper.setBackground(Color.WHITE);
+        sendButtonWrapper.add(sendMessage);
+        formCard.add(sendButtonWrapper);
+
+        rightPanel.add(formCard, BorderLayout.CENTER);
+        splitWorkspace.add(rightPanel);
+
+        card.add(splitWorkspace, BorderLayout.CENTER);
     }
 
     private void setBottomButtons(JPanel card){
@@ -141,17 +223,6 @@ public class MyDoctorPanel extends JPanel {
                 BorderFactory.createEmptyBorder(8, 20, 8, 20)));
         buttonPanel.add(changeDoctor);
 
-        // Contact doctor button
-        contactDoctor = new JButton("Contact Doctor");
-        contactDoctor.setFont(new Font("Arial", Font.BOLD, 14));
-        contactDoctor.setForeground(Color.WHITE);
-        contactDoctor.setBackground(ACCENT_BLUE);
-        contactDoctor.setFocusPainted(false);
-        contactDoctor.setOpaque(true);
-        contactDoctor.setBorderPainted(false);
-        contactDoctor.setBorder(BorderFactory.createEmptyBorder(9, 20, 9, 20));
-        buttonPanel.add(contactDoctor);
-
         card.add(buttonPanel, BorderLayout.SOUTH);
     }
 
@@ -163,17 +234,40 @@ public class MyDoctorPanel extends JPanel {
 
                 if (source == changeDoctor) {
                     patientActions.showDoctorSearchDialog();
-                } else if (source == contactDoctor){
-                    patientActions.showContactWindow();
                 } else if (source == back) {
                     // Redirect to disconnect method
                     patientActions.showMainPanelPatient();
+                } else if (source == sendMessage) {
+                    String subject = subjectField.getText().trim();
+                    String message = messageTextArea.getText().trim();
+
+                    if (subject.isEmpty() || message.isEmpty()) {
+                        JOptionPane.showMessageDialog(
+                                MyDoctorPanel.this,
+                                "Please fill in both the subject and message fields.",
+                                "Missing Fields",
+                                JOptionPane.WARNING_MESSAGE
+                        );
+                    } else {
+                        // TODO: Send message to doctor through the server
+                        JOptionPane.showMessageDialog(
+                                MyDoctorPanel.this,
+                                "Your message has been sent successfully to Dr. " + (assignedDoctor != null ? assignedDoctor.getName() : "Doctor") + "!",
+                                "Message Sent",
+                                JOptionPane.INFORMATION_MESSAGE
+                        );
+                        // Clear fields after sending
+                        subjectField.setText("");
+                        messageTextArea.setText("");
+
+                        patientActions.showMainPanelPatient();
+                    }
                 }
             }
         };
 
         back.addActionListener(listener);
         changeDoctor.addActionListener(listener);
-        contactDoctor.addActionListener(listener);
+        sendMessage.addActionListener(listener);
     }
 }

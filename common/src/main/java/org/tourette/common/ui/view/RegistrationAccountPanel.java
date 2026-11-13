@@ -234,6 +234,11 @@ public class RegistrationAccountPanel extends JPanel {
                     // Navigate back to the Login panel via the Navigator
                     commonActions.showLoginScreen();
                 }
+
+                // We reset the fields after interaction with a button
+                usernameField.setText("");
+                passwordField.setText("");
+                confirmPasswordField.setText("");
             }
         };
 

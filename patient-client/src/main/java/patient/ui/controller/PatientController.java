@@ -85,7 +85,8 @@ public class PatientController implements PatientActions {
     }
 
     @Override
-    public void registerDoctor(String name, String surname, String specialty, String gender) {
+    public void registerDoctor(String name, String surname, String email, String specialty, String gender) {
+        // TODO call the method that adds a doctor to the database with the information received as parameter
         System.out.println("Registering Doctor from Patient Portal: " + name + " " + surname + " (" + tempUsername + ")");
         JOptionPane.showMessageDialog(appFrame, "Doctor account created successfully!");
         showLoginScreen();
