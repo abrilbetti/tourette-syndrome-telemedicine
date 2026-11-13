@@ -1,4 +1,4 @@
-package org.tourette.doctor.model;
+package org.tourette.common.model;
 
 /**
  * This enum is used to determine the status of the account of Doctors. This is due to the role of the admin where

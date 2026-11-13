@@ -1,15 +1,17 @@
 package patient.ui.controller;
 
-import org.tourette.common.model.Gender;
-import org.tourette.common.model.Role;
+import org.tourette.common.model.*;
 import patient.model.Patient;
 import patient.ui.PatientActions;
 import org.tourette.common.ui.view.AppFrame;
 import patient.ui.view.AccountSettingsPanel;
+import patient.ui.view.FindADoctorPanel;
 import patient.ui.view.MainPanelPatient;
 
 import javax.swing.*;
 import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.List;
 
 public class PatientController implements PatientActions {
     private AppFrame appFrame;
@@ -133,8 +135,41 @@ public class PatientController implements PatientActions {
     // These 2 functions are used to show the user the "My doctor" or "Find a doctor" panel.
     @Override
     public void showDoctorSearchDialog(){
+        // TODO call a function of the JDBC that returns a list of doctors
+        // List<Doctor> availableDoctors = getAvailableDoctors();
+        List<Doctor> availableDoctors = new ArrayList<>();
 
+        // TODO: when we have set the JDBC function of getAvailableDoctors() remove the lines until the following TODO
+
+        // I use this constructor so that the doctors I am creating will be "available" and, therefore, shown to the patient
+        Doctor doctor1 = new Doctor(1, "Kate", "White", "katey@gmail.com", DoctorSpecialty.GENERAL_PRACTICE, Gender.FEMALE, AccountStatus.APPROVED);
+        Doctor doctor2 = new Doctor(2, "John", "Lopez", "johnny@gmail.com", DoctorSpecialty.NEUROLOGY, Gender.MALE, AccountStatus.APPROVED);
+        Doctor doctor3 = new Doctor(3, "Julian", "Alvarez", "laarana@gmail.com", DoctorSpecialty.PEDIATRICS, Gender.MALE, AccountStatus.APPROVED);
+        Doctor doctor4 = new Doctor(4, "Emiliano", "Martinez", "dibu@gmail.com", DoctorSpecialty.PSYCHIATRY, Gender.MALE, AccountStatus.APPROVED);
+        Doctor doctor5 = new Doctor(5, "Luciana", "Aymar", "lucha@gmail.com", DoctorSpecialty.GENERAL_PRACTICE, Gender.FEMALE, AccountStatus.APPROVED);
+
+        availableDoctors.add(doctor1);
+        availableDoctors.add(doctor2);
+        availableDoctors.add(doctor3);
+        availableDoctors.add(doctor4);
+        availableDoctors.add(doctor5);
+
+        // TODO remove above lines until here
+
+        FindADoctorPanel findADoctorPanel = new FindADoctorPanel(availableDoctors, this);
+
+        if(appFrame != null) {
+            appFrame.addCard(findADoctorPanel, "FIND_DOCTOR");
+            appFrame.showScreen("FIND_DOCTOR");
+        }
     }
+
+    @Override
+    public void assignDoctorToPatient(int doctorID){
+        loggedInPatient.setAssignedDoctorID(doctorID);
+        // TODO also call the JDBC method that sets the doctor for the patient in the database
+    }
+
     @Override
     public void showAssignedDoctorDetailsDialog(){
 
