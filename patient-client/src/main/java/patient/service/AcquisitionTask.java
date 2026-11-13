@@ -18,6 +18,7 @@ public class AcquisitionTask implements Runnable{
     private int[] channelsToAcquire;
     private final List<Frame> recordedFrames;
     // Volatile keyword is used to ensure that changes made to a variable are immediately visible to all threads!
+    // Here, isStopRequired must be visible for both Swing thread and acquisition thread
     private volatile boolean isStopRequested = false;
     private volatile Throwable acquisitionError;
 
@@ -51,7 +52,7 @@ public class AcquisitionTask implements Runnable{
                 bitalino.start(channelsToAcquire); // throws Throwable
                 isAcquiring = true;
                 int blockSize = Math.max(1, samplingFrequency/5); // number of samples to read TODO REVISE THIS
-                while(!isStopRequested){
+                while(!isStopRequested){ // this becomes false when stop is requested by stopMonitoring() => the finally block executes immediately to stop everything
                     Frame[] frames = bitalino.read(blockSize);
 
                     // Store the recorded frames
@@ -93,6 +94,7 @@ public class AcquisitionTask implements Runnable{
     }
 
     public List<Frame> getRecordedFrames() {
-        return recordedFrames;
+        // Return a copy of the recorded frames to prevent another class from modifying the internal list
+        return new ArrayList<>(recordedFrames);
     }
 }

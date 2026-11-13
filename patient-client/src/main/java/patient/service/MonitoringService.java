@@ -74,8 +74,12 @@ public class MonitoringService {
     }
 
     public List<Frame> getRecordedFrames(){
-        if(acquisitionTask == null || acquisitionThread == null || acquisitionThread.isAlive()){
+        if(acquisitionThread == null || acquisitionThread.isAlive()){
             throw new IllegalStateException("The monitoring has not finished");
+        }
+
+        if(acquisitionTask.getAcquisitionError() != null){
+            throw new IllegalStateException("An error occurred during the acquisition", acquisitionTask.getAcquisitionError());
         }
 
         return acquisitionTask.getRecordedFrames();
