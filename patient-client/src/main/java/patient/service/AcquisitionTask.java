@@ -51,7 +51,7 @@ public class AcquisitionTask implements Runnable{
             if(!isStopRequested){
                 bitalino.start(channelsToAcquire); // throws Throwable
                 isAcquiring = true;
-                int blockSize = Math.max(1, samplingFrequency/5); // number of samples to read TODO REVISE THIS
+                int blockSize = 10; // number of frames the bitalino read() method pulls from the Bluetooth stream in a single read cycle
                 while(!isStopRequested){ // this becomes false when stop is requested by stopMonitoring() => the finally block executes immediately to stop everything
                     Frame[] frames = bitalino.read(blockSize);
 
