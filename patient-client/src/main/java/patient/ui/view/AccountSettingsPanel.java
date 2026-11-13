@@ -74,8 +74,19 @@ public class AccountSettingsPanel extends JPanel {
         GridBagConstraints constraints = new GridBagConstraints();
         constraints.insets = new Insets(10, 10, 10, 10);
         constraints.fill = GridBagConstraints.HORIZONTAL;
+
+        JLabel instructionLabel = new JLabel("Change my personal data");
+        instructionLabel.setFont(new Font("Arial", Font.BOLD, 13));
+        instructionLabel.setForeground(PRIMARY_BLUE);
+
         constraints.gridx = 0;
         constraints.gridy = 0;
+        constraints.gridwidth = 2;
+        card.add(instructionLabel, constraints);
+
+        // Reset the gridwidth
+        constraints.gridwidth = 1;
+        constraints.gridy++;
 
         // Components
         nameField = addFieldsRow(card, constraints, "Name:");
