@@ -1,16 +1,17 @@
 package patient.ui.controller;
 
 import org.tourette.common.model.*;
+import patient.model.MonitoringSession;
+import patient.model.MonitoringState;
 import patient.model.Patient;
 import patient.ui.PatientActions;
 import org.tourette.common.ui.view.AppFrame;
-import patient.ui.view.AccountSettingsPanel;
-import patient.ui.view.FindADoctorPanel;
-import patient.ui.view.MainPanelPatient;
-import patient.ui.view.MyDoctorPanel;
+import patient.ui.view.*;
 
 import javax.swing.*;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.LocalTime;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -214,6 +215,28 @@ public class PatientController implements PatientActions {
 
     @Override
     public void showMedicalReports(){
+        // TODO call a JDBC method that retrieves the patient's MonitoringSession objects in a list.
+        // Until the JDBC method is implemented and included here, we will mock some MonitoringSession objects
+        List<MonitoringSession> monitoringSessionList = new ArrayList<>();
 
+        LocalDateTime startTime = LocalDateTime.of(2026, 11, 13, 20, 20);
+        LocalDateTime endTime = LocalDateTime.of(2026, 11, 13, 20, 35);
+        LocalDateTime endTime2 = LocalDateTime.of(2026, 11, 13, 22, 40);
+        LocalDateTime endTime3 = LocalDateTime.of(2026, 11, 13, 21, 10);
+
+        MonitoringSession session1 = new MonitoringSession(1, loggedInPatient.getPatientID(), startTime, endTime, MonitoringState.COMPLETED);
+        MonitoringSession session2 = new MonitoringSession(2, loggedInPatient.getPatientID(), startTime, endTime2, MonitoringState.COMPLETED);
+        MonitoringSession session3 = new MonitoringSession(3, loggedInPatient.getPatientID(), startTime, endTime3, MonitoringState.COMPLETED);
+
+        monitoringSessionList.add(session1);
+        monitoringSessionList.add(session2);
+        monitoringSessionList.add(session3);
+
+        MedicalReportsPanel medicalReportsPanel = new MedicalReportsPanel(monitoringSessionList, this);
+
+        if (appFrame != null) {
+            appFrame.addCard(medicalReportsPanel, "MEDICAL_REPORTS");
+            appFrame.showScreen("MEDICAL_REPORTS");
+        }
     }
 }
