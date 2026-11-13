@@ -38,7 +38,8 @@ public class Patient {
                    String phoneNumber, Gender gender, List<MonitoringSession> monitoringSessionList) {
         this.patientID = patientID; // TODO I THINK HERE WE SHOULD CALL THE METHOD THAT AUTOMATICALLY GENERATES AN INCREASING ID
         // this.patientID = generatePatientID(); // i.e. THE CONSTRUCTOR SHOULD NOT RECEIVE THE PATIENTID
-        this.assignedDoctorID = assignedDoctorID;
+        // this.assignedDoctorID = assignedDoctorID;
+        this.assignedDoctorID = -1; // I set the doctor ID to -1 which means that the patient has not chosen a doctor yet
         this.name = name;
         this.surname = surname;
         this.email = email;
@@ -83,6 +84,7 @@ public class Patient {
     public Patient(int patientID, String name, String surname, String email, LocalDate dateOfBirth, String phoneNumber, Gender gender) {
         this.patientID = patientID;
         // here we do have patientID in the constructor because this is the patient's information that is retrieved from the DB --> it already has an ID generated and stored in the DB
+        this.assignedDoctorID = -1; // -1 means that the patient has not chosen a doctor yet
         this.name = name;
         this.surname = surname;
         this.email = email;

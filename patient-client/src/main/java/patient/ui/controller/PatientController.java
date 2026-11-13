@@ -7,6 +7,7 @@ import org.tourette.common.ui.view.AppFrame;
 import patient.ui.view.AccountSettingsPanel;
 import patient.ui.view.FindADoctorPanel;
 import patient.ui.view.MainPanelPatient;
+import patient.ui.view.MyDoctorPanel;
 
 import javax.swing.*;
 import java.time.LocalDate;
@@ -153,10 +154,10 @@ public class PatientController implements PatientActions {
         availableDoctors.add(doctor3);
         availableDoctors.add(doctor4);
         availableDoctors.add(doctor5);
-
         // TODO remove above lines until here
 
         FindADoctorPanel findADoctorPanel = new FindADoctorPanel(availableDoctors, this);
+
 
         if(appFrame != null) {
             appFrame.addCard(findADoctorPanel, "FIND_DOCTOR");
@@ -172,7 +173,31 @@ public class PatientController implements PatientActions {
 
     @Override
     public void showAssignedDoctorDetailsDialog(){
+        // TODO: Fetch the actual Doctor object from the database using loggedInPatient.getAssignedDoctorID()
 
+        Doctor assignedDoc;
+        if(loggedInPatient.getAssignedDoctorID() == 1){
+            assignedDoc = new Doctor(1, "Kate", "White", "katey@gmail.com", DoctorSpecialty.GENERAL_PRACTICE, Gender.FEMALE, AccountStatus.APPROVED);
+        } else if(loggedInPatient.getAssignedDoctorID() == 2){
+            assignedDoc = new Doctor(2, "John", "Lopez", "johnny@gmail.com", DoctorSpecialty.NEUROLOGY, Gender.MALE, AccountStatus.APPROVED);
+        } else if(loggedInPatient.getAssignedDoctorID() == 3){
+            assignedDoc = new Doctor(3, "Julian", "Alvarez", "laarana@gmail.com", DoctorSpecialty.PEDIATRICS, Gender.MALE, AccountStatus.APPROVED);
+        } else if(loggedInPatient.getAssignedDoctorID() == 4){
+            assignedDoc = new Doctor(4, "Emiliano", "Martinez", "dibu@gmail.com", DoctorSpecialty.PSYCHIATRY, Gender.MALE, AccountStatus.APPROVED);
+        }else{
+            assignedDoc = new Doctor(5, "Luciana", "Aymar", "lucha@gmail.com", DoctorSpecialty.GENERAL_PRACTICE, Gender.FEMALE, AccountStatus.APPROVED);
+        }
+
+        MyDoctorPanel myDoctorPanel = new MyDoctorPanel(assignedDoc, this);
+        if (appFrame != null) {
+            appFrame.addCard(myDoctorPanel, "MY_DOCTOR");
+            appFrame.showScreen("MY_DOCTOR");
+        }
+    }
+
+    @Override
+    public void showContactWindow(){
+        // TODO DO THIS WINDOW
     }
 
     @Override

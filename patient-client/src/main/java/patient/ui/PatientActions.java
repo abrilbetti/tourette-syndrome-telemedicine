@@ -20,12 +20,14 @@ public interface PatientActions extends CommonActions {
     // These 2 functions are used to show the user the "My doctor" or "Find a doctor" panel.
     void showDoctorSearchDialog();
     void assignDoctorToPatient(int doctorID);
+
     void showAssignedDoctorDetailsDialog();
+    void showContactWindow(); // method used to show the contact window so that the patient can chat with the doctor
+
 
     void disconnect(); // this method could be in the common package
 
     void registerSymptomsAndSignals();
 
     void showMedicalReports(); // should this method receive a patientID as parameter?
-
 }

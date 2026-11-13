@@ -28,19 +28,11 @@ public class MainPanelPatient extends JPanel {
     private JButton medicalReportsButton;
     private JButton doctorActionButton;
 
-    // TODO adapt the panel's functionality --> remove hasDoctor and use patient.getDoctorID() == nul, etc.
     /*
     This panel has a dynamic button "doctorActionButton" that displays as "My doctor" if the patient has a doctor assigned
-    (that is, if patient.getDoctorID() != null) or "Find a doctor if the patient does not have a doctor associated to them
-    (if patient.getDoctorID() == null)
-
-    To mock this behaviour, we will declare a boolean variable called hasDoctor and set it to false. When the user clicks on
-    "find a doctor", this variable will be set to true.
-
-    THIS VARIABLE SHOULD BE REMOVED WHEN THE BACKEND OF THE PROGRAM IS DEFINED !!!
+    (that is, if patient.getAssignedDoctorID() != -1) or "Find a doctor" if the patient does not have a doctor associated to them
+    (if patient.getAssignedDoctorID() == -1)
      */
-    private boolean hasDoctor = false;
-
     private Patient patient;
 
     private PatientActions patientActions;
@@ -220,15 +212,7 @@ public class MainPanelPatient extends JPanel {
         doctorActionButton.setFocusPainted(false);
         doctorActionButton.setBorder(BorderFactory.createCompoundBorder(BorderFactory.createLineBorder(new Color(220, 225, 230)),
                         BorderFactory.createEmptyBorder(10, 10, 10, 10)));
-
-            // TODO UPDATE THESE LINES OF CODE --> they use the boolean hasDoctor variable
-            if(!hasDoctor){
-                doctorActionButton.setText("Find a doctor");
-                // button = "Find a doctor" --> displays a table with available doctors
-            } else{
-                doctorActionButton.setText("My doctor");
-                // Opens "My doctor" info & options
-            }
+        updateDoctorButtonText();
 
         workspacePanel.add(doctorActionButton);
 
@@ -256,7 +240,7 @@ public class MainPanelPatient extends JPanel {
                     patientActions.showMedicalReports(); // should this method receive a patientID as parameter?
 
                 } else if(source == doctorActionButton){
-                    if(!hasDoctor){
+                    if(patient.getAssignedDoctorID() == -1){
                         patientActions.showDoctorSearchDialog(); // button = "Find a doctor" --> displays a table with available doctors
                     } else{
                         patientActions.showAssignedDoctorDetailsDialog(); // Opens "My doctor" info & options
@@ -286,5 +270,18 @@ public class MainPanelPatient extends JPanel {
                 dobValueLabel.setText(patient.getDateOfBirth().toString());
             }
         }
+        updateDoctorButtonText();
+    }
+
+    private void updateDoctorButtonText(){
+       if(doctorActionButton != null) {
+           if (patient.getAssignedDoctorID() == -1) {
+               doctorActionButton.setText("Find a doctor");
+               // button = "Find a doctor" --> displays a table with available doctors
+           } else {
+               doctorActionButton.setText("My doctor");
+               // Opens "My doctor" info & options
+           }
+       }
     }
 }
