@@ -83,6 +83,12 @@ public class AcquisitionTask implements Runnable{
             }
 
         }
+        /* NOTE:
+        * When this method returns, then the acquisitionThread is not alive anymore.
+        * If the thread is not alive it DOES NOT necessarily mean that the monitoring session finished successfully. It could mean either:
+        *   The patient requested Stop and the monitoring finished normally
+        *   An error occurred and the acquisition thread terminated
+        * */
     }
 
     public Throwable getAcquisitionError() {

@@ -41,7 +41,7 @@ public class MonitoringService {
      * @param channelsToAcquire channel numbers to perform the monitoring of a physiological parameter
      */
     public void startMonitoring(String macAddress, int samplingFrequency, int[] channelsToAcquire){
-        // Clause guards
+        // Guard clauses
         if(acquisitionThread !=null && acquisitionThread.isAlive()){
             throw new IllegalStateException("The previous monitoring session is still finishing");
         }
@@ -55,18 +55,14 @@ public class MonitoringService {
 
         acquisitionTask = new AcquisitionTask(bitalino, macAddress, samplingFrequency, channelsToAcquire);
         acquisitionThread = new Thread(acquisitionTask);
-        acquisitionThread.start();
-
-        // Connect to Bitalino
-        // Start acquisition
-        // If an error occurs, update the state of the monitoring to FAILED
-        // Initialize the monitoring session
+        acquisitionThread.start(); // Java Virtual Machine calls the run method of this thread
+        // Since this thread was constructed using a separate Runnable run object, then JVM calls this run method
+        // A thread is alive if it has been started and has not yet died
 
     }
 
     public void stopMonitoring(){
-        // Stop acquisition
-        // Close connection
+        // Guard clauses
         if(acquisitionThread == null || !acquisitionThread.isAlive()){
             throw new IllegalStateException("No monitoring session is active");
         }
@@ -74,15 +70,22 @@ public class MonitoringService {
     }
 
     public List<Frame> getRecordedFrames(){
-        if(acquisitionThread == null || acquisitionThread.isAlive()){
+        // Guard clauses
+        if(acquisitionThread == null){
+            throw new IllegalStateException("The monitoring has never been started");
+        }
+        if(acquisitionThread.isAlive()){
             throw new IllegalStateException("The monitoring has not finished");
         }
-
         if(acquisitionTask.getAcquisitionError() != null){
             throw new IllegalStateException("An error occurred during the acquisition", acquisitionTask.getAcquisitionError());
         }
 
         return acquisitionTask.getRecordedFrames();
+    }
+
+    public boolean isAcquisitionThreadAlive(){
+        return acquisitionThread != null && acquisitionThread.isAlive();
     }
 
     // TODO SAVE THIS FOR LATER AFTER NETWORK COMMUNICATION IS IMPLEMENTED
