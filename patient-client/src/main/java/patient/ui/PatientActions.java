@@ -30,7 +30,7 @@ public interface PatientActions extends CommonActions {
 
     void disconnect(); // this method could be in the common package
 
-    void registerSymptomsAndSignals();
+    void registerSignsAndSymptoms();
 
     void showMedicalReports(); // should this method receive a patientID as parameter?
     void exportSessionsAsPDF(List<MonitoringSession> sessionsToBeExportedAsPDF); // Method that exports provided sessions to PDF

@@ -10,7 +10,7 @@ import java.util.List;
 import java.util.Objects;
 
 /**
- * Central class for monitoring functionality.
+ * Central class for physiological acquisition (monitoring) functionality.
  * This class coordinates the connection, acquisition, stopping and session management.
  */
 public class MonitoringService {

@@ -234,7 +234,7 @@ public class MainPanelPatient extends JPanel {
                     patientActions.disconnect();
                 } else if(source == registerSymptomsButton){
                     // Redirect to the panel of symptom and signal registration
-                    patientActions.registerSymptomsAndSignals();
+                    patientActions.registerSignsAndSymptoms();
                 } else if(source == medicalReportsButton){
                     // Redirect to the panel that shows a patient's medical reports
                     patientActions.showMedicalReports(); // should this method receive a patientID as parameter?

@@ -212,8 +212,16 @@ public class PatientController implements PatientActions {
     }
 
     @Override
-    public void registerSymptomsAndSignals(){
+    public void registerSignsAndSymptoms(){
+        RegisterSignsAndSymptomsPanel registerSignsAndSymptomsPanel = new RegisterSignsAndSymptomsPanel(this); // this refers
+        //to the current PatientController object. We can pass our controller as the argument because it implements the
+        //PatientActions interface
 
+        if(appFrame !=null){
+            appFrame.addCard(registerSignsAndSymptomsPanel, "REGISTER_SIGNS_AND_SYMPTOMS"); // a card allows several panels
+            //to occupy the same display area, while only one is visible at a time (it is like a small tab)
+            appFrame.showScreen("REGISTER_SIGNS_AND_SYMPTOMS");
+        }
     }
 
     @Override
