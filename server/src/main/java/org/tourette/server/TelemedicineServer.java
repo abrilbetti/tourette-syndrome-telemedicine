@@ -1,5 +1,6 @@
 package org.tourette.server;
 
+import org.tourette.server.security.AuthenticationService;
 import java.io.IOException;
 import java.net.ServerSocket;
 import java.net.Socket;
@@ -26,6 +27,7 @@ public class TelemedicineServer {
     private static final DateTimeFormatter TIME = DateTimeFormatter.ofPattern("HH:mm:ss");
 
     private final int requestedPort;
+    private final AuthenticationService authenticationService;
     private ServerSocket serverSocket;
 
     // volatile: written by the thread that calls stop(), read by the accept thread
@@ -38,12 +40,13 @@ public class TelemedicineServer {
     private int clientCounter; // only used by the accept thread, gives each client a number for the logs
 
     /**
-     * @param port port to listen on; 0 lets the operating system choose a free one (used by the tests)
+     * @param port        port to listen on; 0 lets the operating system choose a free one (used by the tests)
+     * @param authService registration and login logic, shared by all the client threads
      */
-    public TelemedicineServer(int port) {
+    public TelemedicineServer(int port, AuthenticationService authService) {
         this.requestedPort = port;
+        this.authenticationService = authService;
     }
-
     /**
      * Opens the port and starts accepting clients in a background thread.
      * The method returns immediately; the server keeps running until {@link #stop()}.
@@ -64,7 +67,7 @@ public class TelemedicineServer {
             try {
                 Socket socket = serverSocket.accept(); // blocks until a client connects
                 clientCounter++;
-                ClientHandler handler = new ClientHandler(socket, this, clientCounter);
+                ClientHandler handler = new ClientHandler(socket, this, authenticationService, clientCounter);
                 connectedClients.add(handler);
                 log("Client " + clientCounter + " connected from " + socket.getInetAddress().getHostAddress()
                         + " (" + connectedClients.size() + " connected)");
