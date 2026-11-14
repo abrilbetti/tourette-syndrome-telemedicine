@@ -266,7 +266,7 @@ public class PatientController implements PatientActions {
 
         // Once we've made sure the list contains sessions to export, we ask the user to choose a destination path
         JFileChooser fileChooser = new JFileChooser();
-        fileChooser.setDialogTitle("Save " + loggedInPatient.getName() + loggedInPatient.getSurname()+ "'s Medical Reports as PDF");
+        fileChooser.setDialogTitle("Save " + loggedInPatient.getName() + " " + loggedInPatient.getSurname()+ "'s Medical Reports as PDF");
         fileChooser.setSelectedFile(new File("" + loggedInPatient.getName() + loggedInPatient.getSurname() + "_Medical_Reports.pdf"));
 
         int userSelection = fileChooser.showSaveDialog(appFrame);

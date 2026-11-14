@@ -70,7 +70,7 @@ public class DoctorController implements DoctorActions {
     }
 
     @Override
-    public void registerDoctor(String name, String surname, String specialty, String gender) {
+    public void registerDoctor(String name, String surname, String email, String specialty, String gender) {
         System.out.println("Registering Doctor: " + name + " " + surname + " (" + tempUsername + ")");
         JOptionPane.showMessageDialog(appFrame, "Doctor account created successfully!");
         showLoginScreen();

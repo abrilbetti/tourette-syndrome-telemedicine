@@ -7,7 +7,7 @@ import org.tourette.common.ui.CommonActions;
  */
 public interface DoctorActions extends CommonActions {
     //This method is called whenever the doctor clicks register
-    void registerDoctor(String name, String surname, String specialty, String gender);
+    void registerDoctor(String name, String surname, String email, String specialty, String gender);
     // todo should I include the Role?
     // todo include username and password???
 }

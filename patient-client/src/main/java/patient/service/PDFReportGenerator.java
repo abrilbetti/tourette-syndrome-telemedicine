@@ -212,8 +212,6 @@ public class PDFReportGenerator {
                     " | Signals Measured: " + session.getSignalMeasured());
             contentStream.endText();
 
-            // todo check if the signalMeasured is included in the PDF file or not
-
             // Drop down further for the next session entry block --> separates the monitoring sessions in the vertical axis
             yPosition -= 65;
             sessionCounter++;
