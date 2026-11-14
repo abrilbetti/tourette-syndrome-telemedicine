@@ -30,3 +30,4 @@ public enum ErrorCode {
     /** Any other unexpected problem on the server */
     INTERNAL_ERROR
 }
+
