@@ -15,4 +15,10 @@ public class NotFoundException extends TelemedicineException {
     public NotFoundException(String what, int id) {
         super(what + " with id " + id + " not found");
     }
+    /**
+     * @param message full description, for example: "You have not chosen a doctor yet"
+     */
+    public NotFoundException(String message) {
+        super(message);
+    }
 }
