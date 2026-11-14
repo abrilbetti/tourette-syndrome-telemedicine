@@ -3,7 +3,7 @@ package org.tourette.common.protocol;
 import org.tourette.common.exceptions.InvalidMessageException;
 
 /**
- * Every action that can travel through the socket between the clients and the server.
+ * Every action that can travel through the socket between the clients and the server
  * <p>
  * Each message is ONE line of UTF-8 text: the command name first, then its fields,
  * separated by ';'
@@ -16,15 +16,49 @@ public enum Command {
 
     // Session: For patients and doctors
 
-    /** Client to server: {@code REGISTER;username;password;role;name;surname;email}. Answer: OK;userId */
-    REGISTER,
-    /** Client to server: {@code LOGIN;username;password}. Answer: OK;userId;role */
+    /**
+     * Client to server: {@code REGISTER_PATIENT;username;password;name;surname;gender;email;phone;dateOfBirth}.
+     * Phone and date of birth (yyyy-MM-dd) may be empty. Answer: OK;userId
+     */
+    REGISTER_PATIENT,
+    /**
+     * Client to server: {@code REGISTER_DOCTOR;username;password;name;surname;email;specialty;gender}.
+     * The account starts PENDING_APPROVAL until the administrator approves it. Answer: OK;userId
+     */
+    REGISTER_DOCTOR,
+    /** Client to server: {@code LOGIN;username;password}. Answer: OK;userId;role;name;surname */
     LOGIN,
     /** Client to server: {@code LOGOUT}. Answer: OK. The server then closes the connection. */
     LOGOUT,
+    /**
+     * Client to server: {@code CHANGE_PASSWORD;username;currentPassword;newPassword}. Answer: OK.
+     * No login needed (it is used from the login screen), but the current password must be right.
+     * TODO maybe this must be changed because in case you forgot the password you cannot change it
+     */
+    CHANGE_PASSWORD,
+    /**
+     * Client to server: {@code GET_MY_PROFILE}. Needs login. Answer for a patient:
+     * {@code OK;id;name;surname;gender;email;phone;dateOfBirth;assignedDoctorId} (see Payloads.patientProfileToFields).
+     * Answer for a doctor: {@code OK;id;name;surname;email;specialty;gender} (see Payloads.doctorToFields).
+     */
+    GET_MY_PROFILE,
 
     // Patient client
 
+    /** Client to server: {@code UPDATE_MY_PROFILE;name;surname;email;phone;dateOfBirth}. Patients only. Answer: OK */
+    UPDATE_MY_PROFILE,
+    /**
+     * Client to server: {@code LIST_DOCTORS}. Patients only. Answer: OK followed by 6 fields per APPROVED doctor:
+     * {@code OK;id;name;surname;email;specialty;gender;id;name;...} (see Payloads.DOCTOR_FIELD_COUNT)
+     */
+    LIST_DOCTORS,
+    /** Client to server: {@code ASSIGN_DOCTOR;doctorId}. Patients only. Answer: OK, or ERROR;NOT_FOUND */
+    ASSIGN_DOCTOR,
+    /**
+     * Client to server: {@code GET_MY_DOCTOR}. Patients only. Answer: {@code OK;id;name;surname;email;specialty;gender},
+     * or ERROR;NOT_FOUND when the patient has not chosen a doctor yet
+     */
+    GET_MY_DOCTOR,
     /** Client to server: {@code SEND_SYMPTOMS;<symptom form fields>}. Answer: OK;reportId */
     SEND_SYMPTOMS,
     /** Client to server: {@code START_RECORDING;samplingRate;channels}. Answer: OK;recordingId */

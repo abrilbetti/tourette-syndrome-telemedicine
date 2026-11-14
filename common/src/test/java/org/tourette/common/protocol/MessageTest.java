@@ -51,8 +51,7 @@ class MessageTest {
 
     @Test
     void emptyFieldsAreKept() throws InvalidMessageException {
-        Message received = Message.parse(new Message(Command.REGISTER, "ana", "", "PATIENT").toLine());
-
+        Message received = Message.parse(new Message(Command.REGISTER_PATIENT, "ana", "", "Ana").toLine());
         assertEquals(3, received.getFieldCount());
         assertEquals("", received.getField(1));
     }
