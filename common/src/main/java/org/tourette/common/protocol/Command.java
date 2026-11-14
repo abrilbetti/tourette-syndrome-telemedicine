@@ -3,7 +3,7 @@ package org.tourette.common.protocol;
 import org.tourette.common.exceptions.InvalidMessageException;
 
 /**
- * Every action that can travel through the socket between the clients and the server.
+ * Every action that can travel through the socket between the clients and the server
  * <p>
  * Each message is ONE line of UTF-8 text: the command name first, then its fields,
  * separated by ';'
@@ -16,9 +16,17 @@ public enum Command {
 
     // Session: For patients and doctors
 
-    /** Client to server: {@code REGISTER;username;password;role;name;surname;email}. Answer: OK;userId */
-    REGISTER,
-    /** Client to server: {@code LOGIN;username;password}. Answer: OK;userId;role */
+    /**
+     * Client to server: {@code REGISTER_PATIENT;username;password;name;surname;gender;email;phone;dateOfBirth}.
+     * Phone and date of birth (yyyy-MM-dd) may be empty. Answer: OK;userId
+     */
+    REGISTER_PATIENT,
+    /**
+     * Client to server: {@code REGISTER_DOCTOR;username;password;name;surname;email;specialty;gender}.
+     * The account starts PENDING_APPROVAL until the administrator approves it. Answer: OK;userId
+     */
+    REGISTER_DOCTOR,
+    /** Client to server: {@code LOGIN;username;password}. Answer: OK;userId;role;name;surname */
     LOGIN,
     /** Client to server: {@code LOGOUT}. Answer: OK. The server then closes the connection. */
     LOGOUT,

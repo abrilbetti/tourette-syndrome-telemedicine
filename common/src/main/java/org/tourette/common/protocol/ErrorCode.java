@@ -8,6 +8,9 @@ package org.tourette.common.protocol;
 public enum ErrorCode {
     /** Wrong username or password (AuthenticationException on the server) */
     AUTH_FAILED,
+    //it is for the doctors to not stay on wrong password
+    /** Right password, but the doctor account has not been approved by the administrator yet (AccountPendingException) */
+    ACCOUNT_PENDING,
     /** The command needs a logged-in user and nobody has logged in on this connection */
     NOT_LOGGED_IN,
     /** Register with a username that already exists (UserAlreadyExistsException) */
