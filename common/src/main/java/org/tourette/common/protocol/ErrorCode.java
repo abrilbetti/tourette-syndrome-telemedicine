@@ -13,6 +13,8 @@ public enum ErrorCode {
     ACCOUNT_PENDING,
     /** The command needs a logged-in user and nobody has logged in on this connection */
     NOT_LOGGED_IN,
+    /** The logged in user's role cannot use this command, for example: a doctor sending ASSIGN_DOCTOR (PermissionDeniedException) */
+    FORBIDDEN,
     /** Register with a username that already exists (UserAlreadyExistsException) */
     USER_EXISTS,
     /** A field has a wrong value, e.g. severity 7 (InvalidInputException) */
