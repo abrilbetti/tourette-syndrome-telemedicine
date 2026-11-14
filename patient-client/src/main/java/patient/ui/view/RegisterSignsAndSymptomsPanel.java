@@ -62,7 +62,7 @@ public class RegisterSignsAndSymptomsPanel extends JPanel {
 
     private void setHeaderPanel(){
         // Create a JLabel instance with the specified text and horizontal alignment
-        JLabel titleLabel = new JLabel("REGISTER SIGNS AND SYMPTOMS", SwingConstants.CENTER);
+        JLabel titleLabel = new JLabel("What signs and symptoms have you had today?", SwingConstants.CENTER);
 
         titleLabel.setFont(new Font("Arial", Font.BOLD, 24));
         titleLabel.setForeground(PRIMARY_BLUE);
@@ -70,11 +70,22 @@ public class RegisterSignsAndSymptomsPanel extends JPanel {
     }
 
     private void setQuestionnaire(){
+        // Main frame
+        JPanel centeredContainer = new JPanel(new GridBagLayout());
+        centeredContainer.setBackground(Color.WHITE);
+
         // Main questionnaire panel
         // NOTE: each time we create a panel, set layout and background color
         JPanel questionnairePanel = new JPanel(new GridLayout(1,2,30,0));
         questionnairePanel.setBackground(Color.WHITE);
-        questionnairePanel.setBorder(BorderFactory.createEmptyBorder(25,25,25,25));
+
+        // Give the questionnaire a controlled width
+        questionnairePanel.setPreferredSize(new Dimension(1100, 500));
+
+        // Create 3 framed sections
+        JPanel ticActivityPanel = createFramedSection();
+        JPanel physicalSymptomsPanel = createFramedSection();
+        JPanel contextualFactorsPanel = createFramedSection();
 
         /// LEFT COLUMN
         JPanel leftPanel = new JPanel();
@@ -83,32 +94,53 @@ public class RegisterSignsAndSymptomsPanel extends JPanel {
 
         // Tic activity
         // NOTE: each time we create a label, set the font style
-        JLabel ticActivityLabel = new JLabel("Tic activity");
+        JLabel ticActivityLabel = new JLabel("> Tic activity");
         ticActivityLabel.setFont(new Font("Arial", Font.BOLD, 18));
-        leftPanel.add(ticActivityLabel);
+        ticActivityLabel.setAlignmentX(Component.LEFT_ALIGNMENT);
+        ticActivityPanel.add(ticActivityLabel);
+
+        ticActivityPanel.add(Box.createVerticalStrut(10));
 
         motorTicsCheckBox = new JCheckBox("Motor tics");
+        motorTicsCheckBox.setFont(new Font("Arial", Font.PLAIN, 16));
+        motorTicsCheckBox.setBackground(Color.WHITE);
+        motorTicsCheckBox.setAlignmentX(Component.LEFT_ALIGNMENT);
+        ticActivityPanel.add(motorTicsCheckBox);
+
         vocalTicsCheckBox = new JCheckBox("Vocal tics");
-        leftPanel.add(motorTicsCheckBox);
-        leftPanel.add(vocalTicsCheckBox);
+        vocalTicsCheckBox.setFont(new Font("Arial", Font.PLAIN, 16));
+        vocalTicsCheckBox.setBackground(Color.WHITE);
+        vocalTicsCheckBox.setAlignmentX(Component.LEFT_ALIGNMENT);
+        ticActivityPanel.add(vocalTicsCheckBox);
 
-        leftPanel.add(Box.createVerticalStrut(15));
+        ticActivityPanel.add(Box.createVerticalStrut(15));
 
-        JLabel ticSeverityLabel = new JLabel("Tic severity (1-5)");
-        leftPanel.add(ticSeverityLabel); // add the label to the panel
-        ticSeverityLevelButtons = createRatingScaleOneToFive(leftPanel);
+        JLabel ticSeverityLabel = new JLabel("Tic severity (1-5):");
+        ticSeverityLabel.setFont(new Font("Arial", Font.PLAIN, 16));
+        ticSeverityLabel.setAlignmentX(Component.LEFT_ALIGNMENT);
+        ticActivityPanel.add(ticSeverityLabel); // add the label to the panel
 
-        leftPanel.add(Box.createVerticalStrut(25));
+        ticSeverityLevelButtons = createRatingScaleOneToFive(ticActivityPanel);
+
 
         // Physical symptoms
-        JLabel physicalSymptomsLabel = new JLabel("Physical symptoms");
+        JLabel physicalSymptomsLabel = new JLabel("> Physical symptoms");
         physicalSymptomsLabel.setFont(new Font("Arial", Font.BOLD, 18));
-        leftPanel.add(physicalSymptomsLabel);
+        physicalSymptomsLabel.setAlignmentX(Component.LEFT_ALIGNMENT);
+        physicalSymptomsPanel.add(physicalSymptomsLabel);
+
+        physicalSymptomsPanel.add(Box.createVerticalStrut(10));
 
         muscleTensionCheckBox = new JCheckBox("Muscle tension / stiffness");
+        muscleTensionCheckBox.setFont(new Font("Arial", Font.PLAIN, 16));
+        muscleTensionCheckBox.setBackground(Color.WHITE);
+        muscleTensionCheckBox.setAlignmentX(Component.LEFT_ALIGNMENT);
+        physicalSymptomsPanel.add(muscleTensionCheckBox);
         premonitoryUrgeCheckBox = new JCheckBox("Premonitory urge");
-        leftPanel.add(muscleTensionCheckBox);
-        leftPanel.add(premonitoryUrgeCheckBox);
+        premonitoryUrgeCheckBox.setFont(new Font("Arial", Font.PLAIN, 16));
+        premonitoryUrgeCheckBox.setBackground(Color.WHITE);
+        premonitoryUrgeCheckBox.setAlignmentX(Component.LEFT_ALIGNMENT);
+        physicalSymptomsPanel.add(premonitoryUrgeCheckBox);
 
         /// RIGHT COLUMN
         JPanel rightPanel = new JPanel();
@@ -116,33 +148,67 @@ public class RegisterSignsAndSymptomsPanel extends JPanel {
         rightPanel.setBackground(Color.WHITE);
 
         // Contextual factors
-        JLabel contextualFactorsLabel = new JLabel("Contextual factors");
+        JLabel contextualFactorsLabel = new JLabel("> Contextual factors");
         contextualFactorsLabel.setFont(new Font("Arial", Font.BOLD, 18));
-        rightPanel.add(contextualFactorsLabel);
+        contextualFactorsPanel.add(contextualFactorsLabel);
 
-        rightPanel.add(Box.createVerticalStrut(15));
+        contextualFactorsPanel.add(Box.createVerticalStrut(20));
 
-        JLabel stressLevelLabel = new JLabel("Stress level (1–5):");
-        rightPanel.add(stressLevelLabel);
-        stressLevelButtons = createRatingScaleOneToFive(rightPanel);
+        JLabel stressLevelLabel = new JLabel("Stress level (1-5):");
+        stressLevelLabel.setFont(new Font("Arial", Font.PLAIN, 16));
+        stressLevelLabel.setAlignmentX(Component.LEFT_ALIGNMENT);
+        contextualFactorsPanel.add(stressLevelLabel);
+        stressLevelButtons = createRatingScaleOneToFive(contextualFactorsPanel);
 
-        rightPanel.add(Box.createVerticalStrut(20));
+        contextualFactorsPanel.add(Box.createVerticalStrut(25));
 
         JLabel fatigueLevelLabel = new JLabel("Fatigue level (1-5): ");
-        rightPanel.add(fatigueLevelLabel);
-        fatigueLevelButtons = createRatingScaleOneToFive(rightPanel);
+        fatigueLevelLabel.setFont(new Font("Arial", Font.PLAIN, 16));
+        fatigueLevelLabel.setAlignmentX(Component.LEFT_ALIGNMENT);
+        contextualFactorsPanel.add(fatigueLevelLabel);
+        fatigueLevelButtons = createRatingScaleOneToFive(contextualFactorsPanel);
 
-        rightPanel.add(Box.createVerticalStrut(20));
+        contextualFactorsPanel.add(Box.createVerticalStrut(25));
 
         JLabel interferenceLevelLabel = new JLabel("Level of interference with daily activities (1-5):");
-        rightPanel.add(interferenceLevelLabel);
-        interferenceLevelButtons = createRatingScaleOneToFive(rightPanel);
+        interferenceLevelLabel.setFont(new Font("Arial", Font.PLAIN, 16));
+        interferenceLevelLabel.setAlignmentX(Component.LEFT_ALIGNMENT);
+        contextualFactorsPanel.add(interferenceLevelLabel);
+        interferenceLevelButtons = createRatingScaleOneToFive(contextualFactorsPanel);
 
-        /// ADD BOTH COLUMNS
+        /// ASSEMBLE LEFT COLUMN
+        // Align both frames to the left
+        ticActivityPanel.setAlignmentX(Component.LEFT_ALIGNMENT);
+        physicalSymptomsPanel.setAlignmentX(Component.LEFT_ALIGNMENT);
+
+        // Prevent the frames from stretching vertically
+        ticActivityPanel.setMaximumSize(new Dimension(Integer.MAX_VALUE, ticActivityPanel.getPreferredSize().height));
+
+        physicalSymptomsPanel.setMaximumSize(new Dimension(Integer.MAX_VALUE, physicalSymptomsPanel.getPreferredSize().height));
+
+        // Add the two framed sections to the left column
+        leftPanel.add(ticActivityPanel);
+        leftPanel.add(Box.createVerticalStrut(20));
+        leftPanel.add(physicalSymptomsPanel);
+
+        /// ASSEMBLE RIGHT COLUMN
+        contextualFactorsPanel.setAlignmentX(Component.LEFT_ALIGNMENT);
+        // Make the contextual factors frame as tall as both left frames combined
+        int totalLeftHeight = ticActivityPanel.getPreferredSize().height + 20 + physicalSymptomsPanel.getPreferredSize().height;
+        contextualFactorsPanel.setPreferredSize(new Dimension(contextualFactorsPanel.getPreferredSize().width, totalLeftHeight));
+        contextualFactorsPanel.setMaximumSize(new Dimension(Integer.MAX_VALUE, totalLeftHeight));
+        rightPanel.add(contextualFactorsPanel);
+
+        /// ASSEMBLE QUESTIONNAIRE
+        // Add the two columns
         questionnairePanel.add(leftPanel);
         questionnairePanel.add(rightPanel);
-        add(questionnairePanel, BorderLayout.CENTER); // equivalent to this.add(): adds the questionnaire panel to our
-        //RegisterSignsAndSymptomsPanel
+
+        // Center the questionnaire inside the available space
+        centeredContainer.add(questionnairePanel);
+
+        // Add the centered container to the main screen
+        add(centeredContainer, BorderLayout.CENTER);
     }
 
     private void setBottomButtonsListeners(){
@@ -155,7 +221,6 @@ public class RegisterSignsAndSymptomsPanel extends JPanel {
         backButton.setFont(new Font("Arial", Font.BOLD, 14));
         backButton.setForeground(PRIMARY_BLUE);
         backButton.setBackground(Color.WHITE);
-        //backButton.setFocusPainted(false);
         backButton.setBorder(BorderFactory.createCompoundBorder(
                 BorderFactory.createLineBorder(new Color(220, 225, 230)),
                 BorderFactory.createEmptyBorder(8, 20, 8, 20)
@@ -187,6 +252,7 @@ public class RegisterSignsAndSymptomsPanel extends JPanel {
 
         // Listener associated
         // TODO IMPLEMENT SUBMIT BUTTON FUNCTIONALITY LATER (SUBMIT QUESTIONNAIRE TO THE SERVER)
+        // TODO CREATE SIGNSANDSYMPTOMS OBJECT WHEN PATIENT CLICKS SUBMIT
     }
 
     /**
@@ -196,25 +262,76 @@ public class RegisterSignsAndSymptomsPanel extends JPanel {
      */
     private JRadioButton[] createRatingScaleOneToFive(JPanel parentPanel){
         // NOTE: each time we create a panel, set layout and background color
-        JPanel scalePanel = new JPanel(new FlowLayout(FlowLayout.LEFT, 10, 5));
+        // Main panel containing the buttons and Low/High labels
+        JPanel scalePanel = new JPanel(new BorderLayout(0,0));
         scalePanel.setBackground(Color.WHITE);
+        scalePanel.setAlignmentX(Component.LEFT_ALIGNMENT);
+
+        // We keep the rating scale from 1 to 5 compact
+        scalePanel.setPreferredSize(new Dimension(350, 45));
+        scalePanel.setMaximumSize(new Dimension(350, 45));
+
+        // Panel containing the 5 radio buttons
+        JPanel buttonsPanel = new JPanel(new GridLayout(1, 5, 10, 0));
+        buttonsPanel.setBackground(Color.WHITE);
 
         ButtonGroup buttonGroup = new ButtonGroup();
         JRadioButton[] buttons = new JRadioButton[5];
 
         for(int i=0; i<5; i++){
             JRadioButton button = new JRadioButton(String.valueOf(i+1));
+            button.setFont(new Font("Arial", Font.PLAIN, 16));
             button.setBackground(Color.WHITE);
             buttonGroup.add(button);
             // NOTE: we use ButtonGroup because it ensures that the patient can select only one value for each scale.
             // Because we create a new ButtonGroup every time createRatingScaleOneToFive() is called, each scale is independent.
             // Therefore, selecting stress level 3 won't affect fatigue level 4
-            scalePanel.add(button);
+            buttonsPanel.add(button);
 
             buttons[i] = button;
         }
+
+        // Add "Low" and "High" labels
+        JPanel labelsPanel = new JPanel(new GridLayout(1, 5, 10, 0));
+        labelsPanel.setBackground(Color.WHITE);
+
+        for (int i = 0; i < 5; i++) {
+            JLabel label;
+
+            if (i == 0) {
+                label = new JLabel("Low");
+            } else if (i == 4) {
+                label = new JLabel("High");
+            } else {
+                label = new JLabel("");
+            }
+
+            label.setFont(new Font("Arial", Font.PLAIN, 13));
+            label.setForeground(Color.GRAY);
+
+            labelsPanel.add(label);
+        }
+
+        // Add both panels to the main scale panel
+        scalePanel.add(buttonsPanel, BorderLayout.NORTH);
+        scalePanel.add(labelsPanel, BorderLayout.SOUTH);
+
         parentPanel.add(scalePanel);
         return buttons;
+    }
+
+    /**
+     * Creates a white panel with a light border and internal margins
+     * @return
+     */
+    private JPanel createFramedSection() {
+        JPanel sectionPanel = new JPanel();
+        sectionPanel.setLayout(new BoxLayout(sectionPanel, BoxLayout.Y_AXIS));
+        sectionPanel.setBackground(Color.WHITE);
+
+        sectionPanel.setBorder(BorderFactory.createCompoundBorder(BorderFactory.createLineBorder(new Color(210, 220, 230),
+                        1), BorderFactory.createEmptyBorder(20, 25, 20, 25)));
+        return sectionPanel;
     }
 
 
