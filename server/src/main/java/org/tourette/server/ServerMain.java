@@ -3,8 +3,6 @@ package org.tourette.server;
 import org.tourette.common.exceptions.StorageException;
 import org.tourette.server.db.Database;
 import org.tourette.server.db.UserDataAccessObject;
-import org.tourette.server.db.UserDataAccessObject;
-import org.tourette.server.security.AuthenticationService;
 
 import java.io.IOException;
 import java.nio.file.Path;
@@ -35,18 +33,19 @@ public class ServerMain {
             }
         }
 
-        // Build the layers from the bottom up: database -> DAO -> service -> server
-        AuthenticationService authenticationService;
+        // Build the layers from the bottom up: database -> DAOs -> services -> server
+        ServerServices services;
         try {
             Database database = new Database(DATABASE_FILE);
-            authenticationService = new AuthenticationService(new UserDataAccessObject(database));
+            services = ServerServices.create(database);
             System.out.println("Database ready: " + DATABASE_FILE.toAbsolutePath());
         } catch (StorageException e) {
             System.err.println("The server cannot start without its database: " + e.getMessage());
             return;
         }
 
-        TelemedicineServer server = new TelemedicineServer(port, authenticationService);
+        TelemedicineServer server = new TelemedicineServer(port, services);
+
         try {
             server.start();
         } catch (IOException e) {
