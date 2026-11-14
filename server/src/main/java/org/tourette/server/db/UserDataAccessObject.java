@@ -176,6 +176,23 @@ public class UserDataAccessObject {
         }
     }
 
+    /**
+     * Replaces the password hash and salt of a user.
+     * @return true if the user was found
+     * @throws StorageException if the database fails
+     */
+    public boolean updatePassword(int userId, String passwordHash, String salt) throws StorageException {
+        String sql = "UPDATE users SET password_hash = ?, salt = ? WHERE id = ?";
+        try (Connection connection = database.getConnection();
+             PreparedStatement statement = connection.prepareStatement(sql)) {
+            statement.setString(1, passwordHash);
+            statement.setString(2, salt);
+            statement.setInt(3, userId);
+            return statement.executeUpdate() == 1;
+        } catch (SQLException e) {
+            throw new StorageException("Cannot change the password of user " + userId, e);
+        }
+    }
     /** Inserts the shared part of an account and returns the generated id. */
     private int insertUser(Connection connection, String username, String passwordHash, String salt,
                            Role role, AccountStatus status) throws SQLException {
