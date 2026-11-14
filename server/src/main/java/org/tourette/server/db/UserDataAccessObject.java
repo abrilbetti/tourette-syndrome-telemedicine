@@ -20,7 +20,7 @@ import java.util.Optional;
 /**
  * Data Access Object of the users, patients and doctors tables:
  * the ONLY class that writes SQL for accounts. It does not validate or hash anything;
- * that is the job of {@code AuthService}.
+ * that is the job of {@code AuthenticationService}.
  * <p>
  * Every query uses a {@link PreparedStatement} with {@code ?} parameters. The values are sent
  * separately from the SQL text.
