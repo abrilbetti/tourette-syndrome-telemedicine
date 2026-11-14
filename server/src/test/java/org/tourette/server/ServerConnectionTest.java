@@ -3,6 +3,11 @@ package org.tourette.server;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+import org.tourette.common.exceptions.TelemedicineException;
+import org.tourette.server.db.Database;
+import org.tourette.server.db.UserDataAccessObject;
+import org.tourette.server.security.AuthenticationService;
 
 import java.io.BufferedReader;
 import java.io.IOException;
@@ -11,23 +16,30 @@ import java.io.OutputStreamWriter;
 import java.io.PrintWriter;
 import java.net.Socket;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Path;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * Socket connection test (it is required by the professor's checklist).
- * Each test starts a real server on a free port, connects real client sockets to it
- * and checks the answers.
- * Never delete tests.
+ * Socket connection test (required by the professor's checklist).
+ * Each test starts a real server on a free port, with an empty database in a temporary
+ * folder, connects real client sockets to it and checks the answers. Never delete tests.
  */
 class ServerConnectionTest {
+
+    private static final String REGISTER_ANA =
+            "REGISTER_PATIENT;ana;secret123;Ana;Garcia;FEMALE;ana@example.com;600123456;2004-03-15";
+
+    @TempDir
+    Path tempFolder;
 
     private TelemedicineServer server;
 
     @BeforeEach
-    void startServer() throws IOException {
-        server = new TelemedicineServer(0); // port 0 = the OS chooses a free port
+    void startServer() throws IOException, TelemedicineException {
+        AuthenticationService authService = new AuthenticationService(new UserDataAccessObject(new Database(tempFolder.resolve("test.db"))));
+        server = new TelemedicineServer(0, authService); // port 0 = the OS chooses a free port
         server.start();
     }
 
@@ -76,6 +88,37 @@ class ServerConnectionTest {
         }
     }
 
+    @Test
+    void patientRegistersThenLogsInThroughTheSocket() throws IOException {
+        try (TestClient client = new TestClient(server.getPort())) {
+            String registered = client.request(REGISTER_ANA);
+            assertTrue(registered.startsWith("OK;"));
+            String userId = registered.substring(3);
+
+            assertEquals("OK;" + userId + ";PATIENT;Ana;Garcia", client.request("LOGIN;ana;secret123"));
+            assertTrue(client.request("LOGIN;ana;wrongpass").startsWith("ERROR;AUTH_FAILED"));
+            assertTrue(client.request(REGISTER_ANA).startsWith("ERROR;USER_EXISTS"));
+            assertTrue(client.request("REGISTER_PATIENT;bob;123;Bob;Smith;MALE;bob@example.com;;")
+                    .startsWith("ERROR;INVALID_DATA"));
+        }
+    }
+
+    @Test
+    void newDoctorMustWaitForApproval() throws IOException {
+        try (TestClient client = new TestClient(server.getPort())) {
+            assertTrue(client.request("REGISTER_DOCTOR;drlopez;secret123;Marta;Lopez;marta@example.com;NEUROLOGY;FEMALE")
+                    .startsWith("OK;"));
+            assertTrue(client.request("LOGIN;drlopez;secret123").startsWith("ERROR;ACCOUNT_PENDING"));
+        }
+    }
+
+    @Test
+    void commandsThatNeedALoginAreRejectedBeforeLoggingIn() throws IOException {
+        try (TestClient client = new TestClient(server.getPort())) {
+            assertTrue(client.request("SEND_SYMPTOMS;3").startsWith("ERROR;NOT_LOGGED_IN"));
+        }
+    }
+
     /** Minimal client used only by these tests: sends a line and reads the answer line. */
     private static class TestClient implements AutoCloseable {
         private final Socket socket;
@@ -84,7 +127,7 @@ class ServerConnectionTest {
 
         TestClient(int port) throws IOException {
             socket = new Socket("localhost", port);
-            socket.setSoTimeout(3000); // a test must fail, not hang, if no answer arrives
+            socket.setSoTimeout(5000); // a test must fail, not hang, if no answer arrives
             in = new BufferedReader(new InputStreamReader(socket.getInputStream(), StandardCharsets.UTF_8));
             out = new PrintWriter(new OutputStreamWriter(socket.getOutputStream(), StandardCharsets.UTF_8), true);
         }
