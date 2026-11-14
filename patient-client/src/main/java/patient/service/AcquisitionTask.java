@@ -10,6 +10,7 @@ import java.util.List;
 
 /**
  * This class implements Runnable and is exclusively responsible for acquiring physiological signals.
+ * It is responsible for communicating with the Bitalino device and collect frames.
  */
 public class AcquisitionTask implements Runnable{
     private final BITalino bitalino;
