@@ -37,5 +37,11 @@
             <groupId>io.ultreia</groupId>
             <artifactId>bluecove</artifactId>
         </dependency>
+        <!-- Apache PDFBox for generating PDF documents -->
+        <dependency>
+            <groupId>org.apache.pdfbox</groupId>
+            <artifactId>pdfbox</artifactId>
+            <version>3.0.1</version>
+        </dependency>
     </dependencies>
 </project>

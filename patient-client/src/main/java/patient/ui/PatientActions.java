@@ -1,6 +1,9 @@
 package patient.ui;
 
 import org.tourette.common.ui.CommonActions;
+import patient.model.MonitoringSession;
+
+import java.util.List;
 
 public interface PatientActions extends CommonActions {
     //This method is called whenever the doctor clicks register
@@ -30,4 +33,5 @@ public interface PatientActions extends CommonActions {
     void registerSymptomsAndSignals();
 
     void showMedicalReports(); // should this method receive a patientID as parameter?
+    void exportSessionsAsPDF(List<MonitoringSession> sessionsToBeExportedAsPDF); // Method that exports provided sessions to PDF
 }

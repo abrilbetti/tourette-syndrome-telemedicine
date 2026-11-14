@@ -4,11 +4,14 @@ import org.tourette.common.model.*;
 import patient.model.MonitoringSession;
 import patient.model.MonitoringState;
 import patient.model.Patient;
+import patient.model.SignalMeasured;
+import patient.service.PDFReportGenerator;
 import patient.ui.PatientActions;
 import org.tourette.common.ui.view.AppFrame;
 import patient.ui.view.*;
 
 import javax.swing.*;
+import java.io.File;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
@@ -224,9 +227,9 @@ public class PatientController implements PatientActions {
         LocalDateTime endTime2 = LocalDateTime.of(2026, 11, 13, 22, 40);
         LocalDateTime endTime3 = LocalDateTime.of(2026, 11, 13, 21, 10);
 
-        MonitoringSession session1 = new MonitoringSession(1, loggedInPatient.getPatientID(), startTime, endTime, MonitoringState.COMPLETED);
-        MonitoringSession session2 = new MonitoringSession(2, loggedInPatient.getPatientID(), startTime, endTime2, MonitoringState.COMPLETED);
-        MonitoringSession session3 = new MonitoringSession(3, loggedInPatient.getPatientID(), startTime, endTime3, MonitoringState.COMPLETED);
+        MonitoringSession session1 = new MonitoringSession(1, loggedInPatient.getPatientID(), startTime, endTime, MonitoringState.COMPLETED, SignalMeasured.ECG);
+        MonitoringSession session2 = new MonitoringSession(2, loggedInPatient.getPatientID(), startTime, endTime2, MonitoringState.COMPLETED, SignalMeasured.ECG);
+        MonitoringSession session3 = new MonitoringSession(3, loggedInPatient.getPatientID(), startTime, endTime3, MonitoringState.COMPLETED, SignalMeasured.EMG);
 
         monitoringSessionList.add(session1);
         monitoringSessionList.add(session2);
@@ -237,6 +240,54 @@ public class PatientController implements PatientActions {
         if (appFrame != null) {
             appFrame.addCard(medicalReportsPanel, "MEDICAL_REPORTS");
             appFrame.showScreen("MEDICAL_REPORTS");
+        }
+    }
+
+    @Override
+    public void exportSessionsAsPDF(List<MonitoringSession> sessionsToBeExportedAsPDF){
+        // First, we check if there are any sessions in the list received as parameter
+        if (sessionsToBeExportedAsPDF == null || sessionsToBeExportedAsPDF.isEmpty()) {
+            JOptionPane.showMessageDialog(
+                    appFrame,
+                    "No sessions selected for export.",
+                    "Warning",
+                    JOptionPane.WARNING_MESSAGE
+            );
+            return;
+        }
+
+        // Once we've made sure the list contains sessions to export, we ask the user to choose a destination path
+        JFileChooser fileChooser = new JFileChooser();
+        fileChooser.setDialogTitle("Save " + loggedInPatient.getName() + loggedInPatient.getSurname()+ "'s Medical Reports as PDF");
+        fileChooser.setSelectedFile(new File("" + loggedInPatient.getName() + loggedInPatient.getSurname() + "_Medical_Reports.pdf"));
+
+        int userSelection = fileChooser.showSaveDialog(appFrame);
+        // If the user clicks save, then we export the file
+        if (userSelection == JFileChooser.APPROVE_OPTION) {
+            File fileToSave = fileChooser.getSelectedFile();
+
+            try{
+                // Call PDF generation utility
+                PDFReportGenerator pdfGenerator = new PDFReportGenerator();
+                pdfGenerator.generateReportsPDF(loggedInPatient, sessionsToBeExportedAsPDF, fileToSave);
+
+                // If the PDF was correctly exported, then we show the following message
+                JOptionPane.showMessageDialog(
+                        appFrame,
+                        "PDF successfully exported to: " + fileToSave.getAbsolutePath(),
+                        "Export Successful",
+                        JOptionPane.INFORMATION_MESSAGE
+                );
+            } catch(Exception e){
+                // If the exportation was unsuccessful, then we show the following message
+                JOptionPane.showMessageDialog(
+                        appFrame,
+                        "Error generating PDF: " + e.getMessage(),
+                        "Export Error",
+                        JOptionPane.ERROR_MESSAGE
+                );
+                e.printStackTrace();
+            }
         }
     }
 }
