@@ -7,8 +7,6 @@ import org.junit.jupiter.api.io.TempDir;
 import org.tourette.common.exceptions.TelemedicineException;
 import org.tourette.server.db.Database;
 import org.tourette.server.db.UserDataAccessObject;
-import org.tourette.server.security.AuthenticationService;
-
 import java.io.BufferedReader;
 import java.io.IOException;
 import java.io.InputStreamReader;
@@ -17,14 +15,13 @@ import java.io.PrintWriter;
 import java.net.Socket;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
-
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * Socket connection test (required by the professor's checklist).
+ * Socket connection test.
  * Each test starts a real server on a free port, with an empty database in a temporary
- * folder, connects real client sockets to it and checks the answers. Never delete tests.
+ * folder, connects real client sockets to it and checks the answers
  */
 class ServerConnectionTest {
 
@@ -35,11 +32,13 @@ class ServerConnectionTest {
     Path tempFolder;
 
     private TelemedicineServer server;
+    private UserDataAccessObject userDao; // used to approve doctors, like the administrator will
 
     @BeforeEach
     void startServer() throws IOException, TelemedicineException {
-        AuthenticationService authService = new AuthenticationService(new UserDataAccessObject(new Database(tempFolder.resolve("test.db"))));
-        server = new TelemedicineServer(0, authService); // port 0 = the OS chooses a free port
+        Database database = new Database(tempFolder.resolve("test.db"));
+        userDao = new UserDataAccessObject(database);
+        server = new TelemedicineServer(0, ServerServices.create(database)); // port 0 = the OS chooses a free port
         server.start();
     }
 
@@ -119,7 +118,58 @@ class ServerConnectionTest {
         }
     }
 
-    /** Minimal client used only by these tests: sends a line and reads the answer line. */
+    @Test
+    void patientSeesProfileChoosesDoctorAndUpdatesData() throws IOException, TelemedicineException {
+        try (TestClient client = new TestClient(server.getPort())) {
+            client.request("REGISTER_DOCTOR;drlopez;secret123;Marta;Lopez;marta@example.com;NEUROLOGY;FEMALE");
+            userDao.approveDoctor("drlopez");
+            String anaId = client.request(REGISTER_ANA).substring(3);
+            client.request("LOGIN;ana;secret123");
+
+            assertEquals("OK;" + anaId + ";Ana;Garcia;FEMALE;ana@example.com;600123456;2004-03-15;",
+                    client.request("GET_MY_PROFILE")); // last field empty: no doctor yet
+            assertTrue(client.request("GET_MY_DOCTOR").startsWith("ERROR;NOT_FOUND"));
+
+            String doctors = client.request("LIST_DOCTORS");
+            assertTrue(doctors.matches("OK;\\d+;Marta;Lopez;marta@example.com;NEUROLOGY;FEMALE"), doctors);
+            String martaId = doctors.split(";")[1];
+
+            assertEquals("OK", client.request("ASSIGN_DOCTOR;" + martaId));
+            assertEquals("OK;" + martaId + ";Marta;Lopez;marta@example.com;NEUROLOGY;FEMALE", client.request("GET_MY_DOCTOR"));
+            assertTrue(client.request("ASSIGN_DOCTOR;999").startsWith("ERROR;NOT_FOUND"));
+            assertTrue(client.request("ASSIGN_DOCTOR;abc").startsWith("ERROR;INVALID_MESSAGE"));
+
+            assertEquals("OK", client.request("UPDATE_MY_PROFILE;Ana;Garcia;ana@example.com;;"));
+            assertTrue(client.request("GET_MY_PROFILE").endsWith(";ana@example.com;;;" + martaId));
+        }
+    }
+
+    @Test
+    void doctorCannotUsePatientCommands() throws IOException, TelemedicineException {
+        try (TestClient client = new TestClient(server.getPort())) {
+            client.request("REGISTER_DOCTOR;drlopez;secret123;Marta;Lopez;marta@example.com;NEUROLOGY;FEMALE");
+            userDao.approveDoctor("drlopez");
+            client.request("LOGIN;drlopez;secret123");
+
+            assertTrue(client.request("LIST_DOCTORS").startsWith("ERROR;FORBIDDEN"));
+            assertTrue(client.request("ASSIGN_DOCTOR;1").startsWith("ERROR;FORBIDDEN"));
+            assertTrue(client.request("GET_MY_PROFILE").endsWith(";Marta;Lopez;marta@example.com;NEUROLOGY;FEMALE"));
+        }
+    }
+
+    @Test
+    void passwordIsChangedOnlyWithTheCurrentPassword() throws IOException {
+        try (TestClient client = new TestClient(server.getPort())) {
+            client.request(REGISTER_ANA);
+
+            assertTrue(client.request("CHANGE_PASSWORD;ana;wrongpass;newSecret456").startsWith("ERROR;AUTH_FAILED"));
+            assertEquals("OK", client.request("CHANGE_PASSWORD;ana;secret123;newSecret456"));
+            assertTrue(client.request("LOGIN;ana;secret123").startsWith("ERROR;AUTH_FAILED"));
+            assertTrue(client.request("LOGIN;ana;newSecret456").startsWith("OK;"));
+        }
+    }
+
+    /** Minimal client used only by these tests. sends a line and reads the answer line. */
     private static class TestClient implements AutoCloseable {
         private final Socket socket;
         private final BufferedReader in;

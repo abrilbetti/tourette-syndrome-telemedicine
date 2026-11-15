@@ -28,7 +28,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * (JUnit deletes the folder after each test, so the tests never touch the real database).
  *
  */
-class AuthenServiceTest {
+class AuthenticationServiceTest {
 
     @TempDir
     Path tempFolder;
@@ -125,6 +125,26 @@ class AuthenServiceTest {
             assertNotEquals("secret123", row.getString("password_hash"));
             assertTrue(row.getString("salt").length() > 0);
         }
+    }
+
+    @Test
+    void passwordCanBeChangedOnlyWithTheCurrentOne() throws TelemedicineException {
+        registerAna();
+
+        // wrong current password: nothing changes
+        assertThrows(AuthenticationException.class, () -> authService.changePassword("ana", "wrongpass", "newSecret456"));
+        // new password too short
+        assertEquals("newPassword", fieldOf(() -> authService.changePassword("ana", "secret123", "short")));
+
+        authService.changePassword("ana", "secret123", "newSecret456");
+
+        assertThrows(AuthenticationException.class, () -> authService.login("ana", "secret123"));
+        assertEquals(Role.PATIENT, authService.login("ana", "newSecret456").role());
+    }
+
+    @Test
+    void unknownUserCannotChangeAPassword() {
+        assertThrows(AuthenticationException.class, () -> authService.changePassword("nobody", "secret123", "newSecret456"));
     }
 
     /** Runs a registration that must fail and returns the name of the field it complained about. */

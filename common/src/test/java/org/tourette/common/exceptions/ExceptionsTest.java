@@ -1,9 +1,8 @@
 package org.tourette.common.exceptions;
 
 import org.junit.jupiter.api.Test;
-
+import org.tourette.common.protocol.ErrorCode;
 import java.io.IOException;
-
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertSame;
@@ -43,7 +42,7 @@ class ExceptionsTest {
         IOException original = new IOException("Connection reset");
         ServerConnectionException e = new ServerConnectionException("Lost connection to the server", original);
 
-        // The original error is kept for debugging, the new message is for the user
+        // the original error is kept for debugging, the new message is for the user
         assertSame(original, e.getCause());
         assertEquals("Lost connection to the server", e.getMessage());
     }
@@ -56,6 +55,21 @@ class ExceptionsTest {
         assertInstanceOf(TelemedicineException.class, new StorageException("Database not available"));
         assertInstanceOf(TelemedicineException.class, new RecordingException("Already recording"));
         assertInstanceOf(TelemedicineException.class, new BitalinoConnectionException("BITalino not found"));
+        assertInstanceOf(TelemedicineException.class, new PermissionDeniedException("Only a patient can do this"));
+        assertInstanceOf(TelemedicineException.class, new RequestRejectedException(ErrorCode.AUTH_FAILED, "Wrong password"));
+    }
+
+    @Test
+    void requestRejectedKeepsTheServerCodeAndText() {
+        RequestRejectedException e = new RequestRejectedException(ErrorCode.ACCOUNT_PENDING, "Waiting for approval");
+
+        assertEquals(ErrorCode.ACCOUNT_PENDING, e.getErrorCode());
+        assertEquals("Waiting for approval", e.getMessage());
+    }
+
+    @Test
+    void notFoundCanAlsoTakeAFullMessage() {
+        assertEquals("You have not chosen a doctor yet", new NotFoundException("You have not chosen a doctor yet").getMessage());
     }
 
     @Test
