@@ -73,6 +73,7 @@ public enum Command {
     /** Client to server: {@code LIST_PATIENTS}. Answer: OK;id,name,surname;id,name,surname;... */
     LIST_PATIENTS,
     /** Client to server: {@code GET_SYMPTOM_REPORTS;patientId}. Answer: OK;<one field per report> */
+    // TODO CHANGE THESE 3 FOR GET_MEDICAL_REPORT & GET_MONITORING_SESSIONS
     GET_SYMPTOM_REPORTS,
     /** Client to server: {@code LIST_RECORDINGS;patientId}. Answer: OK;<one field per recording> */
     LIST_RECORDINGS,
