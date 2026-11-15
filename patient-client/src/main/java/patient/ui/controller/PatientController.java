@@ -24,6 +24,9 @@ public class PatientController implements PatientActions {
     private String tempPassword;
     private Patient loggedInPatient;
     private MainPanelPatient mainPanelPatient;
+    // Attribute to handle the messages received by the user
+    private List<Notification> receivedNotifications = new ArrayList<>();
+
 
     public void setAppFrame(AppFrame appFrame) {
         this.appFrame = appFrame;
@@ -41,7 +44,7 @@ public class PatientController implements PatientActions {
         &&&& REMOVE THE LINE BELOW SINCE IT IS CREATING AN IMAGINARY PATIENT
          */
         loggedInPatient = new Patient(1, "name", "surname", "email", LocalDate.of(2000,12,8), "phoneNumber", Gender.MALE);
-        mainPanelPatient = new MainPanelPatient(loggedInPatient, this);
+        mainPanelPatient = new MainPanelPatient(loggedInPatient, receivedNotifications,this);
 
         appFrame.addCard(mainPanelPatient, "PATIENT_MAIN_DASHBOARD");
         showMainPanelPatient(); // method that shows the patients principal dashboard
@@ -296,6 +299,19 @@ public class PatientController implements PatientActions {
                 );
                 e.printStackTrace();
             }
+        }
+    }
+
+    @Override
+    public void showNotificationCenter(){
+        // TODO call the method of patient that retrieves the lists of notifications
+        // Instantiate the panel using the live session list and 'this' controller (PatientActions)
+        NotificationCenterPanel notificationPanel = new NotificationCenterPanel(receivedNotifications, this);
+
+        // Add the panel to your application frame's card layout and display it
+        if (appFrame != null) {
+            appFrame.addCard(notificationPanel, "NOTIFICATION_CENTER");
+            appFrame.showScreen("NOTIFICATION_CENTER");
         }
     }
 }

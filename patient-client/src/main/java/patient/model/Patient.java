@@ -1,6 +1,7 @@
 package patient.model;
 
 import org.tourette.common.model.Gender;
+import org.tourette.common.model.Notification;
 
 import java.time.LocalDate;
 import java.util.ArrayList;
@@ -135,6 +136,10 @@ public class Patient {
         return gender;
     }
 
+    public List<MonitoringSession> getMonitoringSessionList() {
+        return monitoringSessionList;
+    }
+
     public void setName(String name) {
         this.name = name;
     }
@@ -162,4 +167,5 @@ public class Patient {
     public void setAssignedDoctorID(int assignedDoctorID) {
         this.assignedDoctorID = assignedDoctorID;
     }
+
 }

@@ -34,4 +34,6 @@ public interface PatientActions extends CommonActions {
 
     void showMedicalReports(); // should this method receive a patientID as parameter?
     void exportSessionsAsPDF(List<MonitoringSession> sessionsToBeExportedAsPDF); // Method that exports provided sessions to PDF
+
+    void showNotificationCenter();
 }

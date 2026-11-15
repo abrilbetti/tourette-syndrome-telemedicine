@@ -74,7 +74,7 @@ public class NotificationCenterPanel extends JPanel {
 
         setUpListeners();
 
-        //renderNotifications();
+        renderNotifications();
     }
 
     /**
@@ -236,10 +236,12 @@ public class NotificationCenterPanel extends JPanel {
     }
 
     private void updateFilter(String filter) {
+        this.currentFilter = filter.toUpperCase(); // Ensure it's always uppercase ("ALL", "FEEDBACK", "REMINDERS")
+
         this.currentFilter = filter;
-        styleFilterButton(allFilterButton, "ALL".equals(filter));
-        styleFilterButton(feedbackFilterButton, "FEEDBACK".equals(filter));
-        styleFilterButton(reminderFilterButton, "REMINDERS".equals(filter));
+        styleFilterButton(allFilterButton, "ALL".equals(currentFilter));
+        styleFilterButton(feedbackFilterButton, "FEEDBACK".equals(currentFilter));
+        styleFilterButton(reminderFilterButton, "REMINDERS".equals(currentFilter));
         renderNotifications();
     }
 
