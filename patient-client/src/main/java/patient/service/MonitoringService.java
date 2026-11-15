@@ -61,6 +61,10 @@ public class MonitoringService {
 
     }
 
+    /**
+     * Stops a monitoring session in the background thread.
+     * Notice that it may take a few seconds to stop the monitoring since it has to interrupt the acquisition.
+     */
     public void stopMonitoring(){
         // Guard clauses
         if(acquisitionThread == null || !acquisitionThread.isAlive()){
@@ -69,6 +73,10 @@ public class MonitoringService {
         acquisitionTask.requestStop();
     }
 
+    /**
+     * Retrieves a list of recorded frames after a monitoring session has finished.
+     * @return list of recorded frames
+     */
     public List<Frame> getRecordedFrames(){
         // Guard clauses
         if(acquisitionThread == null){
@@ -84,7 +92,12 @@ public class MonitoringService {
         return acquisitionTask.getRecordedFrames();
     }
 
+    /**
+     * Method to check whether the acquisition thread is alive or not.
+     * @return
+     */
     public boolean isAcquisitionThreadAlive(){
+        // NOTE: this method is only for testing purposes in MonitoringServiceTest
         return acquisitionThread != null && acquisitionThread.isAlive();
     }
 
