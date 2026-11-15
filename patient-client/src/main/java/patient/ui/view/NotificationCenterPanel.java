@@ -1,13 +1,19 @@
 package patient.ui.view;
 
 import org.tourette.common.model.Notification;
+import org.tourette.common.model.NotificationType;
 import patient.ui.PatientActions;
 
+import java.awt.event.ActionEvent;
+import java.awt.event.ActionListener;
+import java.awt.event.MouseAdapter;
+import java.awt.event.MouseEvent;
 import java.time.format.DateTimeFormatter;
 import java.util.List;
 
 import javax.swing.*;
 import java.awt.*;
+import java.util.stream.Collectors;
 
 public class NotificationCenterPanel extends JPanel {
     // We set the colors
@@ -16,6 +22,8 @@ public class NotificationCenterPanel extends JPanel {
     private final Color BG_COLOR = new Color(245, 247, 250);    // Soft gray-blue
     private final Color CARD_BLUE = new Color(220, 252, 255);   // Light blue for doctor details
     private final Color BORDER_COLOR = new Color(220, 225, 230);
+    private final Color CARD_UNREAD_BG = new Color(220, 252, 255);
+    private final Color CARD_READ_BG = new Color(250, 251, 252);
 
     private final List<Notification> notifications;
     private final PatientActions patientActions;
@@ -176,13 +184,225 @@ public class NotificationCenterPanel extends JPanel {
         }
     }
 
-    // TODO CONTINUE FROM HERE
 
     private void setBottomButtons(JPanel containerCard) {
+        JPanel buttonPanel = new JPanel(new FlowLayout(FlowLayout.CENTER));
+        buttonPanel.setBackground(Color.WHITE);
+        buttonPanel.setBorder(BorderFactory.createEmptyBorder(10, 0, 0, 0));
 
+        backButton = new JButton("Back");
+        backButton.setFont(new Font("Arial", Font.BOLD, 14));
+        backButton.setForeground(PRIMARY_BLUE);
+        backButton.setBackground(Color.WHITE);
+        backButton.setFocusPainted(false);
+        backButton.setBorder(BorderFactory.createCompoundBorder(
+                BorderFactory.createLineBorder(BORDER_COLOR),
+                BorderFactory.createEmptyBorder(8, 25, 8, 25)
+        ));
+
+        buttonPanel.add(backButton);
+        containerCard.add(buttonPanel, BorderLayout.SOUTH);
     }
 
-    private void setUpListeners(){
 
+    private void setUpListeners(){
+        ActionListener listener = new ActionListener() {
+            @Override
+            public void actionPerformed(ActionEvent e) {
+                Object source = e.getSource();
+
+                if (source == allFilterButton) {
+                    updateFilter("ALL");
+                } else if (source == feedbackFilterButton) {
+                    updateFilter("FEEDBACK");
+                } else if (source == reminderFilterButton) {
+                    updateFilter("REMINDERS");
+                } else if (source == markAllReadButton) {
+                    if (notifications != null) {
+                        notifications.forEach(n -> n.setRead(true));
+                        renderNotifications();
+                    }
+                } else if (source == backButton) {
+                    patientActions.showMainPanelPatient();
+                }
+            }
+        };
+
+        allFilterButton.addActionListener(listener);
+        feedbackFilterButton.addActionListener(listener);
+        reminderFilterButton.addActionListener(listener);
+        markAllReadButton.addActionListener(listener);
+        backButton.addActionListener(listener);
+    }
+
+    private void updateFilter(String filter) {
+        this.currentFilter = filter;
+        styleFilterButton(allFilterButton, "ALL".equals(filter));
+        styleFilterButton(feedbackFilterButton, "FEEDBACK".equals(filter));
+        styleFilterButton(reminderFilterButton, "REMINDERS".equals(filter));
+        renderNotifications();
+    }
+
+    /**
+     * Method used for dynamically updating and displaying the notification cards on the screen based on the user's
+     * selected filter.
+     */
+    private void renderNotifications() {
+        // We remove all existing components from the listContentPanel
+        listContentPanel.removeAll();
+
+        // If there are no notifications, we throw an empty state message
+        if (notifications == null || notifications.isEmpty()) {
+            showEmptyState("No new notifications");
+            return;
+        }
+        // Now, we filter the main list of notifications according to the active category button
+        List<Notification> filtered = notifications.stream()
+                .filter(n -> {
+                    if ("FEEDBACK".equals(currentFilter)) {
+                        return n.getType() == NotificationType.DOCTOR_FEEDBACK || n.getType() == NotificationType.CLIENT_MESSAGE;
+                    } else if ("REMINDERS".equals(currentFilter)) {
+                        return n.getType() == NotificationType.SYSTEM_REMINDER || n.getType() == NotificationType.SYSTEM_ALERT;
+                    }
+                    return true;
+                })
+                .collect(Collectors.toList());
+
+        // If there are no notifications for the filter applied, we also show the empty stage message
+        if (filtered.isEmpty()) {
+            showEmptyState("No notifications match this category.");
+            return;
+        }
+
+        // We loop through the filtered notifications and create a visual car for each one.
+        for (Notification notification : filtered) {
+            listContentPanel.add(createNotificationCard(notification));
+            listContentPanel.add(Box.createVerticalStrut(10));
+        }
+        // The following 2 functions are called so that swing immediately redraws the panel on the screen.
+        listContentPanel.revalidate();
+        listContentPanel.repaint();
+    }
+
+    /**
+     * Method that sets the panel to show a received message within the String variable 'text'
+     * @param text String variable that holds the message that will be shown.
+     */
+    private void showEmptyState(String text) {
+        JLabel emptyLabel = new JLabel(text);
+        emptyLabel.setFont(new Font("Arial", Font.ITALIC, 13));
+        emptyLabel.setForeground(Color.GRAY);
+        emptyLabel.setAlignmentX(Component.CENTER_ALIGNMENT);
+        listContentPanel.add(Box.createVerticalStrut(40));
+        listContentPanel.add(emptyLabel);
+        listContentPanel.revalidate();
+        listContentPanel.repaint();
+    }
+
+    private JPanel createNotificationCard(Notification notification) {
+        JPanel cardPanel = new JPanel(new BorderLayout(12, 5));
+        Color borderColor;
+        Color backgroundColor;
+        String prefix;
+        if(notification.isRead()) {
+            backgroundColor = CARD_READ_BG;
+            borderColor = new Color(225, 230, 235);
+            prefix = "";
+        } else{
+            backgroundColor = CARD_UNREAD_BG;
+            borderColor = new Color(180, 220, 235);
+            prefix = "● ";
+
+        }
+        cardPanel.setBackground(backgroundColor);
+        cardPanel.setBorder(BorderFactory.createCompoundBorder(
+                BorderFactory.createLineBorder(borderColor),
+                BorderFactory.createEmptyBorder(12, 15, 12, 15)
+        ));
+        cardPanel.setMaximumSize(new Dimension(Integer.MAX_VALUE, 85));
+
+        JPanel topRow = new JPanel(new BorderLayout());
+        topRow.setBackground(backgroundColor);
+
+        // We determine the notification display
+        JLabel titleLabel = new JLabel(prefix + getTypeBadge(notification.getType()) + "  " + notification.getTitle());
+        if(notification.isRead()){
+            titleLabel.setFont(new Font("Arial", Font.PLAIN, 13));
+        } else{
+            titleLabel.setFont(new Font("Arial", Font.BOLD, 13));
+        }
+        titleLabel.setForeground(PRIMARY_BLUE);
+
+        Label timeLabel = new Label(notification.getTimestamp().format(dateFormatter));
+        timeLabel.setFont(new Font("Arial", Font.PLAIN, 11));
+        timeLabel.setForeground(new Color(110, 120, 130));
+
+        topRow.add(titleLabel, BorderLayout.WEST);
+        topRow.add(timeLabel, BorderLayout.EAST);
+
+        JLabel messageLabel = new JLabel(notification.getMessage());
+        messageLabel.setFont(new Font("Arial", Font.PLAIN, 12));
+        messageLabel.setForeground(new Color(60, 70, 80));
+
+        JPanel textContainer = new JPanel(new GridLayout(2, 1, 0, 4));
+        textContainer.setBackground(backgroundColor);
+        textContainer.add(topRow);
+        textContainer.add(messageLabel);
+
+        cardPanel.add(textContainer, BorderLayout.CENTER);
+        // If the notification is a SYSTEM_REMINDER, then we offer the patient a button that redirects them to the recording panel
+        if (notification.getType() == NotificationType.SYSTEM_REMINDER) {
+            JButton actionButton = new JButton("Record Now");
+            actionButton.setFont(new Font("Arial", Font.BOLD, 11));
+            actionButton.setForeground(Color.WHITE);
+            actionButton.setBackground(ACCENT_BLUE);
+            actionButton.setOpaque(true);
+            actionButton.setBorderPainted(false);
+            actionButton.setFocusPainted(false);
+            actionButton.setBorder(BorderFactory.createEmptyBorder(6, 12, 6, 12));
+            // TODO SEE THIS!!!
+            actionButton.addActionListener(e -> {
+                notification.setRead(true);
+                patientActions.registerSignsAndSymptoms();
+            });
+
+            JPanel rightWrapper = new JPanel(new GridBagLayout());
+            rightWrapper.setBackground(backgroundColor);
+            rightWrapper.add(actionButton);
+            cardPanel.add(rightWrapper, BorderLayout.EAST);
+        }
+
+        cardPanel.addMouseListener(new MouseAdapter() {
+            @Override
+            public void mouseClicked(MouseEvent e) {
+                if (!notification.isRead()) {
+                    notification.setRead(true);
+                    renderNotifications();
+                }
+                JOptionPane.showMessageDialog(
+                        NotificationCenterPanel.this,
+                        notification.getMessage(),
+                        notification.getTitle(),
+                        JOptionPane.INFORMATION_MESSAGE
+                );
+            }
+        });
+
+        return cardPanel;
+    }
+
+    private String getTypeBadge(NotificationType type) {
+        switch (type) {
+            case DOCTOR_FEEDBACK:
+                return "[Doctor Feedback]";
+            case CLIENT_MESSAGE:
+                return "[Message]";
+            case SYSTEM_REMINDER:
+                return "[Reminder]";
+            case SYSTEM_ALERT:
+                return "[System]";
+            default:
+                return "";
+        }
     }
 }
