@@ -1,5 +1,6 @@
 package patient.model;
 
+import org.tourette.common.exceptions.InvalidInputException;
 import org.tourette.common.model.Gender;
 import org.tourette.common.model.Notification;
 
@@ -36,7 +37,14 @@ public class Patient {
      * @param monitoringSessionList list of the monitoring sessions of a patient
      */
     public Patient(int patientID, int assignedDoctorID, String name, String surname, String email, LocalDate dateOfBirth,
-                   String phoneNumber, Gender gender, List<MonitoringSession> monitoringSessionList) {
+                   String phoneNumber, Gender gender, List<MonitoringSession> monitoringSessionList) throws InvalidInputException {
+        if(!isDateValid(dateOfBirth)){
+            throw new InvalidInputException("Invalid date of birth", "must be past and from 1906 onwards");
+        }
+        if(!isPhoneNumberValid(phoneNumber)){
+            throw new InvalidInputException("Invalid phone number", "must be 15 digits or less");
+        }
+
         this.patientID = patientID; // TODO I THINK HERE WE SHOULD CALL THE METHOD THAT AUTOMATICALLY GENERATES AN INCREASING ID
         // this.patientID = generatePatientID(); // i.e. THE CONSTRUCTOR SHOULD NOT RECEIVE THE PATIENTID
         // this.assignedDoctorID = assignedDoctorID;
@@ -64,9 +72,10 @@ public class Patient {
      * @param gender patient's sex
      */
     public Patient(int patientID, int assignedDoctorID, String name, String surname, String email, LocalDate dateOfBirth,
-                   String phoneNumber, Gender gender) {
+                   String phoneNumber, Gender gender) throws InvalidInputException {
         // TODO I THINK HERE WE SHOULD CALL THE METHOD THAT AUTOMATICALLY GENERATES AN INCREASING ID
         // this.patientID = generatePatientID(); // i.e. THE CONSTRUCTOR SHOULD NOT RECEIVE THE PATIENTID
+
         this(patientID, assignedDoctorID, name, surname, email, dateOfBirth, phoneNumber, gender, new ArrayList<>());
 
     }
@@ -102,6 +111,35 @@ public class Patient {
     private static int generatePatientID(){
         numPatients++;
         return numPatients;
+    }
+
+    /**
+     * Method that checks whether the birthdate introduced by the user is valid (a past or the current date)
+     * @param birthDate date introduced by the user
+     * @return true if the date is valid and false if it is not
+     */
+    private boolean isDateValid(LocalDate birthDate){
+        LocalDate now = LocalDate.now();
+        //If the birthday is in the future or if the year is smaller than 1906 it is not valid and a false will be returned.
+        if (!birthDate.isAfter(now) || birthDate.getYear() < 1906 || birthDate.getDayOfMonth() < 1  || birthDate.getDayOfMonth() > 31
+                || birthDate.getMonthValue() <1 || birthDate.getMonthValue() > 12) {
+            return false;
+        }
+        return true;
+    }
+
+    /**
+     * Method that checks whether the phone number introduced by the user is valid
+     * @param phoneNumber phone number introduced by the user
+     * @return true if the phone number is valid and false if it is not
+     */
+    private boolean isPhoneNumberValid(String phoneNumber){
+        int digitLimit = 15;
+        //If the phone number is larger than 15 digits or if introduced digits are not all numbers.
+        if (phoneNumber.length() > 15 || phoneNumber.chars().allMatch(Character::isDigit)){
+            return false;
+        }
+        return true;
     }
 
     public int getPatientID() {

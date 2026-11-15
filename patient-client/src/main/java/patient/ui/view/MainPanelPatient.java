@@ -177,7 +177,7 @@ public class MainPanelPatient extends JPanel {
         workspacePanel.setBackground(BG_COLOR);
 
         // Button 1 of main workspace: Register signs & symptoms
-        registerSymptomsButton = new JButton("Register Signs & Symptoms");
+        registerSymptomsButton = new JButton("Register Signs, Symptoms & Signals");
         registerSymptomsButton.setFont(new Font("Arial", Font.BOLD, 16));
         registerSymptomsButton.setBackground(ACCENT_BLUE);
         registerSymptomsButton.setForeground(PRIMARY_BLUE);
