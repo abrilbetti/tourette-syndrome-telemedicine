@@ -1,5 +1,6 @@
 package patient.ui;
 
+import org.tourette.common.model.SignsAndSymptoms;
 import org.tourette.common.ui.CommonActions;
 import patient.model.MonitoringSession;
 
@@ -31,6 +32,7 @@ public interface PatientActions extends CommonActions {
     void disconnect(); // this method could be in the common package
 
     void registerSignsAndSymptoms();
+    void submitSignsAndSymptoms(SignsAndSymptoms signsAndSymptomsQuestionnaire);
 
     void showMedicalReports(); // should this method receive a patientID as parameter?
     void exportSessionsAsPDF(List<MonitoringSession> sessionsToBeExportedAsPDF); // Method that exports provided sessions to PDF

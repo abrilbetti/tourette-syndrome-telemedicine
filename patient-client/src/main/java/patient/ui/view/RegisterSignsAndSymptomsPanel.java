@@ -1,5 +1,6 @@
 package patient.ui.view;
 
+import org.tourette.common.model.SignsAndSymptoms;
 import patient.ui.PatientActions;
 
 import javax.swing.*;
@@ -252,11 +253,16 @@ public class RegisterSignsAndSymptomsPanel extends JPanel {
         submitButton.addActionListener(new ActionListener() {
             @Override
             public void actionPerformed(ActionEvent e) {
+                // Validate the questionnaire
                 if(!isQuestionnaireValid()){
                     return;
                 }
-                // TODO IMPLEMENT SUBMIT BUTTON FUNCTIONALITY LATER (SUBMIT QUESTIONNAIRE TO THE SERVER)
-                // TODO CREATE SIGNSANDSYMPTOMS OBJECT WHEN PATIENT CLICKS SUBMIT
+
+                // Collect the patient's answers
+                SignsAndSymptoms signsAndSymptomsQuestionnaire = collectQuestionnaireAnswers();
+
+                // Pass the questionnaire to the controller
+                patientActions.submitSignsAndSymptoms(signsAndSymptomsQuestionnaire);
             }
         });
 
@@ -369,8 +375,13 @@ public class RegisterSignsAndSymptomsPanel extends JPanel {
        return true;
     }
 
+    private SignsAndSymptoms collectQuestionnaireAnswers(){
+        SignsAndSymptoms signsAndSymptomsQuestionnaire= new SignsAndSymptoms(motorTicsCheckBox.isSelected(), vocalTicsCheckBox.isSelected(), getSelectedRating(ticSeverityLevelButtons),
+                muscleTensionCheckBox.isSelected(), premonitoryUrgeCheckBox.isSelected(), getSelectedRating(stressLevelButtons),
+                getSelectedRating(fatigueLevelButtons), getSelectedRating(interferenceLevelButtons));
 
-
+        return signsAndSymptomsQuestionnaire;
+    }
 
 
 }

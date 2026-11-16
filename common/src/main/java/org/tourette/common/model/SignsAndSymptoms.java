@@ -41,5 +41,36 @@ public class SignsAndSymptoms {
         this.fatigueLevel = fatigueLevel;
         this.dailyLifeInterferenceLevel = dailyLifeInterferenceLevel;
     }
-    
+
+    public boolean getHasMotorTics() {
+        return hasMotorTics;
+    }
+
+    public boolean getHasVocalTics() {
+        return hasVocalTics;
+    }
+
+    public int getTicSeverityLevel() {
+        return ticSeverityLevel;
+    }
+
+    public boolean getHasMuscleTension() {
+        return hasMuscleTension;
+    }
+
+    public boolean getHasPremonitoryUrge() {
+        return hasPremonitoryUrge;
+    }
+
+    public int getStressLevel() {
+        return stressLevel;
+    }
+
+    public int getFatigueLevel() {
+        return fatigueLevel;
+    }
+
+    public int getDailyLifeInterferenceLevel() {
+        return dailyLifeInterferenceLevel;
+    }
 }

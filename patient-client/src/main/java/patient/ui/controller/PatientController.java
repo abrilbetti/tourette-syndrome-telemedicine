@@ -14,7 +14,6 @@ import javax.swing.*;
 import java.io.File;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
-import java.time.LocalTime;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -225,6 +224,27 @@ public class PatientController implements PatientActions {
             //to occupy the same display area, while only one is visible at a time (it is like a small tab)
             appFrame.showScreen("REGISTER_SIGNS_AND_SYMPTOMS");
         }
+    }
+
+    @Override
+    public void submitSignsAndSymptoms(SignsAndSymptoms signsAndSymptomsQuestionnaire){
+        // TODO THIS LINES ABOVE ARE TEMPORARY --------- (replace them until the next TODO line)
+        // NOTE: this lines are being printed in the console, not displayed in the application
+        System.out.println("QUESTIONNAIRE RECEIVED");
+
+        System.out.println("Motor tics: " + signsAndSymptomsQuestionnaire.getHasMotorTics());
+        System.out.println("Vocal tics: " + signsAndSymptomsQuestionnaire.getHasVocalTics());
+        System.out.println("Tic severity: " + signsAndSymptomsQuestionnaire.getTicSeverityLevel());
+
+        System.out.println("Muscle tension: " + signsAndSymptomsQuestionnaire.getHasMuscleTension());
+        System.out.println("Premonitory urge: " + signsAndSymptomsQuestionnaire.getHasPremonitoryUrge());
+
+        System.out.println("Stress level: " + signsAndSymptomsQuestionnaire.getStressLevel());
+        System.out.println("Fatigue level: " + signsAndSymptomsQuestionnaire.getFatigueLevel());
+        System.out.println("Daily-life interference: " + signsAndSymptomsQuestionnaire.getDailyLifeInterferenceLevel());
+
+        // TODO ----------------------------------------
+        //  when client-server communication is implemented, replace the lines above with the logic that sends the questionnaire through a socket
     }
 
     @Override
