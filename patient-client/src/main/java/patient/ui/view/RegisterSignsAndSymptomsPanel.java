@@ -223,9 +223,16 @@ public class RegisterSignsAndSymptomsPanel extends JPanel {
         backButton.setBackground(Color.WHITE);
         backButton.setBorder(BorderFactory.createCompoundBorder(
                 BorderFactory.createLineBorder(new Color(220, 225, 230)),
-                BorderFactory.createEmptyBorder(8, 20, 8, 20)
-        ));
+                BorderFactory.createEmptyBorder(8, 20, 8, 20)));
         buttonsPanel.add(backButton);
+
+        // Listener associated
+        backButton.addActionListener(new ActionListener() {
+            @Override
+            public void actionPerformed(ActionEvent e) {
+                patientActions.showMainPanelPatient();
+            }
+        });
 
         /// Submit button definition
         submitButton = new JButton("Submit");
@@ -242,17 +249,17 @@ public class RegisterSignsAndSymptomsPanel extends JPanel {
         buttonsPanel.add(submitButton);
 
         // Listener associated
-        backButton.addActionListener(new ActionListener() {
+        submitButton.addActionListener(new ActionListener() {
             @Override
             public void actionPerformed(ActionEvent e) {
-                patientActions.showMainPanelPatient();
+                if(!isQuestionnaireValid()){
+                    return;
+                }
+                // TODO IMPLEMENT SUBMIT BUTTON FUNCTIONALITY LATER (SUBMIT QUESTIONNAIRE TO THE SERVER)
+                // TODO CREATE SIGNSANDSYMPTOMS OBJECT WHEN PATIENT CLICKS SUBMIT
             }
         });
 
-
-        // Listener associated
-        // TODO IMPLEMENT SUBMIT BUTTON FUNCTIONALITY LATER (SUBMIT QUESTIONNAIRE TO THE SERVER)
-        // TODO CREATE SIGNSANDSYMPTOMS OBJECT WHEN PATIENT CLICKS SUBMIT
     }
 
     /**
@@ -332,6 +339,34 @@ public class RegisterSignsAndSymptomsPanel extends JPanel {
         sectionPanel.setBorder(BorderFactory.createCompoundBorder(BorderFactory.createLineBorder(new Color(210, 220, 230),
                         1), BorderFactory.createEmptyBorder(20, 25, 20, 25)));
         return sectionPanel;
+    }
+
+    /**
+     * Method to retrieve the selected rating from the rating scale buttons.
+     * @param buttons array containing the 5 buttons for the scale from 1 to 5
+     * @return a value between 1-5 representing the selected rating button. 0 if no rating button was marked
+     */
+    private int getSelectedRating(JRadioButton[] buttons){
+        for(int i=0; i<buttons.length; i++){
+            if(buttons[i].isSelected()){ // Rating scale button selected. NOTE: isSelected() is a method provided by Java Swing
+                return i+1; // +1 because the button numbers in the application go from 1 to 5, but in the code they go from 0 to 4
+            }
+        }
+        return 0; // No rating scale button selected. We use 0 to identify an unanswered question
+    }
+
+    /**
+     * Method to check if the four rating scales of the questionnaire are checked.
+     * @return false if there is at least one scale unmarked. Otherwise, return true
+     */
+    private boolean isQuestionnaireValid(){
+       if(getSelectedRating(ticSeverityLevelButtons) == 0 || getSelectedRating(stressLevelButtons) == 0 ||
+               getSelectedRating(fatigueLevelButtons) == 0 || getSelectedRating(interferenceLevelButtons) == 0){
+           JOptionPane.showMessageDialog(this, "Please select a rating from 1 to 5 for all four scales",
+                   "Incomplete Questionnaire", JOptionPane.WARNING_MESSAGE);
+           return false;
+        }
+       return true;
     }
 
 
