@@ -12,7 +12,7 @@ import java.util.List;
  * This class implements Runnable and is exclusively responsible for acquiring physiological signals.
  * It is responsible for communicating with the Bitalino device and collect frames.
  */
-public class AcquisitionTask implements Runnable{
+class AcquisitionTask implements Runnable{ // Clase "amistosa" so it can only be accessed by the other classes in this same package
     private final BITalino bitalino;
     private final String macAddress;
     private int samplingFrequency;
@@ -31,7 +31,7 @@ public class AcquisitionTask implements Runnable{
      * @param samplingFrequency sampling frequency (in Hz) at which samples are taken
      * @param channelsToAcquire channel numbers to perform the monitoring of a physiological parameter
      */
-    public AcquisitionTask(BITalino bitalino, String macAddress, int samplingFrequency, int[] channelsToAcquire) {
+    AcquisitionTask(BITalino bitalino, String macAddress, int samplingFrequency, int[] channelsToAcquire) {
         this(bitalino, macAddress, samplingFrequency, channelsToAcquire, Integer.MAX_VALUE);
         // NOTE: we use Integer.MAX_VALUE to represent the absence of a frame limit in the acquisition
     }
@@ -44,7 +44,7 @@ public class AcquisitionTask implements Runnable{
      * @param channelsToAcquire channel numbers to perform the monitoring of a physiological parameter
      * @param maxFrames desired number of frames to acquire
      */
-    public AcquisitionTask(BITalino bitalino, String macAddress, int samplingFrequency, int[] channelsToAcquire, int maxFrames) {
+    AcquisitionTask(BITalino bitalino, String macAddress, int samplingFrequency, int[] channelsToAcquire, int maxFrames) {
         // Guard clause
         if(maxFrames <= 0){
             throw new IllegalArgumentException("The maximum number of frames must be positive");

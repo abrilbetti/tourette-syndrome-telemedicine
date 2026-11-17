@@ -13,7 +13,7 @@ import java.util.Objects;
  * Central class for physiological acquisition (monitoring) functionality.
  * This class coordinates the connection, acquisition, stopping and session management.
  */
-class MonitoringService { // Clase "amistosa" so it can only be accessed by the other classes in this same package
+public class MonitoringService {
     private final BITalino bitalino;
     //private MonitoringSession monitoringSession;
     private AcquisitionTask acquisitionTask;
