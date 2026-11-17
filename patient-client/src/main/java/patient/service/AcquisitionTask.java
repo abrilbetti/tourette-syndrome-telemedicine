@@ -18,23 +18,42 @@ public class AcquisitionTask implements Runnable{
     private int samplingFrequency;
     private int[] channelsToAcquire;
     private final List<Frame> recordedFrames;
+    private final int maxFrames;
     // Volatile keyword is used to ensure that changes made to a variable are immediately visible to all threads!
     // Here, isStopRequired must be visible for both Swing thread and acquisition thread
     private volatile boolean isStopRequested = false;
     private volatile Throwable acquisitionError;
 
     /**
-     * Constructor that initializes an empty list of recorded frames.
-     * @param bitalino
-     * @param macAddress
-     * @param samplingFrequency
-     * @param channelsToAcquire
+     * Constructor that initializes an empty list of frames for unlimited acquisition until stop is requested.
+     * @param bitalino Bitalino device
+     * @param macAddress Bitalino device MAC address
+     * @param samplingFrequency sampling frequency (in Hz) at which samples are taken
+     * @param channelsToAcquire channel numbers to perform the monitoring of a physiological parameter
      */
     public AcquisitionTask(BITalino bitalino, String macAddress, int samplingFrequency, int[] channelsToAcquire) {
+        this(bitalino, macAddress, samplingFrequency, channelsToAcquire, Integer.MAX_VALUE);
+        // NOTE: we use Integer.MAX_VALUE to represent the absence of a frame limit in the acquisition
+    }
+
+    /**
+     * Constructor that initializes an empty list of frames for acquisition until a desired number of frames is reached.
+     * @param bitalino Bitalino device
+     * @param macAddress Bitalino device MAC address
+     * @param samplingFrequency sampling frequency (in Hz) at which samples are taken
+     * @param channelsToAcquire channel numbers to perform the monitoring of a physiological parameter
+     * @param maxFrames desired number of frames to acquire
+     */
+    public AcquisitionTask(BITalino bitalino, String macAddress, int samplingFrequency, int[] channelsToAcquire, int maxFrames) {
+        // Guard clause
+        if(maxFrames <= 0){
+            throw new IllegalArgumentException("The maximum number of frames must be positive");
+        }
         this.bitalino = bitalino;
         this.macAddress = macAddress;
         this.samplingFrequency = samplingFrequency;
         this.channelsToAcquire = channelsToAcquire;
+        this.maxFrames = maxFrames;
         this.recordedFrames = new ArrayList<>();
     }
 
@@ -53,8 +72,10 @@ public class AcquisitionTask implements Runnable{
                 bitalino.start(channelsToAcquire); // throws Throwable
                 isAcquiring = true;
                 int blockSize = 10; // number of frames the bitalino read() method pulls from the Bluetooth stream in a single read cycle
-                while(!isStopRequested){ // this becomes false when stop is requested by stopMonitoring() => the finally block executes immediately to stop everything
-                    Frame[] frames = bitalino.read(blockSize);
+                while(!isStopRequested && recordedFrames.size() < maxFrames){ // this line becomes false when stop is requested by stopMonitoring() => the finally block executes immediately to stop everything
+                    int remainingFrames = maxFrames-recordedFrames.size();
+                    int framesToRead = Math.min(blockSize, remainingFrames);
+                    Frame[] frames = bitalino.read(framesToRead);
 
                     // Store the recorded frames
                     for(Frame frame : frames){
@@ -65,7 +86,6 @@ public class AcquisitionTask implements Runnable{
         } catch (Throwable e) {
             acquisitionError = e;
             // NOTE: I cannot rethrow the Bitalino exception because I cannot modify the signature of the run() method!
-            // TODO RETHROW THIS EXCEPTION IN MonitoringService
         } finally{
             if(isAcquiring){
                 try{
@@ -92,8 +112,9 @@ public class AcquisitionTask implements Runnable{
         * */
     }
 
-    public Throwable getAcquisitionError() {
-        return acquisitionError;
+    public String getAcquisitionError() {
+        String acquisitionErrorMessage = acquisitionError.getMessage();
+        return acquisitionErrorMessage;
     }
 
     public void requestStop(){

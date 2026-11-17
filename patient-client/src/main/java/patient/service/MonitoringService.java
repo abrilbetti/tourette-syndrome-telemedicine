@@ -13,7 +13,7 @@ import java.util.Objects;
  * Central class for physiological acquisition (monitoring) functionality.
  * This class coordinates the connection, acquisition, stopping and session management.
  */
-public class MonitoringService {
+class MonitoringService { // Clase "amistosa" so it can only be accessed by the other classes in this same package
     private final BITalino bitalino;
     //private MonitoringSession monitoringSession;
     private AcquisitionTask acquisitionTask;
@@ -35,13 +35,28 @@ public class MonitoringService {
     }
 
     /**
-     * Starts a monitoring session in a background thread.
+     * Starts monitoring of physiological signals in a background thread until stopped manually.
      * @param macAddress Bitalino device MAC address
-     * @param samplingFrequency sampling frequency at which samples are taken
+     * @param samplingFrequency sampling frequency (in Hz) at which samples are taken
      * @param channelsToAcquire channel numbers to perform the monitoring of a physiological parameter
      */
     public void startMonitoring(String macAddress, int samplingFrequency, int[] channelsToAcquire){
+        this.startMonitoring(macAddress, samplingFrequency, channelsToAcquire, Integer.MAX_VALUE);
+        // NOTE: we use Integer.MAX_VALUE to represent the absence of a frame limit in the acquisition
+    }
+
+    /**
+     * Starts monitoring of physiological signals in a background thread until the desired number of frames is reached.
+     * @param macAddress Bitalino device MAC address
+     * @param samplingFrequency sampling frequency (in Hz) at which samples are taken
+     * @param channelsToAcquire channel numbers to perform the monitoring of a physiological parameter
+     * @param desiredFrames number of samples for each channel
+     */
+    public void startMonitoring(String macAddress, int samplingFrequency, int[] channelsToAcquire, int desiredFrames){ // METHOD OVERLOADING!
         // Guard clauses
+        if(desiredFrames <= 0){
+            throw new IllegalArgumentException("The desired number of frames must be positive");
+        }
         if(acquisitionThread !=null && acquisitionThread.isAlive()){
             throw new IllegalStateException("The previous monitoring session is still finishing");
         }
@@ -53,7 +68,7 @@ public class MonitoringService {
             throw new IllegalArgumentException("At least one channel must be selected");
         }
 
-        acquisitionTask = new AcquisitionTask(bitalino, macAddress, samplingFrequency, channelsToAcquire);
+        acquisitionTask = new AcquisitionTask(bitalino, macAddress, samplingFrequency, channelsToAcquire, desiredFrames);
         acquisitionThread = new Thread(acquisitionTask);
         acquisitionThread.start(); // Java Virtual Machine calls the run method of this thread
         // Since this thread was constructed using a separate Runnable run object, then JVM calls this run method
@@ -86,7 +101,7 @@ public class MonitoringService {
             throw new IllegalStateException("The monitoring has not finished");
         }
         if(acquisitionTask.getAcquisitionError() != null){
-            throw new IllegalStateException("An error occurred during the acquisition", acquisitionTask.getAcquisitionError());
+            throw new IllegalStateException("An error occurred during the acquisition: " + acquisitionTask.getAcquisitionError());
         }
 
         return acquisitionTask.getRecordedFrames();
