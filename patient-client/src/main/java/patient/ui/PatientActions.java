@@ -2,7 +2,7 @@ package patient.ui;
 
 import org.tourette.common.model.SignsAndSymptoms;
 import org.tourette.common.ui.CommonActions;
-import patient.model.MonitoringSession;
+import org.tourette.common.model.MonitoringSession;
 
 import java.util.List;
 

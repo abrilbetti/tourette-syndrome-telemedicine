@@ -1,6 +1,6 @@
 package org.tourette.common.network;
 
-import org.tourette.common.model.Role;
+import org.tourette.common.model.enums.Role;
 
 /**
  * What the server answers to a successful LOGIN: {@code OK;userId;role;name;surname}.

@@ -1,7 +1,5 @@
 package patient.ui.view;
 
-import org.tourette.common.model.Notification;
-import org.tourette.common.model.NotificationType;
 import patient.ui.PatientActions;
 
 import java.awt.event.ActionEvent;

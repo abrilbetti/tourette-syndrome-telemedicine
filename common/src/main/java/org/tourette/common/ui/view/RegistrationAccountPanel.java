@@ -1,6 +1,6 @@
 package org.tourette.common.ui.view;
 
-import org.tourette.common.model.Role;
+import org.tourette.common.model.enums.Role;
 import org.tourette.common.ui.CommonActions;
 
 import javax.swing.*;

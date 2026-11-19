@@ -1,6 +1,6 @@
 package patient.ui.view;
 
-import patient.model.MonitoringSession;
+import org.tourette.common.model.MonitoringSession;
 import patient.ui.PatientActions;
 
 import java.awt.event.ActionEvent;

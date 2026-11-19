@@ -1,6 +1,6 @@
 package org.tourette.common.ui;
 
-import org.tourette.common.model.Role;
+import org.tourette.common.model.enums.Role;
 
 public interface CommonActions {
     // This method is called whenever the doctor clicks login

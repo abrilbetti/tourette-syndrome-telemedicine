@@ -1,6 +1,6 @@
 package org.tourette.common.ui.view;
 
-import org.tourette.common.model.Gender;
+import org.tourette.common.model.enums.Gender;
 import org.tourette.common.ui.CommonActions;
 
 import javax.swing.*;

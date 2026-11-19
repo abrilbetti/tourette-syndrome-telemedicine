@@ -1,5 +1,7 @@
 package org.tourette.common.model;
 
+import org.tourette.common.model.enums.Gender;
+
 import java.time.LocalDate;
 
 /**

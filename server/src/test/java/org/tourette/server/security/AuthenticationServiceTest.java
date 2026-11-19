@@ -8,10 +8,11 @@ import org.tourette.common.exceptions.AuthenticationException;
 import org.tourette.common.exceptions.InvalidInputException;
 import org.tourette.common.exceptions.TelemedicineException;
 import org.tourette.common.exceptions.UserAlreadyExistsException;
-import org.tourette.common.model.Role;
-import org.tourette.server.db.Database;
-import org.tourette.server.db.UserDataAccessObject;
-import org.tourette.server.model.UserAccount;
+import org.tourette.common.model.enums.Role;
+import org.tourette.server.no.db.Database;
+import org.tourette.server.no.db.UserDataAccessObject;
+import org.tourette.server.serverJDBC.ConnectionManagerJDBC;
+import org.tourette.server.service.AuthenticationService;
 
 import java.nio.file.Path;
 import java.sql.Connection;
@@ -33,8 +34,8 @@ class AuthenticationServiceTest {
     @TempDir
     Path tempFolder;
 
-    private Database database;
-    private UserDataAccessObject userDao;
+    private ConnectionManagerJDBC database;
+    private UserDataAccessObject userDao; // these should be replaced for lines where every manager is instantiated
     private AuthenticationService authService;
 
     @BeforeEach
@@ -53,7 +54,7 @@ class AuthenticationServiceTest {
     void registeredPatientCanLogIn() throws TelemedicineException {
         int id = registerAna();
 
-        UserAccount account = authService.login("ana", "secret123");
+        User account = authService.login("ana", "secret123");
 
         assertTrue(id > 0);
         assertEquals(id, account.id());

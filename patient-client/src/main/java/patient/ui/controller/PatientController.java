@@ -1,10 +1,14 @@
 package patient.ui.controller;
 
 import org.tourette.common.model.*;
-import patient.model.MonitoringSession;
-import patient.model.MonitoringState;
-import patient.model.Patient;
-import patient.model.SignalMeasured;
+import org.tourette.common.model.enums.AccountStatus;
+import org.tourette.common.model.enums.DoctorSpecialty;
+import org.tourette.common.model.enums.Gender;
+import org.tourette.common.model.enums.Role;
+import org.tourette.common.model.MonitoringSession;
+import org.tourette.common.model.enums.MonitoringState;
+import org.tourette.common.model.Patient;
+import org.tourette.common.model.enums.SignalMeasured;
 import patient.service.PDFReportGenerator;
 import patient.ui.PatientActions;
 import org.tourette.common.ui.view.AppFrame;
@@ -37,6 +41,18 @@ public class PatientController implements PatientActions {
         // Later, this is where you will call your ServerConnection!
         System.out.println("Attempting login for: " + username);
         // TODO CALL A METHOD THAT RETRIEVES THE INFORMATION OF THE PATIENT WITH THE INTRODUCED USERNAME FROM THE DATABASE
+        /*
+        TODO do "printWriter.println("getUserByUsername")" -->  command for the server, which receives it and internally (in an if)
+          does:
+           if(command.equalsIgnoreCase("getUserByUsername"){
+                User user = UserManagerJDBC.getUserByUsername()
+                if(user.getRole() == Doctor){
+                    // send message of type REQUEST: printWriter.println("showMainPanelDoctor")
+                    //
+                }
+           }
+          Now the server sends a SEND message: where it sends the
+         */
         // when this method is ready, we should do:
         /*
         loggedInPatient = server.JDBCConnection.getPatientFromUsername();
@@ -258,9 +274,9 @@ public class PatientController implements PatientActions {
         LocalDateTime endTime2 = LocalDateTime.of(2026, 11, 13, 22, 40);
         LocalDateTime endTime3 = LocalDateTime.of(2026, 11, 13, 21, 10);
 
-        MonitoringSession session1 = new MonitoringSession(1, loggedInPatient.getPatientID(), startTime, endTime, MonitoringState.COMPLETED, SignalMeasured.ECG);
-        MonitoringSession session2 = new MonitoringSession(2, loggedInPatient.getPatientID(), startTime, endTime2, MonitoringState.COMPLETED, SignalMeasured.ECG);
-        MonitoringSession session3 = new MonitoringSession(3, loggedInPatient.getPatientID(), startTime, endTime3, MonitoringState.COMPLETED, SignalMeasured.EMG);
+        MonitoringSession session1 = new MonitoringSession(1, loggedInPatient.getPatientID(), startTime, endTime, MonitoringState.COMPLETED, SignalMeasured.ECG, 1);
+        MonitoringSession session2 = new MonitoringSession(2, loggedInPatient.getPatientID(), startTime, endTime2, MonitoringState.COMPLETED, SignalMeasured.ECG, 2);
+        MonitoringSession session3 = new MonitoringSession(3, loggedInPatient.getPatientID(), startTime, endTime3, MonitoringState.COMPLETED, SignalMeasured.EMG, 1);
 
         monitoringSessionList.add(session1);
         monitoringSessionList.add(session2);

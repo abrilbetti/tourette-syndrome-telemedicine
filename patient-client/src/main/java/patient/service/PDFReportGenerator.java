@@ -4,15 +4,14 @@ import org.apache.pdfbox.pdmodel.PDPage;
 import org.apache.pdfbox.pdmodel.PDPageContentStream;
 import org.apache.pdfbox.pdmodel.common.PDRectangle;
 import org.apache.pdfbox.pdmodel.font.PDType1Font;
-import patient.model.MonitoringSession;
-import patient.model.Patient;
+import org.tourette.common.model.MonitoringSession;
+import org.tourette.common.model.Patient;
 
 import org.apache.pdfbox.pdmodel.PDDocument;
 import org.apache.pdfbox.pdmodel.font.Standard14Fonts;
 import org.apache.pdfbox.pdmodel.graphics.image.PDImageXObject;
 
 
-import javax.swing.*;
 import java.awt.*;
 import java.io.File;
 import java.io.IOException;

@@ -2,10 +2,7 @@ package patient.service;
 
 import patient.infrastructure.bitalino.BITalino;
 import patient.infrastructure.bitalino.Frame;
-import patient.model.MonitoringSession;
-import patient.model.MonitoringState;
 
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 

@@ -1,6 +1,6 @@
 package org.tourette.doctor.ui.controller;
 
-import org.tourette.common.model.Role;
+import org.tourette.common.model.enums.Role;
 import org.tourette.doctor.ui.DoctorActions;
 import org.tourette.common.ui.view.AppFrame;
 //import patient.ui.view.PatientRegistrationPersonalInfoPanel;

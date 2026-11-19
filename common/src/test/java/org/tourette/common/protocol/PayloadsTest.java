@@ -2,10 +2,10 @@ package org.tourette.common.protocol;
 
 import org.junit.jupiter.api.Test;
 import org.tourette.common.exceptions.InvalidMessageException;
-import org.tourette.common.model.AccountStatus;
+import org.tourette.common.model.enums.AccountStatus;
 import org.tourette.common.model.Doctor;
-import org.tourette.common.model.DoctorSpecialty;
-import org.tourette.common.model.Gender;
+import org.tourette.common.model.enums.DoctorSpecialty;
+import org.tourette.common.model.enums.Gender;
 import org.tourette.common.model.PatientProfile;
 import java.time.LocalDate;
 import java.util.List;
