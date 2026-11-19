@@ -1,11 +1,11 @@
 package org.tourette.common.protocol;
 
 import org.tourette.common.exceptions.InvalidMessageException;
+import org.tourette.common.model.Patient;
 import org.tourette.common.model.enums.AccountStatus;
 import org.tourette.common.model.Doctor;
 import org.tourette.common.model.enums.DoctorSpecialty;
 import org.tourette.common.model.enums.Gender;
-import org.tourette.common.model.PatientProfile;
 
 import java.time.LocalDate;
 import java.time.format.DateTimeParseException;
@@ -91,33 +91,37 @@ public final class Payloads {
     //Patient profile
 
     /** @return id;name;surname;gender;email;phone;dateOfBirth;assignedDoctorId */
-    public static String[] patientProfileToFields(PatientProfile profile) {
+    public static String[] patientProfileToFields(Patient patient) {
         return new String[]{
-                String.valueOf(profile.id()),
-                profile.name(),
-                profile.surname(),
-                profile.gender().name(),
-                profile.email(),
-                profile.phone() == null ? "" : profile.phone(),
-                profile.dateOfBirth() == null ? "" : profile.dateOfBirth().toString(),
-                profile.hasDoctor() ? String.valueOf(profile.assignedDoctorId()) : ""};
+                String.valueOf(patient.getPatientID()),
+                patient.getName(),
+                patient.getSurname(),
+                patient.getGender().name(),
+                patient.getEmail(),
+                patient.getPhoneNumber() == null ? "" : patient.getPhoneNumber(),
+                patient.getDateOfBirth() == null ? "" : patient.getDateOfBirth().toString(),
+              //  patient.getAssignedDoctorID()
+        };
     }
 
     /** @throws InvalidMessageException if a field is missing or has a wrong value */
-    public static PatientProfile patientProfileFromFields(Message message) throws InvalidMessageException {
+    public static Patient patientProfileFromFields(Message message) throws InvalidMessageException {
         String phone = message.getField(5);
         String dateOfBirth = message.getField(6);
         String doctorId = message.getField(7);
         try {
-            return new PatientProfile(
-                    message.getIntField(0),
+            //return new Patient(
+                   /* message.getIntField(0),
                     message.getField(1),
                     message.getField(2),
-                    parseEnum(Gender.class, message.getField(3)),
+                    String.valueOf(parseEnum(Gender.class, message.getField(3))),
                     message.getField(4),
                     phone.isEmpty() ? null : phone,
                     dateOfBirth.isEmpty() ? null : LocalDate.parse(dateOfBirth),
-                    doctorId.isEmpty() ? PatientProfile.NO_DOCTOR : message.getIntField(7));
+                    doctorId.isEmpty() ? null : message.getIntField(7)
+                    */
+            //);
+            return null;
         } catch (DateTimeParseException e) {
             throw new InvalidMessageException("Wrong date of birth received: " + dateOfBirth, e);
         }

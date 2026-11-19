@@ -8,7 +8,6 @@ import org.tourette.common.exceptions.RequestRejectedException;
 import org.tourette.common.exceptions.ServerConnectionException;
 import org.tourette.common.exceptions.TelemedicineException;
 import org.tourette.common.model.Doctor;
-import org.tourette.common.model.PatientProfile;
 import org.tourette.common.model.enums.Role;
 import org.tourette.common.network.LoginResult;
 import org.tourette.common.network.ServerConnection;

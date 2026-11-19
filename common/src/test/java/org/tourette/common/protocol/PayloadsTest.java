@@ -6,7 +6,7 @@ import org.tourette.common.model.enums.AccountStatus;
 import org.tourette.common.model.Doctor;
 import org.tourette.common.model.enums.DoctorSpecialty;
 import org.tourette.common.model.enums.Gender;
-import org.tourette.common.model.PatientProfile;
+
 import java.time.LocalDate;
 import java.util.List;
 import static org.junit.jupiter.api.Assertions.assertEquals;
