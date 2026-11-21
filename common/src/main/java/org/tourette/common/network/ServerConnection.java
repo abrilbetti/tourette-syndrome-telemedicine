@@ -5,6 +5,7 @@ import org.tourette.common.exceptions.RequestRejectedException;
 import org.tourette.common.exceptions.ServerConnectionException;
 import org.tourette.common.exceptions.TelemedicineException;
 import org.tourette.common.model.Doctor;
+import org.tourette.common.model.Patient;
 import org.tourette.common.model.enums.Role;
 import org.tourette.common.protocol.Command;
 import org.tourette.common.protocol.ErrorCode;
@@ -129,7 +130,7 @@ public class ServerConnection implements AutoCloseable {
     // Patient app
 
     /** @return the logged in patient's personal data */
-    public PatientProfile getMyPatientProfile() throws TelemedicineException {
+    public Patient getMyPatientProfile() throws TelemedicineException {
         return Payloads.patientProfileFromFields(request(Command.GET_MY_PROFILE));
     }
 

@@ -10,8 +10,6 @@ import java.awt.event.ActionListener;
 
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
-import java.time.LocalDateTime;
-import java.util.List;
 
 public class MainPanelPatient extends JPanel {
     // Define the colors
@@ -42,14 +40,11 @@ public class MainPanelPatient extends JPanel {
 
     private PatientActions patientActions;
 
-    private List<Notification> notifications;
+   // private List<Notification> notifications;
 
-    public MainPanelPatient(Patient patient, List<Notification> notifications, PatientActions patientActions) {
+    public MainPanelPatient(Patient patient, PatientActions patientActions) {
         this.patient = patient;
         this.patientActions = patientActions;
-        this.notifications = notifications;
-
-        exampleNotificationCenter(); // TODO remove this line !!
 
         setLayout(new BorderLayout(0, 15));
         setBackground(BG_COLOR);
@@ -204,16 +199,16 @@ public class MainPanelPatient extends JPanel {
         Color borderColor = new Color(220, 225, 230);;
         JLabel notificationTitle = new JLabel("My Notifications");
 
-        if(notifications != null){
-            for(Notification currentNotification : notifications){
+       // if(notifications != null){
+           /* for(Notification currentNotification : notifications){
                 if(!currentNotification.isRead()){
                     hasUnread = true;
                     borderColor = new Color(180, 220, 235);
                     notificationTitle = new JLabel("My Notifications (NEW!)");
                     break;
                 }
-            }
-        }
+            }*/
+       // }
         notificationPanel.setBorder(BorderFactory.createCompoundBorder(BorderFactory.createLineBorder(borderColor),
                 BorderFactory.createEmptyBorder(10, 10, 10, 10)));
 
@@ -263,29 +258,29 @@ public class MainPanelPatient extends JPanel {
      */
     private void populateNotificationPreview(JPanel container){
         container.removeAll(); // we empty the container
-        if (notifications == null || notifications.isEmpty()) {
-            JLabel emptyLabel = new JLabel("No new notifications");
-            emptyLabel.setFont(new Font("Arial", Font.ITALIC, 12));
-            emptyLabel.setForeground(new Color(120, 130, 140));
-            container.add(emptyLabel);
-        } else {
-            // Show up to the 3 most recent notifications as a preview
-            int limitNotificationsDisplayed = Math.min(notifications.size(), 3);
-            for (int i = 0; i < limitNotificationsDisplayed; i++) {
-                Notification currentNotification = notifications.get(i);
-                JLabel itemLabel = new JLabel("• " + currentNotification.getTitle());
-                Font font;
-                if(currentNotification.isRead()){
-                   font = new Font("Arial", Font.PLAIN, 12);
-                } else{
-                    font = new Font("Arial", Font.BOLD, 12);
-                }
-                itemLabel.setFont(font);
-                itemLabel.setForeground(PRIMARY_BLUE);
-                container.add(itemLabel);
-                container.add(Box.createVerticalStrut(4));
-            }
-        }
+//        if (notifications == null || notifications.isEmpty()) {
+//            JLabel emptyLabel = new JLabel("No new notifications");
+//            emptyLabel.setFont(new Font("Arial", Font.ITALIC, 12));
+//            emptyLabel.setForeground(new Color(120, 130, 140));
+//            container.add(emptyLabel);
+//        } else {
+//            // Show up to the 3 most recent notifications as a preview
+//            int limitNotificationsDisplayed = Math.min(notifications.size(), 3);
+//            for (int i = 0; i < limitNotificationsDisplayed; i++) {
+//                /*Notification currentNotification = notifications.get(i);
+//                JLabel itemLabel = new JLabel("• " + currentNotification.getTitle());
+//                Font font;
+//                if(currentNotification.isRead()){
+//                   font = new Font("Arial", Font.PLAIN, 12);
+//                } else{
+//                    font = new Font("Arial", Font.BOLD, 12);
+//                }
+//                itemLabel.setFont(font);
+//                itemLabel.setForeground(PRIMARY_BLUE);
+//                container.add(itemLabel);
+//                container.add(Box.createVerticalStrut(4));*/
+//            }
+//        }
         container.revalidate();
         container.repaint();
     }
@@ -358,7 +353,7 @@ public class MainPanelPatient extends JPanel {
 
     // TODO DELETE THIS METHOD WHEN EVERYTHING WORKS JUST FINE
     private void exampleNotificationCenter(){
-        LocalDateTime timestamp1 = LocalDateTime.of(2026, 11, 13, 20, 20);
+        /*LocalDateTime timestamp1 = LocalDateTime.of(2026, 11, 13, 20, 20);
         Notification notification1 = new Notification(1,2, "Trial 1", "Hello this is a message to try the notification center",
                  timestamp1, NotificationType.SYSTEM_REMINDER);
         LocalDateTime timestamp2 = LocalDateTime.of(2026, 11, 15, 2, 10);
@@ -369,7 +364,7 @@ public class MainPanelPatient extends JPanel {
                 timestamp3, NotificationType.DOCTOR_FEEDBACK);
         notifications.add(notification1);
         notifications.add(notification2);
-        notifications.add(notification3);
+        notifications.add(notification3);*/
     }
 
     // TODO add this method so that when a socket message arrives, the controller can instantly update the dashboard preview

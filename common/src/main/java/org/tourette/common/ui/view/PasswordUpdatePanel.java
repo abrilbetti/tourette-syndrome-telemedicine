@@ -1,5 +1,5 @@
 package org.tourette.common.ui.view;
-import org.tourette.common.ui.CommonActions;
+import org.tourette.common.ui.LoginActions;
 
 import javax.swing.*;
 import java.awt.*;
@@ -14,7 +14,7 @@ public class PasswordUpdatePanel extends JPanel{
     private JButton backButton;
 
     private int row = 0;
-    private CommonActions commonActions;
+    private LoginActions loginActions;
 
     // Color scheme matching the TicTrack logo and LoginPanel
     private final Color PRIMARY_BLUE = new Color(11, 60, 93);   // Deep navy
@@ -27,8 +27,8 @@ public class PasswordUpdatePanel extends JPanel{
      * @param actions receives an object of the DoctorActions interface so that
      * the panel knows what to trigger when clicked.
      */
-    public PasswordUpdatePanel(CommonActions actions){
-        this.commonActions = actions;
+    public PasswordUpdatePanel(LoginActions actions){
+        this.loginActions = actions;
 
         setLayout(new GridBagLayout());
         setBackground(BG_COLOR);
@@ -233,14 +233,14 @@ public class PasswordUpdatePanel extends JPanel{
                     } else{
                         JOptionPane.showMessageDialog(PasswordUpdatePanel.this,
                                 "Password successfully updated!");
-                        commonActions.showPasswordUpdateScreen(username.toString(), password.toString());
+                        loginActions.showPasswordUpdateScreen(username.toString(), password.toString());
                         // TODO what should I do here?
                         // I am making the user log in after changing the password, but I should also call an update method of the JDBC to update the password in the DB
-                        commonActions.showLoginScreen();
+                        loginActions.showLoginScreen();
                     }
                 } else if(o == backButton){
 
-                    commonActions.showLoginScreen();
+                    loginActions.showLoginScreen();
                     JOptionPane.showMessageDialog(PasswordUpdatePanel.this, "Returning to login...");
                 }
 

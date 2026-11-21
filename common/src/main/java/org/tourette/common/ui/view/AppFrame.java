@@ -1,6 +1,7 @@
 package org.tourette.common.ui.view;
 
 import org.tourette.common.ui.CommonActions;
+import org.tourette.common.ui.LoginActions;
 
 import javax.swing.*;
 import java.awt.*;
@@ -9,10 +10,10 @@ public class AppFrame extends JFrame{
     private CardLayout layout;
     private JPanel containerPanel;
 
-    private CommonActions commonActions;
+    private LoginActions loginActions;
 
-    public AppFrame(CommonActions commonActions) {
-        this.commonActions = commonActions;
+    public AppFrame(LoginActions loginActions) {
+        this.loginActions = loginActions;
 
         setTitle("TicTrack: Tourette Syndrome Telemonitoring Application");
         setSize(1100, 700);
@@ -23,23 +24,25 @@ public class AppFrame extends JFrame{
         containerPanel = new JPanel(layout);
 
         // We add the login panel as a "card"
-        LoginPanel loginPanel = new LoginPanel(commonActions);
+        LoginPanel loginPanel = new LoginPanel(loginActions);
         containerPanel.add(loginPanel, "LOGIN");
 
-        // We add the RegistrationAccountPanel as a "card"
-        RegistrationAccountPanel registrationAccountPanel = new RegistrationAccountPanel(commonActions);
-        containerPanel.add(registrationAccountPanel, "REGISTRATION_ACCOUNT");
+        // We redirect to the registration panels only if the client logging in is not a user.
+        if(loginActions instanceof CommonActions commonActions) {
+            // We add the RegistrationAccountPanel as a "card"
+            RegistrationAccountPanel registrationAccountPanel = new RegistrationAccountPanel(commonActions);
+            containerPanel.add(registrationAccountPanel, "REGISTRATION_ACCOUNT");
 
-        // We add the DoctorRegistrationPersonalInfoPanel as a "card"
-        DoctorRegistrationPersonalInfoPanel doctorPersonalRegistrationPanel = new DoctorRegistrationPersonalInfoPanel(commonActions);
-        containerPanel.add(doctorPersonalRegistrationPanel, "REGISTRATION_PERSONAL_DOCTOR");
+            // We add the DoctorRegistrationPersonalInfoPanel as a "card"
+            DoctorRegistrationPersonalInfoPanel doctorPersonalRegistrationPanel = new DoctorRegistrationPersonalInfoPanel(commonActions);
+            containerPanel.add(doctorPersonalRegistrationPanel, "REGISTRATION_PERSONAL_DOCTOR");
 
-        // We add the PatientRegistrationPersonalInfoPanel as a "card"
-        PatientRegistrationPersonalInfoPanel patientPersonalRegistrationPanel = new PatientRegistrationPersonalInfoPanel(commonActions);
-        containerPanel.add(patientPersonalRegistrationPanel, "REGISTRATION_PERSONAL_PATIENT");
-
+            // We add the PatientRegistrationPersonalInfoPanel as a "card"
+            PatientRegistrationPersonalInfoPanel patientPersonalRegistrationPanel = new PatientRegistrationPersonalInfoPanel(commonActions);
+            containerPanel.add(patientPersonalRegistrationPanel, "REGISTRATION_PERSONAL_PATIENT");
+        }
         // We add the UpdatePasswordPanel as a "card"
-        PasswordUpdatePanel passwordUpdatePanel = new PasswordUpdatePanel(commonActions);
+        PasswordUpdatePanel passwordUpdatePanel = new PasswordUpdatePanel(loginActions);
         containerPanel.add(passwordUpdatePanel, "UPDATE_PASSWORD");
 
         // We add the container to the frame

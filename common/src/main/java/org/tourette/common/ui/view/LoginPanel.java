@@ -1,6 +1,7 @@
 package org.tourette.common.ui.view;
 
 import org.tourette.common.ui.CommonActions;
+import org.tourette.common.ui.LoginActions;
 
 import javax.swing.*;
 import java.awt.*;
@@ -17,7 +18,7 @@ public class LoginPanel extends JPanel {
     private int row = 0; //variable to determine the y grid
 
     // Object of Actions so the listener can use it
-    private CommonActions commonActions;
+    private LoginActions loginActions;
 
     // Color scheme matching the TicTrack logo
     private final Color PRIMARY_BLUE = new Color(11, 60, 93);   // Deep navy
@@ -26,10 +27,10 @@ public class LoginPanel extends JPanel {
 
     /**
      * Constructor for the LoginPanel class.
-     * @param commonActions receives an object of the DoctorActions interface so that the panel knows what to trigger when clicked.
+     * @param loginActions receives an object of the DoctorActions interface so that the panel knows what to trigger when clicked.
      */
-    public LoginPanel(CommonActions commonActions){
-        this.commonActions = commonActions;
+    public LoginPanel(LoginActions loginActions){
+        this.loginActions = loginActions;
 
         setLayout(new GridBagLayout());
         /* We are using GridBagLayout because it does not place components in fixed rows or rigid grids, but in a grid
@@ -194,6 +195,7 @@ public class LoginPanel extends JPanel {
         JPanel secondaryButtonsPanel = new JPanel(new GridLayout(1, 2, 10, 0));
         secondaryButtonsPanel.setBackground(BG_COLOR);
 
+
         registerButton = new JButton("Register");
         registerButton.setFont(new Font("Arial", Font.PLAIN, 11));
         registerButton.setBackground(ACCENT_BLUE);
@@ -202,6 +204,14 @@ public class LoginPanel extends JPanel {
         registerButton.setBorderPainted(false);
         registerButton.setFocusPainted(false);
 
+        /* If the user logging in is the admin (case where the loginActions object is not an instance of CommonActions
+        (because CommonActions is implemented by Patient but not by Admin -it implements LoginActions-) we hide the register
+        button because we do not allow admins to register in our application.
+         */
+        // TODO DELETE THIS??
+        if(!(loginActions instanceof CommonActions)){
+            registerButton.setVisible(false);
+        }
 
         forgotPasswordButton = new JButton("Forgot Password");
         forgotPasswordButton.setFont(new Font("Arial", Font.PLAIN, 11));
@@ -235,11 +245,12 @@ public class LoginPanel extends JPanel {
                         JOptionPane.showMessageDialog(LoginPanel.this, "Please enter a valid username/password", "Error", JOptionPane.WARNING_MESSAGE);
                         return;
                     }
-                    commonActions.login(username, password);
+                    loginActions.login(username, password);
                 } else if(o == forgotPasswordButton){
                     JOptionPane.showMessageDialog(LoginPanel.this, "Redirecting to password recovery...");
-                    commonActions.showPasswordUpdateScreen(usernameField.getText(), passwordField.getText());
-                } else if(o == registerButton){
+                    loginActions.showPasswordUpdateScreen(usernameField.getText(), passwordField.getText());
+                } else if(o == registerButton && loginActions instanceof CommonActions commonActions){
+                    // TODO CHANGE THIS
                     //JOptionPane.showMessageDialog(LoginPanel.this, "Redirecting to registration...");
                     commonActions.showRegistrationAccountScreen(); // Redirects from login to registration when the Register button is clicked
                 }
