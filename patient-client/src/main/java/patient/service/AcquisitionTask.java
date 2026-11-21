@@ -9,7 +9,8 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * This class implements Runnable and is exclusively responsible for acquiring physiological signals.
+ * This class runs in a background thread.
+ * It implements Runnable and is exclusively responsible for acquiring physiological signals.
  * It is responsible for communicating with the Bitalino device and collect frames.
  */
 class AcquisitionTask implements Runnable{ // Clase "amistosa" so it can only be accessed by the other classes in this same package

@@ -7,7 +7,7 @@ import java.util.List;
 import java.util.Objects;
 
 /**
- * Central class for physiological acquisition (monitoring) functionality.
+ * Central class for physiological acquisition (monitoring) functionality using Bitalino.
  * This class coordinates the connection, acquisition, stopping and session management.
  */
 public class MonitoringService {
@@ -67,7 +67,9 @@ public class MonitoringService {
 
         acquisitionTask = new AcquisitionTask(bitalino, macAddress, samplingFrequency, channelsToAcquire, desiredFrames);
         acquisitionThread = new Thread(acquisitionTask);
-        acquisitionThread.start(); // Java Virtual Machine calls the run method of this thread
+        acquisitionThread.start(); // starts the acquisition asynchronously, allowing this.startMonitoring() to return while
+        //the recording continues in the background. Therefore, the Swing thread will remain responsive the entire time!
+        // NOTE: Java Virtual Machine calls the run method of this thread
         // Since this thread was constructed using a separate Runnable run object, then JVM calls this run method
         // A thread is alive if it has been started and has not yet died
 
