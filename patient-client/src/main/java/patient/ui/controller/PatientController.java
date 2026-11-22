@@ -272,9 +272,9 @@ public class PatientController implements PatientActions {
         LocalDateTime endTime2 = LocalDateTime.of(2026, 11, 13, 22, 40);
         LocalDateTime endTime3 = LocalDateTime.of(2026, 11, 13, 21, 10);
 
-        MonitoringSession session1 = new MonitoringSession(1, loggedInPatient.getPatientID(), startTime, endTime, MonitoringState.COMPLETED, SignalMeasured.ECG, 1);
-        MonitoringSession session2 = new MonitoringSession(2, loggedInPatient.getPatientID(), startTime, endTime2, MonitoringState.COMPLETED, SignalMeasured.ECG, 2);
-        MonitoringSession session3 = new MonitoringSession(3, loggedInPatient.getPatientID(), startTime, endTime3, MonitoringState.COMPLETED, SignalMeasured.EMG, 1);
+        MonitoringSession session1 = new MonitoringSession(1, loggedInPatient.getPatientID(), 1, startTime, endTime, MonitoringState.COMPLETED_MONITORING, SignalMeasured.ECG);
+        MonitoringSession session2 = new MonitoringSession(2, loggedInPatient.getPatientID(), 2, startTime, endTime2, MonitoringState.COMPLETED_MONITORING, SignalMeasured.ECG);
+        MonitoringSession session3 = new MonitoringSession(3, loggedInPatient.getPatientID(), 1, startTime, endTime3, MonitoringState.COMPLETED_MONITORING, SignalMeasured.EMG);
 
         monitoringSessionList.add(session1);
         monitoringSessionList.add(session2);

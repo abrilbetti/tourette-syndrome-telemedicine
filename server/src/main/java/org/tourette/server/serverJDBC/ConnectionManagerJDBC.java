@@ -118,16 +118,16 @@ public class ConnectionManagerJDBC {
                 // Monitoring Sessions Table
                 """
             CREATE TABLE IF NOT EXISTS monitoring_sessions (
+                -- Primary Key
+                monitoring_session_id INTEGER PRIMARY KEY AUTOINCREMENT,
+                
                 patient_id INTEGER NOT NULL,
-                signs_and_symptoms_id INTEGER NOT NULL,
-                start_time TEXT NOT NULL,
+                signs_and_symptoms_id INTEGER NOT NULL UNIQUE -- unique to enforce the 1 to 1 relationship,
+                start_time TEXT,
                 end_time TEXT,
                 state TEXT NOT NULL,
                 signal_measured TEXT NOT NULL,
-                
-               -- Composite Primary Key combining both Foreign Keys
-                PRIMARY KEY (patient_id, signs_and_symptoms_id),
-           
+       
                 -- Foreign Key constraints linking to their respective parent tables
                 FOREIGN KEY (patient_id) REFERENCES patients(user_id) ON DELETE CASCADE,
                 FOREIGN KEY (signs_and_symptoms_id) REFERENCES signs_and_symptoms(symptom_id) ON DELETE CASCADE
