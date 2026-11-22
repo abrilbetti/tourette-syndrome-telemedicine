@@ -63,8 +63,8 @@ public class PatientServerConnection implements AutoCloseable{
                 //the socket but also resets the object's attributes to ensure the object doesn't retain references to
                 //partially initialized resources after a failure
             } catch (IOException closeError) {
-                ioe.addSuppressed(closeError); // since we have two IOExceptions, addSuppressed() attaches closeError to
-                //the original exception ioe as additional diagnostic information. If we don't do this, the original exception would be lost
+                ioe.addSuppressed(closeError); // since we have two IOExceptions, addSuppressed() attaches "closeError" to
+                //the original exception "ioe" as additional diagnostic information. If we don't do this, the original exception would be lost
             }
             throw ioe; // or ioe + closeError if an error when closing occurred
         }
@@ -82,7 +82,8 @@ public class PatientServerConnection implements AutoCloseable{
         if(socket == null || socket.isClosed() || !socket.isConnected()){ // Ensure that this.connect() has been called before this.sendTextMessage()
             throw new IllegalStateException("Connection is not available. Not connected to the hospital server");
         }
-        if(message == null || message.isBlank() || message.contains("\n")){ // Validate the message framing
+        if(message == null || message.isBlank() || message.contains("\n") || message.contains("\r")){ // Validate the message framing
+            // NOTE: checking if the message contains "\n" or "\r" is crucial because bufferedReader.readLine() stops reading when it finds those characters
             throw new IllegalArgumentException("Message must be non-empty and contain no line brakes");
         }
 
