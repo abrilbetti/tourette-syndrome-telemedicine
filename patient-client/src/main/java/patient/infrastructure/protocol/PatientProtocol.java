@@ -51,10 +51,16 @@ public class PatientProtocol {
     * confirmation-only methods return "false" for "ERROR". The PatientController decides which messages to display in the GUI.
     * */
 
+    /// Gson: provides methods for converting Java objects to JSON and JSON to Java objects
+    /// JsonElement: the general representation of any JSON value. Allows our helper methods in this class to accept different
+    ///types of request data. Thus applying polymorphism.
+    /// JsonObject: a JSON object containing key-value pairs. It represents the patient's structured requests and server's responses
+
     // TODO THE SERVER MUST USE THE SAME ACTION NAMES AND FIELD NAMES -> WHICH IS OUR JSON "CONTRACT"
 
     /**
      * Constructor that initializes Gson with support for LocalDateTime.
+     * Since Gson does not provide built-in serialization support for LocalDateTime.
      */
     public PatientProtocol() {
         GsonBuilder gsonBuilder = new GsonBuilder();
@@ -154,6 +160,11 @@ public class PatientProtocol {
         Objects.requireNonNull(json, "The server response cannot be null");
 
         JsonObject response = JsonParser.parseString(json).getAsJsonObject();
+
+        if(!response.has("type") || !response.has("action") || !response.has("status")){
+            throw new IllegalArgumentException("Malformed server response: missing required fields");
+        }
+
         String type = response.get("type").getAsString();
         String action = response.get("action").getAsString();
         String status = response.get("status").getAsString();
@@ -184,8 +195,12 @@ public class PatientProtocol {
 
         // Guard clauses
         if(ERROR.equals(status)){
-            String info = response.has("info") && !response.get("info").isJsonNull()  ? response.get("info").getAsString()
-                    : "Unknown server error"; // TODO UNDERSTAND THIS LINES
+            String info;
+            if(response.has("info") && !response.get("info").isJsonNull()){
+                info = response.get("info").getAsString();
+            } else{
+                info = "Unknown server error"; // we establish a default message
+            }
             throw new IllegalStateException(info);
         }
         if(!response.has("data") || response.get("data").isJsonNull()){
@@ -195,6 +210,12 @@ public class PatientProtocol {
         return response.get("data");
     }
 
+    /**
+     * Deserializes a confirmation-only response from the server.
+     * @param json string containing the type, action and status from the server's response
+     * @param expectedAction string containing the action linked to the server response
+     * @return true for a confirmation response, false if there was an error
+     */
     private boolean deserializeConfirmationResponse(String json, String expectedAction){
         JsonObject response = deserializeResponseTypeActionStatus(json, expectedAction);
 
@@ -204,6 +225,4 @@ public class PatientProtocol {
             return false;
         }
     }
-
-    // TODO EXPLAIN WHY DID WE USE Gson, JsonObect, JsonElement
 }
