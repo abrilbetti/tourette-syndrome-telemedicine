@@ -26,8 +26,6 @@ public interface PatientActions extends CommonActions {
     void assignDoctorToPatient(int doctorID);
 
     void showAssignedDoctorDetailsDialog();
-    void showContactWindow(); // method used to show the contact window so that the patient can chat with the doctor
-
 
     void disconnect(); // this method could be in the common package
 

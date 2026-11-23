@@ -1,6 +1,7 @@
 package patient;
 
 import org.tourette.common.ui.view.AppFrame;
+import patient.infrastructure.network.PatientServerConnection;
 import patient.ui.controller.PatientController;
 
 import javax.swing.*;
@@ -19,6 +20,8 @@ public class PatientApp {
                 e.printStackTrace();
             }
 
+            // TODO CREATE THE PATIENT SERVER CONNECTION OBJECT !!!
+            //PatientServerConnection psConnection = new PatientServerConnection();
             // Create the controller implementing DoctorActions
             PatientController controller = new PatientController();
 

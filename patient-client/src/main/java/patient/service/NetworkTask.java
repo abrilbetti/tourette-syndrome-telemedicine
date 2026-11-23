@@ -32,6 +32,7 @@ public class NetworkTask implements Runnable{
         this.messages = messages;
     }
 
+
     @Override
     public void run() {
         try{
@@ -52,7 +53,7 @@ public class NetworkTask implements Runnable{
             }
         } finally{
             isFinished = true;
-
+            // We check if the thread has finished its execution or not.
         }
     }
 

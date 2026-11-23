@@ -68,7 +68,14 @@ public class PatientServerConnection implements AutoCloseable{
             }
             throw ioe; // or ioe + closeError if an error when closing occurred
         }
+    }
 
+    /**
+     * Method used to determine if the connection was properly established or not.
+     * @return true if the connection exists or false otherwise.
+     */
+    public boolean isConnected() {
+        return socket != null && socket.isConnected() && !socket.isClosed();
     }
 
     /**
