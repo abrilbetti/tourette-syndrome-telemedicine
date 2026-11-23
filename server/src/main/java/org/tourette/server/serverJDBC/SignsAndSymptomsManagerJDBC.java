@@ -40,6 +40,7 @@ public class SignsAndSymptomsManagerJDBC {
 
 
             int affectedRows = pstmt.executeUpdate();
+            // TODO SHOULD WE SEND BACK THE CREATED OBJECT WITH THE ASSIGNED IDs? / call the setter for the ID?
             return affectedRows > 0;
 
         } catch (SQLException e) {
@@ -115,6 +116,8 @@ public class SignsAndSymptomsManagerJDBC {
      * Helper method to map a ResultSet row into a SignsAndSymptoms POJO.
      */
     private SignsAndSymptoms mapResultSetToSignsAndSymptoms(ResultSet rs) throws SQLException {
+        int signsAndSymptomsID = rs.getInt("symptom_id");
+
         boolean hasMotorTics = rs.getInt("has_motor_tics") == 1;
         boolean hasVocalTics = rs.getInt("has_vocal_tics") == 1;
         int ticSeverityLevel = rs.getInt("tic_severity_level");
@@ -124,8 +127,7 @@ public class SignsAndSymptomsManagerJDBC {
         int fatigueLevel = rs.getInt("fatigue_level");
         int dailyLifeInterferenceLevel = rs.getInt("daily_life_interference_level");
 
-        // (hasMotorTics, hasVocalTics, ticSeverityLevel, hasMuscleTension, hasPremonitoryUrge, stressLevel, fatigueLevel, dailyLifeInterferenceLevel)
-        return new SignsAndSymptoms(hasMotorTics, hasVocalTics, ticSeverityLevel, hasMuscleTension, hasPremonitoryUrge,
+        return new SignsAndSymptoms(signsAndSymptomsID, hasMotorTics, hasVocalTics, ticSeverityLevel, hasMuscleTension, hasPremonitoryUrge,
                 stressLevel, fatigueLevel,dailyLifeInterferenceLevel);
     }
 }

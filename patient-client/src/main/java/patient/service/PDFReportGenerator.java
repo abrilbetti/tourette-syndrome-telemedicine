@@ -10,6 +10,7 @@ import org.tourette.common.model.Patient;
 import org.apache.pdfbox.pdmodel.PDDocument;
 import org.apache.pdfbox.pdmodel.font.Standard14Fonts;
 import org.apache.pdfbox.pdmodel.graphics.image.PDImageXObject;
+import org.tourette.common.model.SignsAndSymptoms;
 
 
 import java.awt.*;
@@ -33,9 +34,12 @@ public class PDFReportGenerator {
      * @param patient the logged-in patient.
      * @param sessionsToBeExportedAsPDF list of the monitoring sessions selected by the user to export.
      * @param outputFile the file path where the generated PDF file will be saved.
+     * @param signsAndSymptomsToBeExportedAsPDF list that contains the questionnaires answered by the patient and associated
+     *                                          to the MonitoringSession objects that are intended to be exported as a PDF file.
      * @throws IOException if any error occurs while writing content or saving the file.
      */
-    public static void generateReportsPDF(Patient patient, List<MonitoringSession> sessionsToBeExportedAsPDF, File outputFile) throws IOException {
+    public static void generateReportsPDF(Patient patient, List<MonitoringSession> sessionsToBeExportedAsPDF,
+                                          List<SignsAndSymptoms> signsAndSymptomsToBeExportedAsPDF, File outputFile) throws IOException {
         // We create a new PDF Document container that is closed using try-with-resources to prevent memory leaks
         try(PDDocument document = new PDDocument()) {
             // We crate a blank page and add it to the document
@@ -58,7 +62,7 @@ public class PDFReportGenerator {
                 setPatientData(contentStream, patient, pageWidth);
 
                 // SESSIONS DATA
-                setSessionsData(contentStream, sessionsToBeExportedAsPDF, pageWidth);
+                setSessionsData(document, contentStream, sessionsToBeExportedAsPDF, signsAndSymptomsToBeExportedAsPDF, pageWidth);
             }
             // Save the document to the user's chosen file destination
             document.save(outputFile);
@@ -160,7 +164,7 @@ public class PDFReportGenerator {
      * @param sessions list of the monitoring sessions selected by the user.
      * @throws IOException if any of the contentStream used methods fail.
      */
-    private static void setSessionsData(PDPageContentStream contentStream, List<MonitoringSession> sessions, float pageWidth) throws IOException {
+    private static void setSessionsData(PDDocument document, PDPageContentStream contentStream, List<MonitoringSession> sessions, List<SignsAndSymptoms> questionnaires, float pageWidth) throws IOException {
         // First, we check the list of sessions is not empty
         if (sessions == null || sessions.isEmpty()) {
             contentStream.beginText();
@@ -177,8 +181,13 @@ public class PDFReportGenerator {
 
         for (MonitoringSession session : sessions) {
             // Page boundary check on the vertical axis
-            if (yPosition < 100) {
-                // Break or add new page logic if necessary for long lists
+            if (yPosition < 140) {
+                // Add new page logic for long lists
+                contentStream.close();
+                PDPage newPage = new PDPage();
+                document.addPage(newPage);
+                contentStream = new PDPageContentStream(document, newPage);
+                yPosition = 740;
                 break;
             }
 
@@ -211,10 +220,78 @@ public class PDFReportGenerator {
                     " | Signals Measured: " + session.getSignalMeasured());
             contentStream.endText();
 
-            // Drop down further for the next session entry block --> separates the monitoring sessions in the vertical axis
-            yPosition -= 65;
+            // We find the matching SignsAndSymptoms from the list using the ID
+            SignsAndSymptoms questionnaire = findSymptomsForSession(session, questionnaires);
+
+            contentStream.beginText();
+            contentStream.setFont(new PDType1Font(Standard14Fonts.FontName.HELVETICA_BOLD), 10);
+            contentStream.setNonStrokingColor(ACCENT_BLUE);
+            contentStream.newLineAtOffset(50, yPosition - 56);
+            contentStream.showText("Associated Signs & Symptoms:");
+
+            if (symptoms != null) {
+                contentStream.setFont(new PDType1Font(Standard14Fonts.FontName.HELVETICA), 9.5f);
+                contentStream.setNonStrokingColor(Color.DARK_GRAY);
+
+                contentStream.newLineAtOffset(10, -14);
+                contentStream.showText(
+                        "Motor Tics: " + formatBoolean(symptoms.getHasMotorTics()) +
+                                " | Vocal Tics: " + formatBoolean(symptoms.getHasVocalTics()) +
+                                " | Tic Severity: " + symptoms.getTicSeverityLevel()
+                );
+
+                contentStream.newLineAtOffset(0, -13);
+                contentStream.showText(
+                        "Muscle Tension: " + formatBoolean(symptoms.getHasMuscleTension()) +
+                                " | Premonitory Urge: " + formatBoolean(symptoms.getHasPremonitoryUrge())
+                );
+                contentStream.newLineAtOffset(0, -13);
+                contentStream.showText(
+                        "Stress Level: " + symptoms.getStressLevel() +
+                                " | Fatigue Level: " + symptoms.getFatigueLevel() +
+                                " | Daily-Life Interference: " + symptoms.getDailyLifeInterferenceLevel()
+                );
+
+                // Drop down further for the next session entry block --> separates the monitoring sessions in the vertical axis
+                yPosition -= 120;
+            } else {
+                contentStream.setFont(new PDType1Font(Standard14Fonts.FontName.HELVETICA_OBLIQUE), 9.5f);
+                contentStream.setNonStrokingColor(Color.GRAY);
+                contentStream.newLineAtOffset(10, -14);
+                contentStream.showText("No signs and symptoms questionnaire recorded for this session.");
+
+                // Drop down further for the next session entry block --> separates the monitoring sessions in the vertical axis
+                yPosition -= 92;
+            }
+
             sessionCounter++;
         }
+        // returnContetStrea, ??????????
     }
 
+    /**
+     * Finds the SignsAndSymptoms object in the list whose ID matches the session's signsAndSymptomsID.
+     * @param session MonitoringSession object that contains the monitoring session whose questionnaire we ant to identify.
+     * @param signsAndSymptomsList list that contains objects of SignsAndSymptoms associated to the patient in question.
+     */
+    private static SignsAndSymptoms findSymptomsForSession(MonitoringSession session, List<SignsAndSymptoms> signsAndSymptomsList) {
+        // If the list of questionnaires or the ID of the associated questionnaire to the monitoring session object in question are null, then we return null
+        if (signsAndSymptomsList == null || session.getSignsAndSymptomsID() == null) {
+            return null;
+        }
+        // For each that iterates through the list of SignsAndSymptoms objects and check if the ID coincides with the one store within the MonitoringSession received
+        for (SignsAndSymptoms symptom : signsAndSymptomsList) {
+            if (symptom != null && session.getSignsAndSymptomsID().equals(symptom.getSignsAndSymptomsID())) {
+                return symptom; // we return the questionnaire associated to the session received as parameter
+            }
+        }
+        return null;
+    }
+
+    private static String formatBoolean(Boolean value) {
+        if (value == null) {
+            return "N/A";
+        }
+        return value ? "Yes" : "No";
+    }
 }

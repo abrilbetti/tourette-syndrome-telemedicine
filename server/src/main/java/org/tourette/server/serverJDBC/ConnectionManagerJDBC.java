@@ -115,24 +115,6 @@ public class ConnectionManagerJDBC {
                 assigned_doctor_id INTEGER REFERENCES doctors(user_id) ON DELETE SET NULL
             );
             """,
-                // Monitoring Sessions Table
-                """
-            CREATE TABLE IF NOT EXISTS monitoring_sessions (
-                -- Primary Key
-                monitoring_session_id INTEGER PRIMARY KEY AUTOINCREMENT,
-                
-                patient_id INTEGER NOT NULL,
-                signs_and_symptoms_id INTEGER NOT NULL UNIQUE -- unique to enforce the 1 to 1 relationship,
-                start_time TEXT,
-                end_time TEXT,
-                state TEXT NOT NULL,
-                signal_measured TEXT NOT NULL,
-       
-                -- Foreign Key constraints linking to their respective parent tables
-                FOREIGN KEY (patient_id) REFERENCES patients(user_id) ON DELETE CASCADE,
-                FOREIGN KEY (signs_and_symptoms_id) REFERENCES signs_and_symptoms(symptom_id) ON DELETE CASCADE
-            );
-            """,
                 // Signs and Symptoms Table
                 """
             CREATE TABLE IF NOT EXISTS signs_and_symptoms (
@@ -146,6 +128,24 @@ public class ConnectionManagerJDBC {
                 stress_level INTEGER NOT NULL CHECK (stress_level BETWEEN 1 AND 5),
                 fatigue_level INTEGER NOT NULL CHECK (fatigue_level BETWEEN 1 AND 5),
                 daily_live_interference_level INTEGER NOT NULL CHECK (daily_live_interference_level BETWEEN 1 AND 5)
+            );
+            """,
+                // Monitoring Sessions Table
+                """
+            CREATE TABLE IF NOT EXISTS monitoring_sessions (
+                -- Primary Key
+                monitoring_session_id INTEGER PRIMARY KEY AUTOINCREMENT,
+                
+                patient_id INTEGER NOT NULL,
+                signs_and_symptoms_id INTEGER UNIQUE -- unique to enforce the 1 to 1 relationship,
+                start_time TEXT,
+                end_time TEXT,
+                state TEXT NOT NULL,
+                signal_measured TEXT NOT NULL,
+       
+                -- Foreign Key constraints linking to their respective parent tables
+                FOREIGN KEY (patient_id) REFERENCES patients(user_id) ON DELETE CASCADE,
+                FOREIGN KEY (signs_and_symptoms_id) REFERENCES signs_and_symptoms(symptom_id) ON DELETE CASCADE
             );
             """
         };

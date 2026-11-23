@@ -36,13 +36,15 @@ public class MonitoringSessionManagerJDBC {
              PreparedStatement pstmt = conn.prepareStatement(sql, PreparedStatement.RETURN_GENERATED_KEYS)) {
 
             pstmt.setInt(1, monitoringSession.getPatientID());
-            pstmt.setInt(2, monitoringSession.getSignsAndSymptomsID());
+            pstmt.setObject(2, monitoringSession.getMonitoringSessionID());
             pstmt.setString(3, monitoringSession.getStartTime() != null ? monitoringSession.getStartTime().toString() : LocalDateTime.now().toString());
             pstmt.setString(4, monitoringSession.getMonitoringState() != null ? monitoringSession.getMonitoringState().name() : null);
             pstmt.setString(5, monitoringSession.getSignalMeasured() != null ? monitoringSession.getSignalMeasured().name() : null);
 
             // We execute the INSERT operation making use of the method "executeUpdate" and obtain the amount of rows that were changed when executing the query
             int affectedRows = pstmt.executeUpdate();
+            // TODO SHOULD WE SEND BACK THE CREATED OBJECT WITH THE ASSIGNED IDs? / call the setter for the ID?
+
             // If no rows were affected, then it means that the operation failed and we return false
             if(affectedRows == 0) {
                 return false;
