@@ -88,7 +88,7 @@ public class MonitoringService {
     }
 
     /**
-     * Retrieves a list of recorded frames after a monitoring session has finished.
+     * Retrieves a list of recorded frames after a monitoring session has finished successfully.
      * @return list of recorded frames
      */
     public List<Frame> getRecordedFrames(){
@@ -99,8 +99,11 @@ public class MonitoringService {
         if(acquisitionThread.isAlive()){
             throw new IllegalStateException("The monitoring has not finished");
         }
-        if(acquisitionTask.getAcquisitionError() != null){
-            throw new IllegalStateException("An error occurred during the acquisition: " + acquisitionTask.getAcquisitionError());
+
+        // Check whether an error occurred during acquisition
+        Throwable error = acquisitionTask.getAcquisitionError();
+        if(error !=null){
+            throw new IllegalStateException("An error occurred during the acquisition: ", error);
         }
 
         return acquisitionTask.getRecordedFrames();

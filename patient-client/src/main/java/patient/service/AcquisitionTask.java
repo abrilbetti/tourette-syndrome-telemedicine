@@ -23,7 +23,8 @@ class AcquisitionTask implements Runnable{ // Clase "amistosa" so it can only be
     // Volatile keyword is used to ensure that changes made to a variable are immediately visible to all threads!
     // Here, isStopRequired must be visible for both Swing thread and acquisition thread
     private volatile boolean isStopRequested = false;
-    private volatile Throwable acquisitionError;
+    private volatile Throwable acquisitionError; // Throwable because some BITalino methods throws this exception.
+    //Moreover, Throwable is the superclass of Exception
 
     /**
      * Constructor that initializes an empty list of frames for unlimited acquisition until stop is requested.
@@ -92,7 +93,12 @@ class AcquisitionTask implements Runnable{ // Clase "amistosa" so it can only be
                 try{
                     bitalino.stop(); // stops the acquisition process
                 } catch (BITalinoException e) {
-                    acquisitionError = e;
+                    if(acquisitionError == null){
+                        acquisitionError = e;
+                    } else{
+                        acquisitionError.addSuppressed(e); // attaches the new "e" exception to the exception already
+                        //contained in "acquisitionError" so that no information is lost
+                    }
                 }
             }
 
@@ -113,9 +119,12 @@ class AcquisitionTask implements Runnable{ // Clase "amistosa" so it can only be
         * */
     }
 
-    public String getAcquisitionError() {
-        String acquisitionErrorMessage = acquisitionError.getMessage();
-        return acquisitionErrorMessage;
+    /**
+     * Returns the error that occurred during acquisition.
+     * @return the original Throwable, or null if no error occurred
+     */
+    public Throwable getAcquisitionError() {
+        return acquisitionError;
     }
 
     public void requestStop(){
