@@ -33,7 +33,7 @@ public interface PatientActions extends CommonActions {
     void submitSignsAndSymptoms(SignsAndSymptoms signsAndSymptomsQuestionnaire);
 
     void showMedicalReports(); // should this method receive a patientID as parameter?
-    void exportSessionsAsPDF(List<MonitoringSession> sessionsToBeExportedAsPDF); // Method that exports provided sessions to PDF
+    void exportSessionsAsPDF(List<MonitoringSession> sessionsToBeExportedAsPDF, List<SignsAndSymptoms> questionnaires); // Method that exports provided sessions to PDF
 
     void showNotificationCenter();
 }

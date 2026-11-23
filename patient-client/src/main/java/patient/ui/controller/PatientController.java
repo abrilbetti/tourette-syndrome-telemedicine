@@ -33,6 +33,7 @@ public class PatientController implements PatientActions {
     private String tempPassword;
     private Patient loggedInPatient;
     private MainPanelPatient mainPanelPatient;
+    private List<SignsAndSymptoms> questionnaires = new ArrayList<>(); // TODO delete this since it is only used for the mocking trial
 
 //    private final PatientServerConnection serverConnection;
 //    private final NetworkService networkService;
@@ -552,13 +553,26 @@ public class PatientController implements PatientActions {
         LocalDateTime endTime2 = LocalDateTime.of(2026, 11, 13, 22, 40);
         LocalDateTime endTime3 = LocalDateTime.of(2026, 11, 13, 21, 10);
 
-        MonitoringSession session1 = new MonitoringSession(1, loggedInPatient.getPatientID(), 1, startTime, endTime, MonitoringState.COMPLETED_MONITORING, SignalMeasured.ECG);
-        MonitoringSession session2 = new MonitoringSession(2, loggedInPatient.getPatientID(), 2, startTime, endTime2, MonitoringState.COMPLETED_MONITORING, SignalMeasured.ECG);
-        MonitoringSession session3 = new MonitoringSession(3, loggedInPatient.getPatientID(), 1, startTime, endTime3, MonitoringState.COMPLETED_MONITORING, SignalMeasured.EMG);
+        SignsAndSymptoms questionnaire1 = new SignsAndSymptoms(1, true, false, 4, true, false, 2, 3, 4);
+        SignsAndSymptoms questionnaire2 = new SignsAndSymptoms(2, true, true, 1, true, true, 4, 2, 2);
+        SignsAndSymptoms questionnaire3 = new SignsAndSymptoms(3, true, false, 3, true, false, 3, 3, 3);
+        SignsAndSymptoms questionnaire4 = new SignsAndSymptoms(4, true, true, 3, true, true, 3, 3, 3);
+        List<SignsAndSymptoms> questionnaires = new ArrayList<>();
+        questionnaires.add(questionnaire1);
+        questionnaires.add(questionnaire2);
+        questionnaires.add(questionnaire3);
+        questionnaires.add(questionnaire4);
+
+        MonitoringSession session1 = new MonitoringSession(1, loggedInPatient.getPatientID(), questionnaire1.getSignsAndSymptomsID(), startTime, endTime, MonitoringState.COMPLETED_MONITORING, SignalMeasured.ECG);
+        MonitoringSession session2 = new MonitoringSession(2, loggedInPatient.getPatientID(), questionnaire2.getSignsAndSymptomsID(), startTime, endTime2, MonitoringState.COMPLETED_MONITORING, SignalMeasured.ECG);
+        MonitoringSession session3 = new MonitoringSession(3, loggedInPatient.getPatientID(), questionnaire3.getSignsAndSymptomsID(), startTime, endTime3, MonitoringState.COMPLETED_MONITORING, SignalMeasured.EMG);
+        MonitoringSession session4 = new MonitoringSession(4, loggedInPatient.getPatientID(), questionnaire4.getSignsAndSymptomsID(), startTime, endTime3, MonitoringState.COMPLETED_MONITORING, SignalMeasured.ECG);
+
 
         monitoringSessionList.add(session1);
         monitoringSessionList.add(session2);
         monitoringSessionList.add(session3);
+        monitoringSessionList.add(session4);
 
         MedicalReportsPanel medicalReportsPanel = new MedicalReportsPanel(monitoringSessionList, this);
 
@@ -574,7 +588,7 @@ public class PatientController implements PatientActions {
      * @param sessionsToBeExportedAsPDF list of MonitoringSession objects.
      */
     @Override
-    public void exportSessionsAsPDF(List<MonitoringSession> sessionsToBeExportedAsPDF){
+    public void exportSessionsAsPDF(List<MonitoringSession> sessionsToBeExportedAsPDF, List<SignsAndSymptoms> questionnaires){
         // First, we check if there are any sessions in the list received as parameter
         if (sessionsToBeExportedAsPDF == null || sessionsToBeExportedAsPDF.isEmpty()) {
             JOptionPane.showMessageDialog(
@@ -599,7 +613,7 @@ public class PatientController implements PatientActions {
             try{
                 // Call PDF generation utility
                 PDFReportGenerator pdfGenerator = new PDFReportGenerator();
-                pdfGenerator.generateReportsPDF(loggedInPatient, sessionsToBeExportedAsPDF, fileToSave);
+                pdfGenerator.generateReportsPDF(loggedInPatient, sessionsToBeExportedAsPDF, questionnaires, fileToSave);
 
                 // If the PDF was correctly exported, then we show the following message
                 JOptionPane.showMessageDialog(

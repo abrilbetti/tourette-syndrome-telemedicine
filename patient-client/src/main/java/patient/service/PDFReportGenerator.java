@@ -51,7 +51,8 @@ public class PDFReportGenerator {
 
 
             // Now, we open a ContentStream to write elements in the created page
-            try(PDPageContentStream contentStream = new PDPageContentStream(document, page)) {
+            PDPageContentStream contentStream = new PDPageContentStream(document, page);
+            try {
                 //LOGO
                 setLogo(contentStream, document, pageWidth);
 
@@ -61,8 +62,12 @@ public class PDFReportGenerator {
                 // PATIENT'S DATA
                 setPatientData(contentStream, patient, pageWidth);
 
-                // SESSIONS DATA
-                setSessionsData(document, contentStream, sessionsToBeExportedAsPDF, signsAndSymptomsToBeExportedAsPDF, pageWidth);
+                // SESSIONS DATA. Returns the active stream, which may belong to a newly added page
+                contentStream = setSessionsData(document, contentStream, sessionsToBeExportedAsPDF, signsAndSymptomsToBeExportedAsPDF, pageWidth);
+            } finally{
+                if (contentStream != null) {
+                    contentStream.close();
+                }
             }
             // Save the document to the user's chosen file destination
             document.save(outputFile);
@@ -163,8 +168,9 @@ public class PDFReportGenerator {
      * @param contentStream object of contentStream to write elements.
      * @param sessions list of the monitoring sessions selected by the user.
      * @throws IOException if any of the contentStream used methods fail.
+     * @return PDPageContentStream
      */
-    private static void setSessionsData(PDDocument document, PDPageContentStream contentStream, List<MonitoringSession> sessions, List<SignsAndSymptoms> questionnaires, float pageWidth) throws IOException {
+    private static PDPageContentStream setSessionsData(PDDocument document, PDPageContentStream contentStream, List<MonitoringSession> sessions, List<SignsAndSymptoms> questionnaires, float pageWidth) throws IOException {
         // First, we check the list of sessions is not empty
         if (sessions == null || sessions.isEmpty()) {
             contentStream.beginText();
@@ -172,7 +178,7 @@ public class PDFReportGenerator {
             contentStream.newLineAtOffset(50, 420);
             contentStream.showText("No monitoring sessions selected for export.");
             contentStream.endText();
-            return;
+            return contentStream;
         }
 
         // Starting vertical tracking coordinate for the first session row
@@ -188,7 +194,6 @@ public class PDFReportGenerator {
                 document.addPage(newPage);
                 contentStream = new PDPageContentStream(document, newPage);
                 yPosition = 740;
-                break;
             }
 
             // Session section header and line divider
@@ -229,27 +234,27 @@ public class PDFReportGenerator {
             contentStream.newLineAtOffset(50, yPosition - 56);
             contentStream.showText("Associated Signs & Symptoms:");
 
-            if (symptoms != null) {
+            if (questionnaire != null) {
                 contentStream.setFont(new PDType1Font(Standard14Fonts.FontName.HELVETICA), 9.5f);
                 contentStream.setNonStrokingColor(Color.DARK_GRAY);
 
                 contentStream.newLineAtOffset(10, -14);
                 contentStream.showText(
-                        "Motor Tics: " + formatBoolean(symptoms.getHasMotorTics()) +
-                                " | Vocal Tics: " + formatBoolean(symptoms.getHasVocalTics()) +
-                                " | Tic Severity: " + symptoms.getTicSeverityLevel()
+                        "Motor Tics: " + formatBoolean(questionnaire.getHasMotorTics()) +
+                                " | Vocal Tics: " + formatBoolean(questionnaire.getHasVocalTics()) +
+                                " | Tic Severity: " + questionnaire.getTicSeverityLevel()
                 );
 
                 contentStream.newLineAtOffset(0, -13);
                 contentStream.showText(
-                        "Muscle Tension: " + formatBoolean(symptoms.getHasMuscleTension()) +
-                                " | Premonitory Urge: " + formatBoolean(symptoms.getHasPremonitoryUrge())
+                        "Muscle Tension: " + formatBoolean(questionnaire.getHasMuscleTension()) +
+                                " | Premonitory Urge: " + formatBoolean(questionnaire.getHasPremonitoryUrge())
                 );
                 contentStream.newLineAtOffset(0, -13);
                 contentStream.showText(
-                        "Stress Level: " + symptoms.getStressLevel() +
-                                " | Fatigue Level: " + symptoms.getFatigueLevel() +
-                                " | Daily-Life Interference: " + symptoms.getDailyLifeInterferenceLevel()
+                        "Stress Level: " + questionnaire.getStressLevel() +
+                                " | Fatigue Level: " + questionnaire.getFatigueLevel() +
+                                " | Daily-Life Interference: " + questionnaire.getDailyLifeInterferenceLevel()
                 );
 
                 // Drop down further for the next session entry block --> separates the monitoring sessions in the vertical axis
@@ -263,10 +268,10 @@ public class PDFReportGenerator {
                 // Drop down further for the next session entry block --> separates the monitoring sessions in the vertical axis
                 yPosition -= 92;
             }
-
+            contentStream.endText();
             sessionCounter++;
         }
-        // returnContetStrea, ??????????
+        return contentStream;
     }
 
     /**
