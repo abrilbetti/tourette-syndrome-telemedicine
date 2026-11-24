@@ -1,6 +1,8 @@
 package org.tourette.server.serverJDBC;
 
+import org.tourette.common.exceptions.InvalidInputException;
 import org.tourette.common.exceptions.StorageException;
+import org.tourette.common.model.MonitoringSession;
 import org.tourette.common.model.Patient;
 import org.tourette.common.model.enums.Gender;
 
@@ -11,6 +13,7 @@ import java.sql.SQLException;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 
 public class PatientManagerJDBC {
 
@@ -22,35 +25,41 @@ public class PatientManagerJDBC {
 
     /**
      * Method that inserts a patient in the database.
-     * @param userID ID of the patient.
-     * @param name name of the patient.
-     * @param surname surname of the patient.
-     * @param gender gender of the patient.
-     * @param email email of the patient.
-     * @param phone phone number of the patient.
-     * @param dob date of birth of the patient.
-     * @return a true if the patient was inserted and a false otherwise.
+     * @param patient Patient objected to be inserted into de DB.
      * @throws StorageException if there was any problem.
      */
-    public boolean insertPatient(int userID, String name, String surname, Gender gender, String email, String phone, LocalDate dob) throws StorageException {
+    public boolean insertPatient(Patient patient) throws StorageException {
+        // Guard clauses
+        Objects.requireNonNull(patient, "The patient cannot be null");
+
+        // Insert the information
         String sql = "INSERT INTO patients (user_id, name, surname, gender, email, phone, date_of_birth) VALUES (?, ?, ?, ?, ?, ?, ?)";
 
+        // We create the monitoring session record (row) and retrieve from the database the automatically-generated id
         try (Connection conn = connection.getConnection();
-             PreparedStatement pstmt = conn.prepareStatement(sql)) {
+             PreparedStatement pstmt = conn.prepareStatement(sql, PreparedStatement.RETURN_GENERATED_KEYS)) {
 
-            pstmt.setInt(1, userID);
-            pstmt.setString(2, name);
-            pstmt.setString(3, surname);
-            pstmt.setString(4, gender.name());
-            pstmt.setString(5, email);
-            pstmt.setString(6, phone);
-            pstmt.setString(7, dob != null ? dob.toString() : null);
+            pstmt.setInt(1, patient.getPatientID());
+            pstmt.setString(2, patient.getName());
+            pstmt.setString(3, patient.getSurname());
+            pstmt.setString(4, patient.getGender().name());
+            pstmt.setString(5, patient.getEmail());
+            pstmt.setString(6, patient.getPhoneNumber());
+            pstmt.setString(7, patient.getDateOfBirth() != null ? patient.getDateOfBirth().toString() : null);
 
+            // We execute the INSERT operation making use of the method "executeUpdate" and obtain the amount of rows that were changed when executing the query
             int affectedRows = pstmt.executeUpdate();
-            return affectedRows > 0;
+            // TODO SHOULD WE SEND BACK THE CREATED OBJECT WITH THE ASSIGNED IDs? / call the setter for the ID?
+
+            // If  rows were affected, then it means that the operation was successful and we return true
+            if(affectedRows > 0) {
+                return true;
+            }
+
+            throw  new StorageException("The patient was not inserted", new SQLException("Missing generated key"));
 
         } catch (SQLException e) {
-            throw new StorageException("Error inserting patient with user ID: " + userID, e);
+            throw new StorageException("Error inserting patient.", e);
         }
     }
 
@@ -68,6 +77,8 @@ public class PatientManagerJDBC {
                 if (rs.next()) {
                     return mapResultSetToPatient(rs);
                 }
+            } catch (InvalidInputException e) {
+                throw new RuntimeException(e);
             }
         } catch (SQLException e) {
             throw new StorageException("Error fetching patient with user ID: " + userID, e);
@@ -87,7 +98,11 @@ public class PatientManagerJDBC {
              ResultSet rs = pstmt.executeQuery()) {
 
             while (rs.next()) {
-                patients.add(mapResultSetToPatient(rs));
+                try {
+                    patients.add(mapResultSetToPatient(rs));
+                } catch (InvalidInputException e) {
+                    throw new RuntimeException(e);
+                }
             }
         } catch (SQLException e) {
             throw new StorageException("Error retrieving list of patients", e);
@@ -179,7 +194,7 @@ public class PatientManagerJDBC {
     /**
      * Helper method to map a ResultSet row to a Patient POJO.
      */
-    private Patient mapResultSetToPatient(ResultSet rs) throws SQLException {
+    private Patient mapResultSetToPatient(ResultSet rs) throws SQLException, InvalidInputException {
         int id = rs.getInt("user_id");
         String name = rs.getString("name");
         String surname = rs.getString("surname");
@@ -190,8 +205,20 @@ public class PatientManagerJDBC {
 
         String phone = rs.getString("phone");
         Gender gender = Gender.valueOf(rs.getString("gender"));
+        int doctor_id = rs.getInt("assigned_doctor_id");
 
-        // Matches constructor order: (int patientID, String name, String surname, String email, LocalDate dateOfBirth, String phoneNumber, Gender gender)
-        return new Patient(id, name, surname, email, dob, phone, gender);
+        MonitoringSessionManagerJDBC msmJDBC = new MonitoringSessionManagerJDBC(connection);
+
+        List<MonitoringSession> sessionsOfPatient = new ArrayList<>();
+        try {
+            sessionsOfPatient = msmJDBC.getMonitoringSessionsByPatientId(id);
+        } catch (StorageException e) {
+            throw new RuntimeException(e);
+        }
+
+        Patient patient = new Patient(id, doctor_id, name, surname, email, dob, phone, gender, sessionsOfPatient);
+
+
+        return patient;
     }
 }

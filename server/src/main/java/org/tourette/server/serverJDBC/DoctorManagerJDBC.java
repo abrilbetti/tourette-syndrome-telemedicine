@@ -12,6 +12,7 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.List;
 import java.util.ArrayList;
+import java.util.Objects;
 
 
 public class DoctorManagerJDBC {
@@ -24,37 +25,41 @@ public class DoctorManagerJDBC {
     /**
      * Inserts a new doctor profile into the database.
      * Note: The user_id must already exist in the 'users' table due to the foreign key.
-     * @param userID the user ID of the doctor.
-     * @param name the name of the doctor.
-     * @param surname the surname of the doctor.
-     * @param email the email of the doctor.
-     * @param specialty the specialty of the doctor.
-     * @param gender the gender of the doctor.
-     * @param status the account status of the doctor.
+     * @param doctor Patient object to be inserted in the DB.
      * @throws StorageException if there is a problem when inserting the doctor in the DB.
      */
-    public boolean insertDoctor(int userID, String name, String surname, String email, String specialty, String gender, AccountStatus status) throws StorageException {
+    public boolean insertDoctor(Doctor doctor) throws StorageException {
+        // Guard clauses
+        Objects.requireNonNull(doctor, "The doctor cannot be null");
+
+        // Insert the information
         String sql = "INSERT INTO doctors (user_id, name, surname, email, specialty, gender, account_status) VALUES (?, ?, ?, ?, ?, ?, ?)";
 
+        // We create the monitoring session record (row) and retrieve from the database the automatically-generated id
         try (Connection conn = connection.getConnection();
-             PreparedStatement pstmt = conn.prepareStatement(sql)) {
+             PreparedStatement pstmt = conn.prepareStatement(sql, PreparedStatement.RETURN_GENERATED_KEYS)) {
 
-            conn.setAutoCommit(false); // Enable manual transaction control
+            pstmt.setInt(1, doctor.getDoctorID());
+            pstmt.setString(2, doctor.getName());
+            pstmt.setString(3, doctor.getSurname());
+            pstmt.setString(4, doctor.getEmail());
+            pstmt.setString(5, doctor.getDoctorSpecialty().name());
+            pstmt.setString(6, doctor.getGender().name());
+            pstmt.setString(7, doctor.getStatus().name());
 
-            pstmt.setInt(1, userID);
-            pstmt.setString(2, name);
-            pstmt.setString(3, surname);
-            pstmt.setString(4, email);
-            pstmt.setString(5, specialty);
-            pstmt.setString(6, gender);
-            pstmt.setString(7, status.toString());
-
+            // We execute the INSERT operation making use of the method "executeUpdate" and obtain the amount of rows that were changed when executing the query
             int affectedRows = pstmt.executeUpdate();
-            conn.commit(); // Commit transaction
-            return affectedRows > 0;
+            // TODO SHOULD WE SEND BACK THE CREATED OBJECT WITH THE ASSIGNED IDs? / call the setter for the ID?
+
+            // If  rows were affected, then it means that the operation was successful and we return true
+            if(affectedRows > 0) {
+                return true;
+            }
+
+            throw  new StorageException("The doctor was not inserted", new SQLException("Missing generated key"));
 
         } catch (SQLException e) {
-            throw new StorageException("Error inserting doctor with user ID: " + userID, e);
+            throw new StorageException("Error inserting doctor.", e);
         }
     }
 

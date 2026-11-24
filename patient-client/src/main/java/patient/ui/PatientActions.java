@@ -1,6 +1,7 @@
 package patient.ui;
 
 import org.tourette.common.model.SignsAndSymptoms;
+import org.tourette.common.model.enums.SignalMeasured;
 import org.tourette.common.ui.CommonActions;
 import org.tourette.common.model.MonitoringSession;
 
@@ -36,4 +37,8 @@ public interface PatientActions extends CommonActions {
     void exportSessionsAsPDF(List<MonitoringSession> sessionsToBeExportedAsPDF, List<SignsAndSymptoms> questionnaires); // Method that exports provided sessions to PDF
 
     void showNotificationCenter();
+
+    void showChooseSignalToMonitorScreen(SignsAndSymptoms questionnaire);
+    void showStartCancelMonitoringPanel(SignalMeasured signalMeasured, SignsAndSymptoms questionnaire);
+
 }

@@ -13,6 +13,7 @@ import java.util.List;
 public class Patient {
     // TODO SEE WHAT DO WE DO WITH DOCTOR ID
     private final int patientID;
+    // Final because a patient is assigned a userID instantly when created (the user ID comes within the server's response after RegistrationStep1)
     private int assignedDoctorID; // Not final to enable a patient to change its doctor
     private String name;
     private String surname;
@@ -21,11 +22,11 @@ public class Patient {
     private String phoneNumber;
     private Gender gender;
     private final List<MonitoringSession> monitoringSessionList; // parametric polymorphism; final because the reference to the List will never change
-    private static int numPatients; // this variable is used for generating the autoincrement unique doctor ID
 
 
     /**
-     * Fully parametrized constructor.
+     * Fully parametrized constructor. This constructor is used to create objects of Patient from information retrieved
+     * from the DB. That is, this constructor is used to create instances of already registered patients and to operate with them.
      * @param patientID unique identifier of the patient
      * @param assignedDoctorID identification of the assigned doctor. It can be mutable
      * @param name patient's name
@@ -47,10 +48,8 @@ public class Patient {
             // TODO DO THE SAME FOR EACH POLEMIC ATTRIBUTE BOTH IN PATIENT AND DOCTOR
         }
 
-        this.patientID = patientID; // TODO I THINK HERE WE SHOULD CALL THE METHOD THAT AUTOMATICALLY GENERATES AN INCREASING ID
-        // this.patientID = generatePatientID(); // i.e. THE CONSTRUCTOR SHOULD NOT RECEIVE THE PATIENTID
-        // this.assignedDoctorID = assignedDoctorID;
-        this.assignedDoctorID = -1; // I set the doctor ID to -1 which means that the patient has not chosen a doctor yet
+        this.patientID = patientID;
+        this.assignedDoctorID = assignedDoctorID;
         this.name = name;
         this.surname = surname;
         this.email = email;
@@ -58,14 +57,12 @@ public class Patient {
         this.phoneNumber = phoneNumber;
         this.gender = gender;
         this.monitoringSessionList = monitoringSessionList;
-        // TODO VERIFY THAT THE DATE OF BIRTH IS INTRODUCED IN THE CORRECT FORMAT
-        // TODO VERIFY THAT THE PHONE NUMBER FULFILLS THE STANDARD FORMAT
     }
 
     /**
-     * Constructor that initializes an empty list of monitoring sessions.
+     * Constructor that initializes a Patient object with no assigned doctor and an empty list of monitoring sessions.
+     * This constructor is used to register new patients into the program.
      * @param patientID unique identifier of the patient
-     * @param assignedDoctorID identification of the assigned doctor. It can be mutable
      * @param name patient's name
      * @param surname patient's surname
      * @param email patient's email address
@@ -73,48 +70,12 @@ public class Patient {
      * @param phoneNumber patient's phone number
      * @param gender patient's sex
      */
-    public Patient(int patientID, int assignedDoctorID, String name, String surname, String email, LocalDate dateOfBirth,
-                   String phoneNumber, Gender gender) throws InvalidInputException {
-        // TODO I THINK HERE WE SHOULD CALL THE METHOD THAT AUTOMATICALLY GENERATES AN INCREASING ID
-        // this.patientID = generatePatientID(); // i.e. THE CONSTRUCTOR SHOULD NOT RECEIVE THE PATIENTID
+    public Patient(int patientID, String name, String surname, String email, LocalDate dateOfBirth, String phoneNumber,
+                   Gender gender) throws InvalidInputException {
 
-        this(patientID, assignedDoctorID, name, surname, email, dateOfBirth, phoneNumber, gender, new ArrayList<>());
-
+        this(patientID, -1, name, surname, email, dateOfBirth, phoneNumber, gender, new ArrayList<>());
     }
 
-    /**
-     * This constructor was built with the purpose of creating a patient instance with their information that we consider to be
-     * relevant for the "My account" panel of the Patient's main panel.
-     * @param patientID the ID of the patient
-     * @param name name of the patient
-     * @param surname surname of the patient
-     * @param email the email of the patient
-     * @param dateOfBirth the dob of the patient
-     * @param phoneNumber the patient's phone number
-     * @param gender the gender of the patient
-     */
-    public Patient(int patientID, String name, String surname, String email, LocalDate dateOfBirth, String phoneNumber, Gender gender) {
-        this.patientID = patientID;
-        // here we do have patientID in the constructor because this is the patient's information that is retrieved from the DB --> it already has an ID generated and stored in the DB
-        this.assignedDoctorID = -1; // -1 means that the patient has not chosen a doctor yet
-        this.name = name;
-        this.surname = surname;
-        this.email = email;
-        this.dateOfBirth = dateOfBirth;
-        this.phoneNumber = phoneNumber;
-        this.gender = gender;
-        this.monitoringSessionList = new ArrayList<>();
-    }
-
-
-    /**
-     * Method that generates a unique patient ID for each patient. It does it increasingly.
-     * @return the generated patient ID.
-     */
-    private static int generatePatientID(){
-        numPatients++;
-        return numPatients;
-    }
 
     /**
      * Method that checks whether the birthdate introduced by the user is valid (a past or the current date)
@@ -124,7 +85,7 @@ public class Patient {
     private boolean isDateValid(LocalDate birthDate){
         LocalDate now = LocalDate.now();
         //If the birthday is in the future or if the year is smaller than 1906 it is not valid and a false will be returned.
-        if (!birthDate.isAfter(now) || birthDate.getYear() < 1906 || birthDate.getDayOfMonth() < 1  || birthDate.getDayOfMonth() > 31
+        if (birthDate.isAfter(now) || birthDate.getYear() < 1906 || birthDate.getDayOfMonth() < 1  || birthDate.getDayOfMonth() > 31
                 || birthDate.getMonthValue() <1 || birthDate.getMonthValue() > 12) {
             return false;
         }
@@ -144,6 +105,8 @@ public class Patient {
         }
         return true;
     }
+
+    // Getters
 
     public int getPatientID() {
         return patientID;
@@ -181,6 +144,9 @@ public class Patient {
         return monitoringSessionList;
     }
 
+
+    // Setters
+
     public void setName(String name) {
         this.name = name;
     }
@@ -208,5 +174,4 @@ public class Patient {
     public void setAssignedDoctorID(int assignedDoctorID) {
         this.assignedDoctorID = assignedDoctorID;
     }
-
 }

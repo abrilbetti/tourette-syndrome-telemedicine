@@ -20,6 +20,8 @@ public class MonitoringSessionManagerJDBC {
 
     /**
      * Inserts a new monitoring session into the database.
+     * @param monitoringSession MonitoringSession object to be inserted to the DB.
+     * @throws StorageException if there was any problem.
      */
     public boolean insertMonitoringSession(MonitoringSession monitoringSession) throws StorageException {
         // Guard clauses
@@ -30,13 +32,15 @@ public class MonitoringSessionManagerJDBC {
 
         // Insert the information that we have until now
         String sql = "INSERT INTO monitoring_sessions (patient_id, signs_and_symptoms_id, start_time, state, signal_measured) VALUES (?, ?, ?, ?, ?)";
+        // TODO SHOULD WE INSERT ALSO THE ENDTIME--> if yes, add: pstmt.setString(4, monitoringSession.getEndTime() != null ? monitoringSession.getEndTime().toString() : LocalDateTime.now().toString());
+        // and lower the numbers of the next lines from 4 to 5 and 6 to 5 --> of the MonitoringState and SignalMeasures attributes.
 
         // We create the monitoring session record (row) and retrieve from the database the automatically-generated id
         try (Connection conn = connection.getConnection();
              PreparedStatement pstmt = conn.prepareStatement(sql, PreparedStatement.RETURN_GENERATED_KEYS)) {
 
             pstmt.setInt(1, monitoringSession.getPatientID());
-            pstmt.setObject(2, monitoringSession.getMonitoringSessionID());
+            pstmt.setObject(2, monitoringSession.getSignsAndSymptomsID());
             pstmt.setString(3, monitoringSession.getStartTime() != null ? monitoringSession.getStartTime().toString() : LocalDateTime.now().toString());
             pstmt.setString(4, monitoringSession.getMonitoringState() != null ? monitoringSession.getMonitoringState().name() : null);
             pstmt.setString(5, monitoringSession.getSignalMeasured() != null ? monitoringSession.getSignalMeasured().name() : null);
@@ -54,7 +58,7 @@ public class MonitoringSessionManagerJDBC {
             try(ResultSet generatedKeys = pstmt.getGeneratedKeys()){
                 if(generatedKeys.next()){
                     int generatedID = generatedKeys.getInt(1);
-                    monitoringSession.setMonitoringSessionID(generatedID);
+                    monitoringSession.setMonitoringSessionID(generatedID); // TODO IS THIS CHEATING --> SHOULD WE SEND A RESPONSE PROTOCOL ANSWER??
                     return true;
                 }
             }
@@ -65,6 +69,9 @@ public class MonitoringSessionManagerJDBC {
             throw new StorageException("Error inserting monitoring session for patient ID: " + monitoringSession.getPatientID(), e);
         }
     }
+
+    // TODO: CHECK IF WE SHOULD HAVE insertCancelledMonitoringSession AND/OR insertFailedMonitoringSession to handle these scenarios
+    // what about get methods for these scenarios?
 
     /**
      * Retrieves a specific monitoring session using its unique primary key.
@@ -113,6 +120,7 @@ public class MonitoringSessionManagerJDBC {
     /**
      * Updates the ending time and state of a monitoring session.
      */
+    // TODO CHECK IF WE NEED TO DELETE THIS METHOD
     public boolean concludeMonitoringSession(int monitoringSessionID, LocalDateTime endTime, MonitoringState newState) throws StorageException {
         String sql = "UPDATE monitoring_sessions SET end_time = ?, state = ? WHERE monitoring_session_id  = ?";
 

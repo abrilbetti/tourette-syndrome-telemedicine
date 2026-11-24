@@ -34,31 +34,27 @@ public class MonitoringSession {
      * The database will generate its primary key (its monitoring session id).
      * The monitoring state is pending because the patient has not yet selected the signals to be monitored.
      * The signal measured is initially NONE because the patient has not yet selected the signals to be monitored.
-     * @param patientID integer variable that stores the patient's ID
-     * @param signsAndSymptomsID the ID of the SignsAndSymptoms object it has associated.
-     * @param startTime LocalDateTime variable that stores the starting time of the session
-     * @param endTime LocalDateTime variable that stores the ending time of the session
+     * @param patientID int variable that stores the patient's ID.
+     * @param signsAndSymptomsID Integer variable that stores the ID of the SignsAndSymptoms object it has associated.
+     * @param startTime LocalDateTime variable that stores the starting time of the session.
+     * @param endTime LocalDateTime variable that stores the ending time of the session.
      */
     public MonitoringSession(int patientID, Integer signsAndSymptomsID, LocalDateTime startTime, LocalDateTime endTime) {
         this.monitoringSessionID = null;
         this.patientID = patientID;
         this.signsAndSymptomsID = signsAndSymptomsID;
-        // TODO check this --> setting both monitoringSessionID and signsAndSymptomsID to null in this constructor only applies
-        // if we sill send both the generated questionnaire and the monitoring session at the same time to the DB. I do not think
-        // we'll do that. I think we are first sending the SignsAndSymptoms object and that the MonitoringSession is generated further on,
-        // with the assigned ID for the SignsAndSymptoms object retrieved from the db.
         this.startTime = startTime;
         this.endTime = endTime;
-        this.monitoringState = MonitoringState.PENDING_MONITORING;
+        this.monitoringState = MonitoringState.PENDING_MONITORING; // TODO IS THIS OK??
         this.signalMeasured = SignalMeasured.NONE;
     }
 
     /**
-     * Constructor for a monitoring session that already exits in a database
+     * Complete constructor for a monitoring session that already exits in a database
      * This constructor may be used when retrieving finished sessions from the database (where the signal measured has been selected).
-     * @param monitoringSessionID integer variable that stores the ID of the session
-     * @param patientID integer variable that stores the patient's ID
-     * @param signsAndSymptomsID the ID of the SignsAndSymptoms object it has associated.
+     * @param monitoringSessionID Integer variable that stores the ID of the session
+     * @param patientID int variable that stores the patient's ID
+     * @param signsAndSymptomsID Integer variable that stores the ID of the SignsAndSymptoms object it has associated.
      * @param startTime LocalDateTime variable that stores the starting time of the session
      * @param endTime LocalDateTime variable that stores the ending time of the session
      * @param monitoringState MonitoringState variable that stores the state of the session (whether it was successful, it is ongoing, etc.
@@ -74,6 +70,8 @@ public class MonitoringSession {
         this.monitoringState = monitoringState;
         this.signalMeasured = signalMeasured;
     }
+
+    // Getters
 
     public Integer getMonitoringSessionID() {
         return monitoringSessionID;
@@ -106,6 +104,8 @@ public class MonitoringSession {
 
     // NOTE: Java setters update the object in memory, not the database. We need the corresponding JDBC update operations
     //to make these changes on the database
+
+    // Setters
 
     /**
      * Restricted setter for the monitoring session ID to ensure that the ID can be assigned only once.

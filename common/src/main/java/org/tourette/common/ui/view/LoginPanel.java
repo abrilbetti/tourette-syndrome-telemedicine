@@ -1,5 +1,6 @@
 package org.tourette.common.ui.view;
 
+import org.tourette.common.exceptions.InvalidInputException;
 import org.tourette.common.ui.CommonActions;
 import org.tourette.common.ui.LoginActions;
 
@@ -231,7 +232,7 @@ public class LoginPanel extends JPanel {
      * This private method instantiates the Action Listener class and, depending on the source (button) that was
      * pressed, triggers a specific response.
      */
-    private void setUpLoginButtonListeners(){
+    private void setUpLoginButtonListeners() {
         ActionListener buttonListener = new ActionListener() {
             @Override
             public void actionPerformed(ActionEvent e) {
@@ -245,7 +246,11 @@ public class LoginPanel extends JPanel {
                         JOptionPane.showMessageDialog(LoginPanel.this, "Please enter a valid username/password", "Error", JOptionPane.WARNING_MESSAGE);
                         return;
                     }
-                    loginActions.login(username, password);
+                    try {
+                        loginActions.login(username, password);
+                    } catch (InvalidInputException ex) {
+                        throw new RuntimeException(ex);
+                    }
                 } else if(o == forgotPasswordButton){
                     JOptionPane.showMessageDialog(LoginPanel.this, "Redirecting to password recovery...");
                     loginActions.showPasswordUpdateScreen(usernameField.getText(), passwordField.getText());

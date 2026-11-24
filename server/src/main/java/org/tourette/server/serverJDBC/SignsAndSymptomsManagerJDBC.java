@@ -7,8 +7,10 @@ import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 
 public class SignsAndSymptomsManagerJDBC {
     private final ConnectionManagerJDBC connection;
@@ -19,32 +21,57 @@ public class SignsAndSymptomsManagerJDBC {
 
     /**
      * Inserts a new "signs and symptoms" questionnaire into the database.
+     * @param signsAndSymptoms SignsAndSymptoms object to be inserted into the DB.
+     * @throws StorageException if there was any problem.
      */
-    public boolean insertSignsAndSymptoms(int patientID, boolean hasMotorTics, boolean hasVocalTics, int ticSeverityLevel, boolean hasMuscleTension,
-                                          boolean hasPremonitoryUrge, int stressLevel, int fatigueLevel, int dailyLifeInterferenceLevel) throws StorageException {
-        String sql = "INSERT INTO signs_and_symptoms (patient_id, has_motor_tics, has_vocal_tics, tic_severity_level, "+
-                "has_muscle_tension, has_premonitory_urge, stress_level, fatigue_level, " +
-                "daily_life_interference_level) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)";
+    public boolean insertSignsAndSymptoms(SignsAndSymptoms signsAndSymptoms) throws StorageException {
+        // Guard clauses
+        Objects.requireNonNull(signsAndSymptoms, "The signs and symptoms questionnaire cannot be null");
+        if(signsAndSymptoms.getSignsAndSymptomsID() != null){
+            throw new IllegalArgumentException("The signs and symptoms questionnaire already has an ID");
+        }
+
+        // Insert the information that we have until now
+        String sql = "INSERT INTO signs_and_symptoms (patient_id, has_motor_tics, has_vocal_tics, tic_severity_level, " +
+                "has_muscle_tension, has_premonitory_urge, stress_level, fatigue_level, daily_life_interference_level) " +
+                "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)";
+
+
+        // We create the monitoring session record (row) and retrieve from the database the automatically-generated id
         try (Connection conn = connection.getConnection();
-             PreparedStatement pstmt = conn.prepareStatement(sql)) {
+             PreparedStatement pstmt = conn.prepareStatement(sql, PreparedStatement.RETURN_GENERATED_KEYS)) {
 
-            pstmt.setInt(1, patientID);
-            pstmt.setBoolean(2, hasMotorTics);
-            pstmt.setBoolean(3, hasVocalTics);
-            pstmt.setInt(4, ticSeverityLevel);
-            pstmt.setBoolean(5, hasMuscleTension);
-            pstmt.setBoolean(6, hasPremonitoryUrge);
-            pstmt.setInt(7, stressLevel);
-            pstmt.setInt(8, fatigueLevel);
-            pstmt.setInt(9, dailyLifeInterferenceLevel);
+            pstmt.setInt(1, signsAndSymptoms.getPatientID());
+            pstmt.setBoolean(2, signsAndSymptoms.getHasMotorTics());
+            pstmt.setBoolean(3, signsAndSymptoms.getHasVocalTics());
+            pstmt.setInt(4, signsAndSymptoms.getTicSeverityLevel());
+            pstmt.setBoolean(5, signsAndSymptoms.getHasMuscleTension());
+            pstmt.setBoolean(6, signsAndSymptoms.getHasPremonitoryUrge());
+            pstmt.setInt(7, signsAndSymptoms.getStressLevel());
+            pstmt.setInt(8, signsAndSymptoms.getFatigueLevel());
+            pstmt.setInt(9, signsAndSymptoms.getDailyLifeInterferenceLevel());
 
-
+            // We execute the INSERT operation making use of the method "executeUpdate" and obtain the amount of rows that were changed when executing the query
             int affectedRows = pstmt.executeUpdate();
             // TODO SHOULD WE SEND BACK THE CREATED OBJECT WITH THE ASSIGNED IDs? / call the setter for the ID?
-            return affectedRows > 0;
+
+            // If no rows were affected, then it means that the operation failed and we return false
+            if(affectedRows == 0) {
+                return false;
+            }
+
+            // Now, we get the generated primary key of the signs and symptoms questionnaire (the signs and symptoms id, which is assigned by the database), making use of the method "getGeneratedKeys"
+            try(ResultSet generatedKeys = pstmt.getGeneratedKeys()){
+                if(generatedKeys.next()){
+                    int generatedID = generatedKeys.getInt(1);
+                    signsAndSymptoms.setSignsAndSymptomsID(generatedID); // TODO IS THIS CHEATING --> SHOULD WE SEND A RESPONSE PROTOCOL ANSWER??
+                    return true;
+                }
+            }
+            throw  new StorageException("The \"signs and symptoms\" questionnaire was inserted but no ID was returned", new SQLException("Missing generated key"));
 
         } catch (SQLException e) {
-            throw new StorageException("Error inserting \"signs and symptoms\" questionnaire for patient ID: " + patientID, e);
+            throw new StorageException("Error inserting \"signs and symptoms\" questionnaire for patient ID: " + signsAndSymptoms.getPatientID(), e);
         }
     }
 

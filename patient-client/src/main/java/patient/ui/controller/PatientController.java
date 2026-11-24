@@ -1,5 +1,6 @@
 package patient.ui.controller;
 
+import org.tourette.common.exceptions.InvalidInputException;
 import org.tourette.common.model.*;
 import org.tourette.common.model.enums.AccountStatus;
 import org.tourette.common.model.enums.DoctorSpecialty;
@@ -11,6 +12,7 @@ import org.tourette.common.model.Patient;
 import org.tourette.common.model.enums.SignalMeasured;
 import patient.infrastructure.network.PatientServerConnection;
 import patient.infrastructure.protocol.PatientProtocol;
+import patient.service.MonitoringService;
 import patient.service.NetworkService;
 import patient.service.NetworkTask;
 import patient.service.PDFReportGenerator;
@@ -34,27 +36,30 @@ public class PatientController implements PatientActions {
     private Patient loggedInPatient;
     private MainPanelPatient mainPanelPatient;
     private List<SignsAndSymptoms> questionnaires = new ArrayList<>(); // TODO delete this since it is only used for the mocking trial
+    private MonitoringService monitoringService; // TODO SEE HOW DO I INITIALISE MONITORING SERVICE AND WHERE
+    // TODO CHECK WHERE SHOULD WE INCLUDE THIS MAC ADDRESS
+    private static final String BITALINO_MAC_ADDRESS = "98:D3:41:FD:4E:E8";
 
-    private final PatientServerConnection serverConnection;
-    private final NetworkService networkService;
-    private final PatientProtocol patientProtocol;
+//    private final PatientServerConnection serverConnection;
+//    private final NetworkService networkService;
+//    private final PatientProtocol patientProtocol;
 
     /**
      * Constructor of PatientController that receives an object of PatientServerConnection and creates both
      * an object of NetworkService and an instance of PatientProtocol.
      * @param patientServerConnection object of PatientServerConnection.
      */
-    public PatientController(PatientServerConnection patientServerConnection) {
-        this.serverConnection = patientServerConnection;
-        this.networkService = new NetworkService(patientServerConnection);
-        this.patientProtocol = new PatientProtocol();
-
-        try {
-            patientServerConnection.connect();
-        } catch (IOException e) {
-            throw new RuntimeException(e);
-        }
-    }
+//    public PatientController(PatientServerConnection patientServerConnection) {
+//        this.serverConnection = patientServerConnection;
+//        this.networkService = new NetworkService(patientServerConnection);
+//        this.patientProtocol = new PatientProtocol();
+//
+//        try {
+//            patientServerConnection.connect();
+//        } catch (IOException e) {
+//            throw new RuntimeException(e);
+//        }
+//    }
 
 
     /**
@@ -65,32 +70,32 @@ public class PatientController implements PatientActions {
      * That is, this method is called in all the methods that actually send a request to the server over the socket.
      * @return true if there is connection or false otherwise.
      */
-    private boolean ensureConnected(){
-        if (serverConnection == null) {
-            JOptionPane.showMessageDialog(
-                    appFrame,
-                    "Server connection is not configured.",
-                    "Connection Error",
-                    JOptionPane.ERROR_MESSAGE
-            );
-            return false;
-        }
-
-        if (!serverConnection.isConnected()) {
-            try {
-                serverConnection.connect();
-            } catch (IOException e) {
-                JOptionPane.showMessageDialog(
-                        appFrame,
-                        "Unable to connect to the hospital server. Please verify that the server is running.",
-                        "Connection Error",
-                        JOptionPane.ERROR_MESSAGE
-                );
-                return false;
-            }
-        }
-        return true;
-    }
+//    private boolean ensureConnected(){
+//        if (serverConnection == null) {
+//            JOptionPane.showMessageDialog(
+//                    appFrame,
+//                    "Server connection is not configured.",
+//                    "Connection Error",
+//                    JOptionPane.ERROR_MESSAGE
+//            );
+//            return false;
+//        }
+//
+//        if (!serverConnection.isConnected()) {
+//            try {
+//                serverConnection.connect();
+//            } catch (IOException e) {
+//                JOptionPane.showMessageDialog(
+//                        appFrame,
+//                        "Unable to connect to the hospital server. Please verify that the server is running.",
+//                        "Connection Error",
+//                        JOptionPane.ERROR_MESSAGE
+//                );
+//                return false;
+//            }
+//        }
+//        return true;
+//    }
 
 
     public void setAppFrame(AppFrame appFrame) {
@@ -104,11 +109,11 @@ public class PatientController implements PatientActions {
      * If login is successful, the user is redirected to the MainPanelPatient.
      */
     @Override
-    public void login(String username, String password) {
+    public void login(String username, String password) throws InvalidInputException {
         // First, we check if there is an existent connection between the patient and the server
-        if(!ensureConnected()){
-            return;
-        }
+//        if(!ensureConnected()){
+//            return;
+//        }
 
 
 
@@ -133,7 +138,7 @@ public class PatientController implements PatientActions {
         loggedInPatient = server.JDBCConnection.getPatientFromUsername();
         &&&& REMOVE THE LINE BELOW SINCE IT IS CREATING AN IMAGINARY PATIENT
          */
-        loggedInPatient = new Patient(1, "name", "surname", "email", LocalDate.of(2000,12,8), "phoneNumber", Gender.MALE);
+        loggedInPatient = new Patient("name", "surname", "email", LocalDate.of(2000,12,8), "phoneNumber", Gender.MALE);
         mainPanelPatient = new MainPanelPatient(loggedInPatient,this);
 
         appFrame.addCard(mainPanelPatient, "PATIENT_MAIN_DASHBOARD");
@@ -194,9 +199,9 @@ public class PatientController implements PatientActions {
     @Override
     public void registerPatient(String name, String surname, String gender, String email, String telephone, String dob) {
          // First, we check if there is an existent connection between the patient and the server
-        if(!ensureConnected()){
-            return;
-        }
+//        if(!ensureConnected()){
+//            return;
+//        }
 
         // TODO call the method that adds a patient to the db.
         // TODO send request message to the server
@@ -212,9 +217,9 @@ public class PatientController implements PatientActions {
     @Override
     public void registerDoctor(String name, String surname, String email, String specialty, String gender) {
         // First, we check if there is an existent connection between the patient and the server
-        if(!ensureConnected()){
-            return;
-        }
+//        if(!ensureConnected()){
+//            return;
+//        }
 
         // TODO call the method that adds a doctor to the database with the information received as parameter
         System.out.println("Registering Doctor from Patient Portal: " + name + " " + surname + " (" + tempUsername + ")");
@@ -242,9 +247,9 @@ public class PatientController implements PatientActions {
     @Override
     public void updatePatientData(String name, String surname, String email, String telephone, String dob) {
         // First, we check if there is an existent connection between the patient and the server
-        if(!ensureConnected()){
-            return;
-        }
+//        if(!ensureConnected()){
+//            return;
+//        }
 
         // TODO CALL THE JDBC METHODS THAT UPDATE THE PATIENT'S DATA IN THE DB !!!
 
@@ -317,11 +322,11 @@ public class PatientController implements PatientActions {
     @Override
     public void assignDoctorToPatient(int doctorID){
         // First, we check if there is an existent connection between the patient and the server
-        if(!ensureConnected()){
-            return;
-        }
+//        if(!ensureConnected()){
+//            return;
+//        }
 
-        loggedInPatient.setAssignedDoctorID(doctorID);
+        loggedInPatient.setAssignedDoctorID((Integer)doctorID);
         // TODO also call the JDBC method that sets the doctor for the patient in the database
     }
 
@@ -332,9 +337,9 @@ public class PatientController implements PatientActions {
     @Override
     public void showAssignedDoctorDetailsDialog(){
         // First, we check if there is an existent connection between the patient and the server
-        if(!ensureConnected()){
-            return;
-        }
+//        if(!ensureConnected()){
+//            return;
+//        }
 
         /*
         Try-catch block that generates a message (jsonRequest), which is used to implement the appropriate method of
@@ -343,38 +348,38 @@ public class PatientController implements PatientActions {
         This block also instantiates Timer, in order to check every 50 milliseconds whether the task of, in this case,
         retrieving the MonitoringSessions of a patient, is finished or not and acts based on this.
          */
-        try{
-            // We build the JSON string using PatientProtocol's method.
-            // TODO CALL THE DESERIALIZATION METHOD THAT RETRIEVES A LIST DOCTOR (it should have only 1 entry:
-            // the assigned doctor)
-            ///String jsonRequest = patientProtocol.retrieveAssignedDoctorRequest();
-
-            // We start the background network task.
-            // TODO call the method of network service that is related to the deserialization of MonitoringSession objects
-            ///NetworkTask task = networkService.getAssignedDoctor(jsonRequest);
-
-            // We create a timer that checks every 50 milliseconds if the background task has finished
-            Timer timer = new Timer(50, new java.awt.event.ActionListener(){
-                @Override
-                public void actionPerformed(java.awt.event.ActionEvent e) {
-                    ///if(task.isFinished()){
-                        ((Timer) e.getSource()).stop(); // once it is done, we stop checking
-
-                        ///if(task.getError() != null){
-                            ///JOptionPane.showMessageDialog(appFrame, "Error communicating with server: " + task.getError().getMessage(),
-                                    ///"Network Error", JOptionPane.ERROR_MESSAGE);
-                            return;
-                        }
-                        // If there was not an error, then the questionnaire was sent successfully --> we get the response and output a message
-                        ///String response = task.getResponseFromServer();
-                        ///JOptionPane.showMessageDialog(appFrame, "Monitoring sessions received! Server replied: " + response);
-                    ///}
-               /// }
-            });
-            ///timer.start();
-        } catch(IllegalStateException e){
-            ///JOptionPane.showMessageDialog(appFrame, "Please wait, another request is already running.");
-        }
+//        try{
+//            // We build the JSON string using PatientProtocol's method.
+//            // TODO CALL THE DESERIALIZATION METHOD THAT RETRIEVES A LIST DOCTOR (it should have only 1 entry:
+//            // the assigned doctor)
+//            ///String jsonRequest = patientProtocol.retrieveAssignedDoctorRequest();
+//
+//            // We start the background network task.
+//            // TODO call the method of network service that is related to the deserialization of MonitoringSession objects
+//            ///NetworkTask task = networkService.getAssignedDoctor(jsonRequest);
+//
+//            // We create a timer that checks every 50 milliseconds if the background task has finished
+//            Timer timer = new Timer(50, new java.awt.event.ActionListener(){
+//                @Override
+//                public void actionPerformed(java.awt.event.ActionEvent e) {
+//                    ///if(task.isFinished()){
+//                        ((Timer) e.getSource()).stop(); // once it is done, we stop checking
+//
+//                        ///if(task.getError() != null){
+//                            ///JOptionPane.showMessageDialog(appFrame, "Error communicating with server: " + task.getError().getMessage(),
+//                                    ///"Network Error", JOptionPane.ERROR_MESSAGE);
+//                            return;
+//                        }
+//                        // If there was not an error, then the questionnaire was sent successfully --> we get the response and output a message
+//                        ///String response = task.getResponseFromServer();
+//                        ///JOptionPane.showMessageDialog(appFrame, "Monitoring sessions received! Server replied: " + response);
+//                    ///}
+//               /// }
+//            });
+//            ///timer.start();
+//        } catch(IllegalStateException e){
+//            ///JOptionPane.showMessageDialog(appFrame, "Please wait, another request is already running.");
+//        }
 
         // TODO: Fetch the actual Doctor object from the database using loggedInPatient.getAssignedDoctorID()
 
@@ -404,13 +409,13 @@ public class PatientController implements PatientActions {
     @Override
     public void disconnect(){
         // We close the TCP connection
-        try {
-            if (serverConnection != null) {
-                serverConnection.close();
-            }
-        } catch (IOException e) {
-            e.printStackTrace();
-        }
+//        try {
+//            if (serverConnection != null) {
+//                serverConnection.close();
+//            }
+//        } catch (IOException e) {
+//            e.printStackTrace();
+//        }
 
         loggedInPatient = null;
         showLoginScreen();
@@ -421,7 +426,7 @@ public class PatientController implements PatientActions {
      */
     @Override
     public void registerSignsAndSymptoms(){
-        RegisterSignsAndSymptomsPanel registerSignsAndSymptomsPanel = new RegisterSignsAndSymptomsPanel(this); // this refers
+        RegisterSignsAndSymptomsPanel registerSignsAndSymptomsPanel = new RegisterSignsAndSymptomsPanel(loggedInPatient, this); // this refers
         //to the current PatientController object. We can pass our controller as the argument because it implements the
         //PatientActions interface
 
@@ -439,64 +444,67 @@ public class PatientController implements PatientActions {
     @Override
     public void submitSignsAndSymptoms(SignsAndSymptoms signsAndSymptomsQuestionnaire){
         // First, we check if there is an existent connection between the patient and the server
-        if(!ensureConnected()){
-            return;
-        }
-
-        /*
-        Try-catch block that generates a message (jsonRequest), which is used to implement the appropriate method of
-        NetworkService that returns an object of NetworkTask. This NetworkTask object is further used to check task
-        completion.
-        This block also instantiates Timer, in order to check every 50 milliseconds whether the task of, in this case,
-        submitting the questionnaire, is finished or not and acts based on this.
-         */
-        try{
-            // We build the JSON string using PatientProtocol's method.
-            String jsonRequest = patientProtocol.serializeSignsAndSymptoms(signsAndSymptomsQuestionnaire);
-
-            // We start the background network task.
-            NetworkTask task = networkService.submitSignsAndSymptomsQuestionnaire(jsonRequest);
-
-            // We create a timer that checks every 50 milliseconds if the background task has finished
-            Timer timer = new Timer(50, new java.awt.event.ActionListener(){
-                @Override
-                public void actionPerformed(java.awt.event.ActionEvent e) {
-                    if(task.isFinished()){
-                        ((Timer) e.getSource()).stop(); // once it is done, we stop checking
-
-                        if(task.getError() != null){
-                            JOptionPane.showMessageDialog(appFrame, "Error communicating with server: " + task.getError().getMessage(),
-                                    "Network Error", JOptionPane.ERROR_MESSAGE);
-                            return;
-                        }
-                        // If there was not an error, then the questionnaire was sent successfully --> we get the response and output a message
-                        String response = task.getResponseFromServer();
-                        JOptionPane.showMessageDialog(appFrame, "Questionnaire sent! Server replied: " + response);
-                    }
-                }
-            });
-            timer.start();
-        } catch(IllegalStateException e){
-            JOptionPane.showMessageDialog(appFrame, "Please wait, another request is already running.");
-        }
+//        if(!ensureConnected()){
+//            return;
+//        }
+//
+//        /*
+//        Try-catch block that generates a message (jsonRequest), which is used to implement the appropriate method of
+//        NetworkService that returns an object of NetworkTask. This NetworkTask object is further used to check task
+//        completion.
+//        This block also instantiates Timer, in order to check every 50 milliseconds whether the task of, in this case,
+//        submitting the questionnaire, is finished or not and acts based on this.
+//         */
+//        try{
+//            // We build the JSON string using PatientProtocol's method.
+//            String jsonRequest = patientProtocol.serializeSignsAndSymptoms(signsAndSymptomsQuestionnaire);
+//
+//            // We start the background network task.
+//            NetworkTask task = networkService.submitSignsAndSymptomsQuestionnaire(jsonRequest);
+//
+//            // We create a timer that checks every 50 milliseconds if the background task has finished
+//            Timer timer = new Timer(50, new java.awt.event.ActionListener(){
+//                @Override
+//                public void actionPerformed(java.awt.event.ActionEvent e) {
+//                    if(task.isFinished()){
+//                        ((Timer) e.getSource()).stop(); // once it is done, we stop checking
+//
+//                        if(task.getError() != null){
+//                            JOptionPane.showMessageDialog(appFrame, "Error communicating with server: " + task.getError().getMessage(),
+//                                    "Network Error", JOptionPane.ERROR_MESSAGE);
+//                            return;
+//                        }
+//                        // If there was not an error, then the questionnaire was sent successfully --> we get the response and output a message
+//                        String response = task.getResponseFromServer();
+//                        JOptionPane.showMessageDialog(appFrame, "Questionnaire sent! Server replied: " + response);
+//                    }
+//                }
+//            });
+//            timer.start();
+//        } catch(IllegalStateException e){
+//            JOptionPane.showMessageDialog(appFrame, "Please wait, another request is already running.");
+//        }
 
         // TODO THIS LINES ABOVE ARE TEMPORARY --------- (replace them until the next TODO line)
         // NOTE: this lines are being printed in the console, not displayed in the application
-//        System.out.println("QUESTIONNAIRE RECEIVED");
-//
-//        System.out.println("Motor tics: " + signsAndSymptomsQuestionnaire.getHasMotorTics());
-//        System.out.println("Vocal tics: " + signsAndSymptomsQuestionnaire.getHasVocalTics());
-//        System.out.println("Tic severity: " + signsAndSymptomsQuestionnaire.getTicSeverityLevel());
-//
-//        System.out.println("Muscle tension: " + signsAndSymptomsQuestionnaire.getHasMuscleTension());
-//        System.out.println("Premonitory urge: " + signsAndSymptomsQuestionnaire.getHasPremonitoryUrge());
-//
-//        System.out.println("Stress level: " + signsAndSymptomsQuestionnaire.getStressLevel());
-//        System.out.println("Fatigue level: " + signsAndSymptomsQuestionnaire.getFatigueLevel());
-//        System.out.println("Daily-life interference: " + signsAndSymptomsQuestionnaire.getDailyLifeInterferenceLevel());
+        System.out.println("QUESTIONNAIRE RECEIVED");
+
+        System.out.println("Motor tics: " + signsAndSymptomsQuestionnaire.getHasMotorTics());
+        System.out.println("Vocal tics: " + signsAndSymptomsQuestionnaire.getHasVocalTics());
+        System.out.println("Tic severity: " + signsAndSymptomsQuestionnaire.getTicSeverityLevel());
+
+        System.out.println("Muscle tension: " + signsAndSymptomsQuestionnaire.getHasMuscleTension());
+        System.out.println("Premonitory urge: " + signsAndSymptomsQuestionnaire.getHasPremonitoryUrge());
+
+        System.out.println("Stress level: " + signsAndSymptomsQuestionnaire.getStressLevel());
+        System.out.println("Fatigue level: " + signsAndSymptomsQuestionnaire.getFatigueLevel());
+        System.out.println("Daily-life interference: " + signsAndSymptomsQuestionnaire.getDailyLifeInterferenceLevel());
 
         // TODO ----------------------------------------
         //  when client-server communication is implemented, replace the lines above with the logic that sends the questionnaire through a socket
+
+        // We redirect the flow to the screen where a user is asked to select what signal/s they want to measure
+        showChooseSignalToMonitorScreen(signsAndSymptomsQuestionnaire);
     }
 
     /**
@@ -506,9 +514,9 @@ public class PatientController implements PatientActions {
     @Override
     public void showMedicalReports(){
         // First, we check if there is an existent connection between the patient and the server
-        if(!ensureConnected()){
-            return;
-        }
+//        if(!ensureConnected()){
+//            return;
+//        }
         /*
         Try-catch block that generates a message (jsonRequest), which is used to implement the appropriate method of
         NetworkService that returns an object of NetworkTask. This NetworkTask object is further used to check task
@@ -650,4 +658,35 @@ public class PatientController implements PatientActions {
 //            appFrame.showScreen("NOTIFICATION_CENTER");
 //        }
     }
+
+    /**
+     * Displays the screen where the patient selects which signal(s) to monitor (ECG, EMG, or BOTH) after submitting the signs and symptoms questionnaire.
+     *
+     * @param questionnaire the submitted SignsAndSymptoms questionnaire associated with the patient's current flow.
+     */
+    @Override
+    public void showChooseSignalToMonitorScreen(SignsAndSymptoms questionnaire) {
+        if (appFrame != null) {
+            ChooseSignalToMonitorPanel chooseSignalPanel =
+                    new ChooseSignalToMonitorPanel(this, questionnaire);
+            appFrame.addCard(chooseSignalPanel, "CHOOSE_SIGNAL_TO_MONITOR");
+            appFrame.showScreen("CHOOSE_SIGNAL_TO_MONITOR");
+        }
+    }
+
+
+    @Override
+    public void showStartCancelMonitoringPanel(SignalMeasured signalMeasured, SignsAndSymptoms questionnaire){
+        if (appFrame != null) {
+            StartCancelMonitoringPanel startCancelMonitoringPanel =
+                    new StartCancelMonitoringPanel(loggedInPatient, signalMeasured, questionnaire, this, monitoringService, BITALINO_MAC_ADDRESS);
+            appFrame.addCard(startCancelMonitoringPanel, "START_CANCEL_MONITORING_SESSION");
+            appFrame.showScreen("START_CANCEL_MONITORING_SESSION");
+        }
+    }
+
+//    @Override
+//    public void handleCancelledMonitoring(){
+//        // TODO SET THE STATE OF THE MONITORING TO CANCELLED
+//    }
 }

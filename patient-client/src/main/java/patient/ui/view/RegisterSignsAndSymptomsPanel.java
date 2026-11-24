@@ -1,5 +1,6 @@
 package patient.ui.view;
 
+import org.tourette.common.model.Patient;
 import org.tourette.common.model.SignsAndSymptoms;
 import patient.ui.PatientActions;
 
@@ -36,9 +37,12 @@ public class RegisterSignsAndSymptomsPanel extends JPanel {
     private JRadioButton[] interferenceLevelButtons; // level of interference with daily activities
 
     private final PatientActions patientActions;
+    private final Patient patient;
 
-    public RegisterSignsAndSymptomsPanel(PatientActions patientActions) {
+    public RegisterSignsAndSymptomsPanel(Patient patient, PatientActions patientActions) {
         this.patientActions = patientActions;
+        this.patient = patient;
+
         setLayout(new BorderLayout(15, 15));
         setBackground(BG_COLOR);
         // We add an empty invisible margin around the edges of the panel with 15 pixel spacing from the top, bottom, left and right of the frame
@@ -376,7 +380,7 @@ public class RegisterSignsAndSymptomsPanel extends JPanel {
     }
 
     private SignsAndSymptoms collectQuestionnaireAnswers(){
-        SignsAndSymptoms signsAndSymptomsQuestionnaire= new SignsAndSymptoms(motorTicsCheckBox.isSelected(), vocalTicsCheckBox.isSelected(), getSelectedRating(ticSeverityLevelButtons),
+        SignsAndSymptoms signsAndSymptomsQuestionnaire= new SignsAndSymptoms(patient.getPatientID(), motorTicsCheckBox.isSelected(), vocalTicsCheckBox.isSelected(), getSelectedRating(ticSeverityLevelButtons),
                 muscleTensionCheckBox.isSelected(), premonitoryUrgeCheckBox.isSelected(), getSelectedRating(stressLevelButtons),
                 getSelectedRating(fatigueLevelButtons), getSelectedRating(interferenceLevelButtons));
 
