@@ -137,6 +137,8 @@ public class PatientServerConnection implements AutoCloseable{
         try{
             if(socket != null){
                 socket.close(); // closing the socket also closes its associated input and output streams
+                // NOTE: Once a socket has been closed, it is not available for further networking use
+                //(i.e. can't be reconnected or rebound). A new socket needs to be created
             }
         } finally { // Ensure the object attributes are reset even if close() throws an IOException
             socket = null;

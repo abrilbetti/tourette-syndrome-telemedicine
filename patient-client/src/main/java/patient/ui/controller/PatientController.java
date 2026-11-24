@@ -328,6 +328,7 @@ public class PatientController implements PatientActions {
     /**
      * Method that shows the data of the patient's assigned doctor.
      */
+
     @Override
     public void showAssignedDoctorDetailsDialog(){
         // First, we check if there is an existent connection between the patient and the server
@@ -346,33 +347,33 @@ public class PatientController implements PatientActions {
             // We build the JSON string using PatientProtocol's method.
             // TODO CALL THE DESERIALIZATION METHOD THAT RETRIEVES A LIST DOCTOR (it should have only 1 entry:
             // the assigned doctor)
-            String jsonRequest = patientProtocol.retrieveAssignedDoctorRequest();
+            ///String jsonRequest = patientProtocol.retrieveAssignedDoctorRequest();
 
             // We start the background network task.
             // TODO call the method of network service that is related to the deserialization of MonitoringSession objects
-            NetworkTask task = networkService.getAssignedDoctor(jsonRequest);
+            ///NetworkTask task = networkService.getAssignedDoctor(jsonRequest);
 
             // We create a timer that checks every 50 milliseconds if the background task has finished
             Timer timer = new Timer(50, new java.awt.event.ActionListener(){
                 @Override
                 public void actionPerformed(java.awt.event.ActionEvent e) {
-                    if(task.isFinished()){
+                    ///if(task.isFinished()){
                         ((Timer) e.getSource()).stop(); // once it is done, we stop checking
 
-                        if(task.getError() != null){
-                            JOptionPane.showMessageDialog(appFrame, "Error communicating with server: " + task.getError().getMessage(),
-                                    "Network Error", JOptionPane.ERROR_MESSAGE);
+                        ///if(task.getError() != null){
+                            ///JOptionPane.showMessageDialog(appFrame, "Error communicating with server: " + task.getError().getMessage(),
+                                    ///"Network Error", JOptionPane.ERROR_MESSAGE);
                             return;
                         }
                         // If there was not an error, then the questionnaire was sent successfully --> we get the response and output a message
-                        String response = task.getResponseFromServer();
-                        JOptionPane.showMessageDialog(appFrame, "Monitoring sessions received! Server replied: " + response);
-                    }
-                }
+                        ///String response = task.getResponseFromServer();
+                        ///JOptionPane.showMessageDialog(appFrame, "Monitoring sessions received! Server replied: " + response);
+                    ///}
+               /// }
             });
-            timer.start();
+            ///timer.start();
         } catch(IllegalStateException e){
-            JOptionPane.showMessageDialog(appFrame, "Please wait, another request is already running.");
+            ///JOptionPane.showMessageDialog(appFrame, "Please wait, another request is already running.");
         }
 
         // TODO: Fetch the actual Doctor object from the database using loggedInPatient.getAssignedDoctorID()
@@ -518,28 +519,28 @@ public class PatientController implements PatientActions {
         try{
             // We build the JSON string using PatientProtocol's method.
             // TODO CALL THE DESERIALIZATION METHOD THAT RETRIEVES A LIST OF MONITORING SESSIONS
-            String jsonRequest = patientProtocol.retrieveMonitoringSessionsRequest();
+            ///String jsonRequest = patientProtocol.retrieveMonitoringSessionsRequest();
 
             // We start the background network task.
             // TODO call the method of network service that is related to the deserialization of MonitoringSession objects
-            NetworkTask task = networkService.getMonitoringSessions(jsonRequest);
+            ///NetworkTask task = networkService.getMonitoringSessions(jsonRequest);
 
             // We create a timer that checks every 50 milliseconds if the background task has finished
             Timer timer = new Timer(50, new java.awt.event.ActionListener(){
                 @Override
                 public void actionPerformed(java.awt.event.ActionEvent e) {
-                    if(task.isFinished()){
+                    ///if(task.isFinished()){
                         ((Timer) e.getSource()).stop(); // once it is done, we stop checking
 
-                        if(task.getError() != null){
-                            JOptionPane.showMessageDialog(appFrame, "Error communicating with server: " + task.getError().getMessage(),
-                                    "Network Error", JOptionPane.ERROR_MESSAGE);
+                        ///if(task.getError() != null){
+                            ///JOptionPane.showMessageDialog(appFrame, "Error communicating with server: " + task.getError().getMessage(),
+                                    ///"Network Error", JOptionPane.ERROR_MESSAGE);
                             return;
-                        }
+                        ///}
                         // If there was not an error, then the questionnaire was sent successfully --> we get the response and output a message
-                        String response = task.getResponseFromServer();
-                        JOptionPane.showMessageDialog(appFrame, "Monitoring sessions received! Server replied: " + response);
-                    }
+                        ///String response = task.getResponseFromServer();
+                        ///JOptionPane.showMessageDialog(appFrame, "Monitoring sessions received! Server replied: " + response);
+                    ///}
                 }
             });
             timer.start();

@@ -23,14 +23,14 @@ public class PatientApp {
             // TODO CREATE THE PATIENT SERVER CONNECTION OBJECT !!!
             //PatientServerConnection psConnection = new PatientServerConnection();
             // Create the controller implementing DoctorActions
-            PatientController controller = new PatientController();
+            ///PatientController controller = new PatientController();
 
             // Create the main window frame passing the actions
-            AppFrame frame = new AppFrame(controller);
-            controller.setAppFrame(frame);
+            ///AppFrame frame = new AppFrame(controller);
+            ///controller.setAppFrame(frame);
 
             // Make the window visible
-            frame.setVisible(true);
+            ///frame.setVisible(true);
         });
     }
 }
