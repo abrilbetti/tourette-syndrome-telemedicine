@@ -8,6 +8,7 @@ import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.util.Objects;
 
 public class UserManagerJDBC {
 
@@ -19,34 +20,51 @@ public class UserManagerJDBC {
 
     /**
      * Register a new user in the DB. The parameters are all strings since the protocol is text-based.
-     * @param username username of the user.
-     * @param passwordHash password.
-     * @param salt for encryption.
-     * @param role the role of the new user (either DOCTOR or PATIENT).
-     * @return true if the user was properly added to the DB or false otherwise.
+     * @param user User object to be introduced in the DB.
      * @throws StorageException if there is a problem adding the user to the DB.
      */
-    public boolean register(String username, String passwordHash, String salt, String role) throws StorageException {
-        User existentUser = getUserByUsername(username);
-        if(existentUser == null) {
-            String sql = "INSERT INTO users (username, password_hash, salt, role) VALUES (?, ?, ?, ?)";
-
-            try (Connection conn = connection.getConnection();
-                 PreparedStatement pstmt = conn.prepareStatement(sql)) {
-
-                pstmt.setString(1, username);
-                pstmt.setString(2, passwordHash);
-                pstmt.setString(3, salt);
-                pstmt.setString(4, role); // 'ADMIN', 'DOCTOR', 'PATIENT'
-
-                int affectedRows = pstmt.executeUpdate();
-                return affectedRows > 0;
-
-            } catch (SQLException e) {
-                throw new StorageException("Error registering user: " + username, e);
-            }
+    public boolean register(User user, String passwordHash, String salt) throws StorageException {
+        // Guard clauses
+        Objects.requireNonNull(user, "The user cannot be null");
+        if(user.getUserID() != null){
+            throw new IllegalArgumentException("The user already has an ID");
         }
-        return false;
+
+        // Insert the information that we have until now
+        String sql = "INSERT INTO users (username, password_hash, salt, role) VALUES (?, ?, ?, ?)";
+
+        // We create the monitoring session record (row) and retrieve from the database the automatically-generated id
+        try (Connection conn = connection.getConnection();
+             PreparedStatement pstmt = conn.prepareStatement(sql, PreparedStatement.RETURN_GENERATED_KEYS)) {
+
+            pstmt.setString(1, user.getUsername());
+            pstmt.setString(2, passwordHash);
+            pstmt.setString(3, salt);
+            pstmt.setString(4, user.getRole().name()); // 'ADMIN', 'DOCTOR', 'PATIENT'
+
+            // We execute the INSERT operation making use of the method "executeUpdate" and obtain the amount of rows that were changed when executing the query
+            int affectedRows = pstmt.executeUpdate();
+            // TODO SHOULD WE SEND BACK THE CREATED OBJECT WITH THE ASSIGNED IDs? / call the setter for the ID?
+
+            // If no rows were affected, then it means that the operation failed and we return false
+            if(affectedRows == 0) {
+                return false;
+            }
+
+            // Now, we get the generated primary key of the user (the user id, which is assigned by the database), making use of the method "getGeneratedKeys"
+            try(ResultSet generatedKeys = pstmt.getGeneratedKeys()){
+                if(generatedKeys.next()){
+                    int generatedID = generatedKeys.getInt(1);
+                    user.setUserID(generatedID); // TODO IS THIS CHEATING --> SHOULD WE SEND A RESPONSE PROTOCOL ANSWER??
+                    return true;
+                }
+            }
+
+            throw  new StorageException("The user was inserted but no ID was returned", new SQLException("Missing generated key"));
+
+        } catch (SQLException e) {
+            throw new StorageException("Error inserting user ID: " + user.getUserID(), e);
+        }
     }
 
 
