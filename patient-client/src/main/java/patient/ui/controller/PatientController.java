@@ -138,7 +138,7 @@ public class PatientController implements PatientActions {
         loggedInPatient = server.JDBCConnection.getPatientFromUsername();
         &&&& REMOVE THE LINE BELOW SINCE IT IS CREATING AN IMAGINARY PATIENT
          */
-        loggedInPatient = new Patient("name", "surname", "email", LocalDate.of(2000,12,8), "phoneNumber", Gender.MALE);
+        loggedInPatient = new Patient(1, "name", "surname", "email", LocalDate.of(2000,12,8), "phoneNumber", Gender.MALE);
         mainPanelPatient = new MainPanelPatient(loggedInPatient,this);
 
         appFrame.addCard(mainPanelPatient, "PATIENT_MAIN_DASHBOARD");
