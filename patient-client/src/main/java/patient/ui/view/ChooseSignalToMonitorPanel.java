@@ -233,7 +233,7 @@ public class ChooseSignalToMonitorPanel extends JPanel {
 
                 if (source == backButton) {
                     if (patientActions != null) {
-                        patientActions.registerSignsAndSymptoms();
+                        patientActions.showRegisterSignsAndSymptomsPanel();
                     }
                 } else if (source == continueButton) {
                     SignalMeasured selectedSignal = getSelectedSignal();

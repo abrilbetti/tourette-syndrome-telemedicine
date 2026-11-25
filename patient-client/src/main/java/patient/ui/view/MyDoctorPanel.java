@@ -122,7 +122,7 @@ public class MyDoctorPanel extends JPanel {
             noDocLabel.setFont(new Font("Arial", Font.ITALIC, 14));
             noDocLabel.setForeground(Color.GRAY);
             infoContentPanel.add(noDocLabel);
-            patientActions.showDoctorSearchDialog();
+            patientActions.retrieveAvailableDoctorSearch();
         }
         detailsCard.add(infoContentPanel, BorderLayout.CENTER);
         leftPanel.add(detailsCard, BorderLayout.CENTER);
@@ -233,7 +233,7 @@ public class MyDoctorPanel extends JPanel {
                 Object source = e.getSource();
 
                 if (source == changeDoctor) {
-                    patientActions.showDoctorSearchDialog();
+                    patientActions.retrieveAvailableDoctorSearch();
                 } else if (source == back) {
                     // Redirect to disconnect method
                     patientActions.showMainPanelPatient();

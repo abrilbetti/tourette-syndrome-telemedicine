@@ -36,16 +36,14 @@ public class MonitoringSession {
      * The signal measured is initially NONE because the patient has not yet selected the signals to be monitored.
      * @param patientID int variable that stores the patient's ID.
      * @param signsAndSymptomsID Integer variable that stores the ID of the SignsAndSymptoms object it has associated.
-     * @param startTime LocalDateTime variable that stores the starting time of the session.
-     * @param endTime LocalDateTime variable that stores the ending time of the session.
      */
-    public MonitoringSession(int patientID, Integer signsAndSymptomsID, LocalDateTime startTime, LocalDateTime endTime) {
+    public MonitoringSession(int patientID, Integer signsAndSymptomsID) {
         this.monitoringSessionID = null;
         this.patientID = patientID;
         this.signsAndSymptomsID = signsAndSymptomsID;
-        this.startTime = startTime;
-        this.endTime = endTime;
-        this.monitoringState = MonitoringState.PENDING_MONITORING; // TODO IS THIS OK??
+        this.startTime = null;
+        this.endTime = null;
+        this.monitoringState = MonitoringState.PENDING_MONITORING;
         this.signalMeasured = SignalMeasured.NONE;
     }
 

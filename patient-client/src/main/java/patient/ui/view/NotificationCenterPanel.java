@@ -363,7 +363,7 @@ import java.util.stream.Collectors;
 //            // TODO SEE THIS!!!
 //            actionButton.addActionListener(e -> {
 //                notification.setRead(true);
-//                patientActions.registerSignsAndSymptoms();
+//                patientActions.showRegisterSignsAndSymptomsPanel();
 //            });
 //
 //            JPanel rightWrapper = new JPanel(new GridBagLayout());

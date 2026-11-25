@@ -1,5 +1,8 @@
 package org.tourette.doctor.ui.controller;
 
+import org.tourette.common.model.Doctor;
+import org.tourette.common.model.Patient;
+import org.tourette.common.model.User;
 import org.tourette.common.model.enums.Role;
 import org.tourette.doctor.ui.DoctorActions;
 import org.tourette.common.ui.view.AppFrame;
@@ -58,15 +61,17 @@ public class DoctorController implements DoctorActions {
     }
 
     @Override
-    public void handleRegistrationStep1(String username, String password, Role role) {
-        this.tempUsername = username;
-        this.tempPassword = password;
-
-        if (role == Role.DOCTOR) {
+    public void registerUser(User user) {
+        if (user.getRole() == Role.DOCTOR) {
             appFrame.showScreen("REGISTRATION_PERSONAL_DOCTOR");
         } else {
             appFrame.showScreen("REGISTRATION_PERSONAL_PATIENT");
         }
+    }
+
+    @Override
+    public void registerDoctor(Doctor doctor) {
+
     }
 
     @Override
@@ -77,8 +82,8 @@ public class DoctorController implements DoctorActions {
     }
 
     @Override
-    public void registerPatient(String name, String surname, String gender, String email, String telephone, String dob) {
-        System.out.println("Registering Patient from Doctor Portal: " + name + " " + surname + " (" + tempUsername + ")");
+    public void registerPatient(Patient patient) {
+        System.out.println("Registering Patient from Doctor Portal: " + patient.getName() + " " + patient.getSurname());
         JOptionPane.showMessageDialog(appFrame, "Patient account created successfully!");
         showLoginScreen();
     }

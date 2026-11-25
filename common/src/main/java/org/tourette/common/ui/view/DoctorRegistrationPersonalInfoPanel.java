@@ -1,5 +1,6 @@
 package org.tourette.common.ui.view;
 
+import org.tourette.common.model.Doctor;
 import org.tourette.common.model.enums.Gender;
 import org.tourette.common.model.enums.DoctorSpecialty;
 import org.tourette.common.ui.CommonActions;
@@ -236,7 +237,7 @@ public class DoctorRegistrationPersonalInfoPanel extends JPanel {
                     // TODO: Save personal data temporarily and navigate to Account panel
                     JOptionPane.showMessageDialog(DoctorRegistrationPersonalInfoPanel.this,
                             "Personal info saved! Registering account...");
-                    commonActions.registerDoctor(name, surname, email, specialty.name(), gender.name());
+                    commonActions.registerDoctor(name, surname, email, specialty.toString(), gender.toString());
                     commonActions.showLoginScreen(); // makes the doctor login after registering
 
                 } else if (source == backButton) {

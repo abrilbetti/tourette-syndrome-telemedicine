@@ -1,5 +1,6 @@
 package org.tourette.common.ui.view;
 
+import org.tourette.common.model.User;
 import org.tourette.common.model.enums.Role;
 import org.tourette.common.ui.CommonActions;
 
@@ -222,8 +223,10 @@ public class RegistrationAccountPanel extends JPanel {
                                 JOptionPane.WARNING_MESSAGE);
                         return;
                     } else{
+                        // We create a user object with null ID since the userID is assigned by the DB once the user is introduced in the DB
+                        User user = new User(null, username, password, selectedRole);
                         // We set the application's flow to continue through the personal information registration
-                        commonActions.handleRegistrationStep1(username, password, selectedRole);
+                        commonActions.registerUser(user);
                     }
 
                     // TODO: Save personal data temporarily and navigate to Account panel

@@ -1,5 +1,6 @@
 package org.tourette.common.ui.view;
 
+import org.tourette.common.exceptions.InvalidInputException;
 import org.tourette.common.model.enums.Gender;
 import org.tourette.common.ui.CommonActions;
 
@@ -255,7 +256,11 @@ public class PatientRegistrationPersonalInfoPanel extends JPanel {
                     // Call patient actions interface to complete registration
                     JOptionPane.showMessageDialog(PatientRegistrationPersonalInfoPanel.this,
                             "Personal info saved! Registering account...");
-                    commonActions.registerPatient(name, surname, gender.name(), email, phone, dob);
+                    try {
+                        commonActions.registerPatient(name, surname, gender.name(), email, phone, dob);
+                    } catch (InvalidInputException ex) {
+                        throw new RuntimeException(ex);
+                    }
                     commonActions.showLoginScreen(); // makes the doctor login after registering
                 } else if (source == backButton) {
                     // Navigate back to the Login panel via the Navigator
