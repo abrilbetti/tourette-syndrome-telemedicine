@@ -36,7 +36,8 @@ public class PatientProtocol {
     public static final String CREATE_MONITORING_SESSION = "CREATE_MONITORING_SESSION";
     public static final String UPDATE_MONITORING_SESSION = "UPDATE_MONITORING_SESSION";
     public static final String GET_MONITORING_SESSIONS = "GET_MONITORING_SESSIONS";
-    public static final String GET_DOCTORS = "GET _DOCTORS";
+    public static final String GET_DOCTORS = "GET_DOCTORS";
+    public static final String CHOOSE_DOCTOR = "CHOOSE_DOCTOR";
     public static final String SET_PATIENT_INFO = "SET_PATIENT_INFO";
     public static final String GET_SIGNS_AND_SYMPTOMS = "GET_SIGNS_AND_SYMPTOMS";
 
@@ -470,6 +471,44 @@ public class PatientProtocol {
         }
 
         return deserializedDoctorsList;
+    }
+
+    /**
+     * Serializes a request to assign the selected doctor to a particular patient.
+     * @param patientID ID of the patient choosing the doctor
+     * @param doctorID ID of the selected doctor
+     * @return the serialized request
+     */
+    public String serializeChooseDoctor(int patientID, int doctorID){
+        // Guard clauses
+        if(patientID <= 0){ // Technically, this could never happen since the ID is automatically assigned by the database
+            //However, we include this sanity check as it is a good practice if we decide to change our DB provider in the future
+            throw new IllegalArgumentException("The patient ID must be positive");
+        }
+        if(doctorID <= 0){ // Technically, this could never happen since the ID is automatically assigned by the database
+            //However, we include this sanity check as it is a good practice if we decide to change our DB provider in the future
+            throw new IllegalArgumentException("The doctor ID must be positive");
+        }
+
+        // Create the data object
+        JsonObject data = new JsonObject();
+        data.addProperty("patientID", patientID);
+        data.addProperty("doctorID", doctorID);
+
+        // Serialize the request
+        String serializedRequest = serializeRequest(CHOOSE_DOCTOR, data);
+
+        return serializedRequest;
+    }
+
+    /**
+     * Deserializes the server's response after assigning the selected doctor to the patient.
+     * @param json JSON-format string containing the server's response
+     * @return true if the doctor was successfully assigned. Otherwise, false
+     */
+    public boolean deserializeChooseDoctor(String json){
+        boolean successfulResponse = deserializeConfirmationResponse(json, CHOOSE_DOCTOR);
+        return successfulResponse;
     }
 
     // TODO FIND OUT WHERE DO WE STORE THE RECORDING IN FLIES? SHOULD THERE BE A REFERENCE TO THEM IN THE DB?

@@ -523,7 +523,7 @@ public class PatientController implements PatientActions {
             // We create the serialize retrieve available doctors list JSON request
             // TODO IF WE HAVE THE ACCOUNT STATUS PASS BY PARAMETER AccountStatus.APPROVED because we want to retrieve all the approved doctors
             // bc the non approved doctors can't be shown to patients
-            String jsonRequest = patientProtocol.serializeAvailableDoctors();
+            String jsonRequest = patientProtocol.serializeGetDoctors();
             // TODO CHANGE THE NAME OF THE METHOD BEING CALLED BELOW --> use the method of NetworkService that receives a single string as parameter
             // Start the background network task on NetworkService --> prevents overlapping requests
             NetworkTask task = networkService.submitSignsAndSymptomsQuestionnaire(jsonRequest);
@@ -556,7 +556,7 @@ public class PatientController implements PatientActions {
                         // We deserialize the response obtained from the server and store it in a String
                         // TODO MAKE SURE THAT THE METHOD CALLED BELOW RETURNS AN OBJECT OF DOCTOR
                         // TODO DO I NEED TO DESERIALIZE THE RESPONSE?? bc the response is already a string --> I think yes
-                        List<Doctor> availableDoctors = patientProtocol.deserializeAvailableDoctors(response);
+                        List<Doctor> availableDoctors = patientProtocol.deserializeGetDoctors(response);
                         // NOTE: local variables references from an inner class must be final or effectively final
 
                         // We call the method that shows the panel that lists all the available doctors
@@ -625,7 +625,7 @@ public class PatientController implements PatientActions {
         // TODO SEND REQUEST TO ASSIGN A DOCTOR and receive a response "OK" or "ERROR"
         try {
             // We create the serialize assign doctor to patient JSON request passing as parameter the ID of the logged-in patient and the ID of the chosen doctor
-            String jsonRequest = patientProtocol.serializeChosenDoctor(loggedInPatient.getPatientID(), doctorID);
+            String jsonRequest = patientProtocol.serializeChooseDoctor(loggedInPatient.getPatientID(), doctorID);
             // TODO CHANGE THE NAME OF THE METHOD BEING CALLED BELOW --> use the method of NetworkService that receives a single string as parameter
             // Start the background network task on NetworkService --> prevents overlapping requests
             NetworkTask task = networkService.submitSignsAndSymptomsQuestionnaire(jsonRequest);
@@ -659,7 +659,7 @@ public class PatientController implements PatientActions {
                         // We deserialize the response obtained from the server and store it in a String
                         // TODO MAKE SURE THAT THE METHOD CALLED BELOW RETURNS AN OBJECT OF DOCTOR
                         // TODO DO I NEED TO DESERIALIZE THE RESPONSE?? bc the response is already a string --> I think yes
-                        String responseDeserialized = patientProtocol.deserializeChosenDoctor(response);
+                        boolean isDoctorChosenAssigned = patientProtocol.deserializeChooseDoctor(response);
                         // NOTE: local variables references from an inner class must be final or effectively final
 
                         showMainPanelPatient();
@@ -852,11 +852,12 @@ public class PatientController implements PatientActions {
                     try {
                         String response = task.getResponseFromServer();
                         // We deserialize the response obtained from the server and store it in a SignsAndSymptoms object
-                        SignsAndSymptoms completeQuestionnaire = patientProtocol.deserializeSignsAndSymptoms(response);
+                        int signsAndSymptomsID = patientProtocol.deserializeSignsAndSymptoms(response);
                         // NOTE: local variables references from an inner class must be final or effectively final
 
+                        signsAndSymptomsQuestionnaire.setSignsAndSymptomsID(signsAndSymptomsID);
                         // We call the method that shows the choose signal to monitor panel
-                        showChooseSignalToMonitorScreen(completeQuestionnaire);
+                        showChooseSignalToMonitorScreen(signsAndSymptomsQuestionnaire);
 
                     } catch (IllegalArgumentException | IllegalStateException | com.google.gson.JsonParseException ex) {
                         JOptionPane.showMessageDialog(

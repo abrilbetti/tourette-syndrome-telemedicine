@@ -388,7 +388,7 @@ public class ServerProtocol {
      * Deserializes the incoming FIND_DOCTORS request and retrieves matching doctors via doctorMan.
      */
     public List<Doctor> deserializeGetDoctors(String json) {
-        JsonObject data = extractRequestDataObject(json, FIND_DOCTORS);
+        JsonObject data = extractRequestDataObject(json, GET_DOCTORS);
 
         try {
             // We call the doctor manager method that receives a status by parameter and returns a list of all the doctors with that status
@@ -404,9 +404,9 @@ public class ServerProtocol {
      */
     public String serializeGetDoctors(List<Doctor> doctors) {
         if (doctors == null) {
-            return serializeErrorResponse(FIND_DOCTORS, "No doctors data available");
+            return serializeErrorResponse(GET_DOCTORS, "No doctors data available");
         }
-        return serializeSuccessResponse(FIND_DOCTORS, gson.toJsonTree(doctors));
+        return serializeSuccessResponse(GET_DOCTORS, gson.toJsonTree(doctors));
     }
 
 
