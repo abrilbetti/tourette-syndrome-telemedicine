@@ -920,7 +920,7 @@ public class PatientController implements PatientActions {
          */
         try {
             // We create the serialize monitoring session JSON request passing as parameter the ID of the logged-in patient
-            String jsonRequest = patientProtocol.serializeMonitoringSessions(loggedInPatient.getPatientID());
+            String jsonRequest = patientProtocol.serializeGetMonitoringSessions(loggedInPatient.getPatientID());
             // TODO CHANGE THE NAME OF THE METHOD BEING CALLED BELOW --> use the method of NetworkService that receives a single string as parameter
             // Start the background network task on NetworkService --> prevents overlapping requests
             NetworkTask task = networkService.submitSignsAndSymptomsQuestionnaire(jsonRequest);
@@ -952,7 +952,7 @@ public class PatientController implements PatientActions {
                         String response = task.getResponseFromServer();
                         // We deserialize the response obtained from the server and store it in a list of MonitoringSession objects
                         // TODO MAKE SURE THAT THE METHOD CALLED BELOW RETURNS A LIST OF MONITORING SESSION OBJECTS
-                        List<MonitoringSession> monitoringSessionsOfPatient= patientProtocol.deserializeMonitoringSessions(response);
+                        List<MonitoringSession> monitoringSessionsOfPatient= patientProtocol.deserializeGetMonitoringSessions(response);
                         // NOTE: local variables references from an inner class must be final or effectively final
 
                         // We call the method that shows the panel that lists all the monitoring sessions associated to the logged-in patient

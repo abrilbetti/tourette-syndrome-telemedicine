@@ -3,8 +3,12 @@ package patient.infrastructure.protocol;
 import com.google.gson.*;
 import com.google.gson.stream.JsonReader;
 import com.google.gson.stream.JsonWriter;
+import org.tourette.common.model.Doctor;
+import org.tourette.common.model.MonitoringSession;
 import org.tourette.common.model.Patient;
 import org.tourette.common.model.SignsAndSymptoms;
+import org.tourette.common.model.enums.AccountStatus;
+import org.tourette.common.model.enums.MonitoringState;
 import patient.infrastructure.bitalino.Frame;
 
 import java.io.IOException;
@@ -29,8 +33,10 @@ public class PatientProtocol {
     public static final String LOGIN = "LOGIN";
     public static final String SUBMIT_SIGNS_AND_SYMPTOMS = "SUBMIT_SIGNS_AND_SYMPTOMS";
     public static final String SUBMIT_MONITORING = "SUBMIT_MONITORING";
+    public static final String CREATE_MONITORING_SESSION = "CREATE_MONITORING_SESSION";
+    public static final String UPDATE_MONITORING_SESSION = "UPDATE_MONITORING_SESSION";
     public static final String GET_MONITORING_SESSIONS = "GET_MONITORING_SESSIONS";
-    public static final String FIND_DOCTORS = "FIND_DOCTORS";
+    public static final String GET_DOCTORS = "GET _DOCTORS";
     public static final String SET_PATIENT_INFO = "SET_PATIENT_INFO";
     public static final String GET_SIGNS_AND_SYMPTOMS = "GET_SIGNS_AND_SYMPTOMS";
 
@@ -156,7 +162,7 @@ public class PatientProtocol {
         int signsAndSymptomsID = idElement.getAsBigDecimal().intValueExact();
 
         // Guard clause
-        if(signsAndSymptomsID <= 0){ // Technically, this could never happen as the ID is assigned by the database automatically
+        if(signsAndSymptomsID <= 0){ // Technically, this could never happen since the ID is automatically assigned by the database
             //However, we include this sanity check as it is a good practice if we decide to change our DB provider in the future
             throw new IllegalArgumentException("The signs and symptoms ID must be positive");
         }
@@ -176,7 +182,7 @@ public class PatientProtocol {
         // Guard clauses
         Objects.requireNonNull(channelsToAcquire, "The channels cannot be null");
         Objects.requireNonNull(recordedFrames, "The recorded frames cannot be null");
-        if(monitoringSessionID <= 0){ // Technically, this could never happen as the ID is assigned by the database automatically
+        if(monitoringSessionID <= 0){ // Technically, this could never happen since the ID is automatically assigned by the database
             //However, we include this sanity check as it is a good practice if we decide to change our DB provider in the future
             throw new IllegalArgumentException("The monitoring session ID must be positive");
         }
@@ -265,13 +271,208 @@ public class PatientProtocol {
 
         if(blockIndex < 0 || blockIndex >= TOTAL_BLOCKS){ // We verify that the block index is within the expected range
             //(which should be because this class has serialized it), but we check it anyway, just in case the server
-            //made a mistake when sending it
+            //accidentally returns an invalid index
             throw new IllegalArgumentException("Invalid monitoring block index");
         }
 
         return blockIndex;
     }
 
+    /**
+     * Serializes a new monitoring session that has not yet been inserted into the database.
+     * @param monitoringSession monitoring session to be created
+     * @return the serialized monitoring session request
+     */
+    public String serializeMonitoringSession(MonitoringSession monitoringSession){
+        // Guard clauses
+        Objects.requireNonNull(monitoringSession, "The monitoring session cannot be null");
+        if(monitoringSession.getMonitoringSessionID() != null){
+            throw new IllegalArgumentException("The monitoring session already has an assigned ID");
+        }
+        if(monitoringSession.getPatientID() <= 0){ // Technically, this could never happen since the ID is automatically assigned by the database
+            //However, we include this sanity check as it is a good practice if we decide to change our DB provider in the future
+            throw new IllegalArgumentException("The patient ID must be positive");
+        }
+        if(monitoringSession.getSignsAndSymptomsID() == null || monitoringSession.getSignsAndSymptomsID() <= 0){ // Technically, this could never happen since the ID is automatically assigned by the database
+            //However, we include this sanity check as it is a good practice if we decide to change our DB provider in the future
+            throw new IllegalArgumentException("The monitoring session must have an associated signs and symptoms questionnaire ID");
+        }
+
+        // Serialize the monitoring session
+        String serializedRequest = serializeRequest(CREATE_MONITORING_SESSION, gson.toJsonTree(monitoringSession));
+        return serializedRequest;
+    }
+
+    /**
+     * Deserializes the server response after creating a new monitoring session.
+     * @param json JSON-format string containing the server's response
+     * @return the monitoring session ID generated by the database
+     */
+    public int deserializeMonitoringSession(String json){
+        // Extract the data from the server's response
+        JsonElement data = deserializeResponseData(json, CREATE_MONITORING_SESSION);
+
+        // Guard clauses
+        if(!data.isJsonObject()){
+            throw new IllegalArgumentException("The response data must be a JSON object");
+        }
+
+        JsonObject dataObject = data.getAsJsonObject();
+        if(!dataObject.has("monitoringSessionID") || dataObject.get("monitoringSessionID").isJsonNull()){
+            throw new IllegalArgumentException("The response does not contain a monitoring session ID");
+        }
+
+        // Extract the monitoring session ID
+        JsonElement idElement = dataObject.get("monitoringSessionID");
+        int monitoringSessionID = idElement.getAsBigDecimal().intValueExact();
+        return monitoringSessionID;
+    }
+
+    /**
+     * Serializes a request to update the acquisition information of an existing monitoring session.
+     * @param monitoringSession monitoring session to be updated
+     * @return the serialized update request
+     */
+    public String serializeUpdateMonitoringSession(MonitoringSession monitoringSession){
+        // Guard clauses
+        Objects.requireNonNull(monitoringSession, "The monitoring session cannot be null");
+        if(monitoringSession.getMonitoringSessionID() == null || monitoringSession.getMonitoringSessionID() <= 0){ // Technically, this could never happen since the ID is automatically assigned by the database
+            //However, we include this sanity check as it is a good practice if we decide to change our DB provider in the future
+            throw new IllegalArgumentException("The monitoring session must have a valid assigned ID");
+        }
+        Objects.requireNonNull(monitoringSession.getMonitoringState(), "The monitoring state cannot be null");
+        Objects.requireNonNull(monitoringSession.getSignalMeasured(), "The signal measured cannot be null");
+
+        // NOTE: the server is responsible for completing the session. A monitoring session is completed when it has been
+        //successfully sent to the server
+        if(monitoringSession.getMonitoringState() == MonitoringState.COMPLETED_MONITORING){
+            throw new IllegalArgumentException("Only the server can mark as completed a monitoring session");
+        }
+
+        // Create the data object
+        // NOTE: we don't serialize the entire MonitoringSession object using gson.toJsonTree(monitoringSession).
+        //Instead, we manually create the JSON data object containing only the session ID and the attributes that can be updated.
+        //This prevents the update operation from unnecessarily transmitting extra information that is already stored in the database
+        JsonObject data = new JsonObject();
+        data.addProperty("monitoringSessionID", monitoringSession.getMonitoringSessionID());
+        data.add("startTime", gson.toJsonTree(monitoringSession.getStartTime()));
+        data.add("endTime", gson.toJsonTree(monitoringSession.getEndTime()));
+        data.add("monitoringState", gson.toJsonTree(monitoringSession.getMonitoringState()));
+        data.add("signalMeasured", gson.toJsonTree(monitoringSession.getSignalMeasured()));
+
+        // Serialize the request
+        String serializedRequest = serializeRequest(UPDATE_MONITORING_SESSION, data);
+        return serializedRequest;
+    }
+
+    /**
+     * Deserializes the server's response after updating an existing monitoring session.
+     * @param json JSON-format string containing the server's response
+     * @return true if the session was successfully updated. Otherwise, false
+     */
+    public boolean deserializeUpdateMonitoringSession(String json){
+        boolean successfulResponse = deserializeConfirmationResponse(json, UPDATE_MONITORING_SESSION);
+        return successfulResponse;
+    }
+
+    /**
+     * Serializes a request to retrieve all monitoring sessions.
+     * @param patientID ID of the patient whose monitoring sessions are to be retrieved
+     * @return the serialized request
+     */
+    public String serializeGetMonitoringSessions(int patientID){
+        // Guard clause
+        if(patientID <= 0){ // Technically, this could never happen since the ID is automatically assigned by the database
+            //However, we include this sanity check as it is a good practice if we decide to change our DB provider in the future
+            throw new IllegalArgumentException("The patient ID must be positive");
+        }
+
+        // Create the data object
+        JsonObject data = new JsonObject();
+        data.addProperty("patientID", patientID);
+
+        // Serialize the request
+        String serializedRequest = serializeRequest(GET_MONITORING_SESSIONS, data);
+        return serializedRequest;
+    }
+
+    /**
+     * Deserializes the server's response containing the monitoring sessions associated with a particular patient.
+     * @param json JSON-format string containing the server's response
+     * @return the list of the patient's monitoring sessions
+     */
+    public List<MonitoringSession> deserializeGetMonitoringSessions(String json){
+        // Extract the data from the server's response
+        JsonElement data = deserializeResponseData(json, GET_MONITORING_SESSIONS);
+
+        // Guard clause
+        if(!data.isJsonArray()){
+            throw new IllegalArgumentException("The response data must be a JSON array");
+        }
+
+        JsonArray serializedMonitoringSessionsArray = data.getAsJsonArray();
+
+        // Create a list containing the deserialized monitoring sessions
+        List<MonitoringSession> deserializedMonitoringSessionsList = new ArrayList<>();
+        for(JsonElement element : serializedMonitoringSessionsArray){ // we iterate over the JSON array and deserialize
+            //each monitoring session individually
+            MonitoringSession deserializedMonitoringSession = gson.fromJson(element, MonitoringSession.class);
+            deserializedMonitoringSessionsList.add(deserializedMonitoringSession); // add each deserialized monitoring session to the list
+        }
+
+        return deserializedMonitoringSessionsList;
+    }
+
+    /**
+     * Serializes a request to retrieve the doctors whose accounts have been approved by the administrator.
+     * The server is responsible for filtering the doctors according to their account status.
+     * @return the serialized request
+     */
+    public String serializeGetDoctors(){
+        // Create an empty data object
+        JsonObject data = new JsonObject();
+
+        // Serialize the request
+        String serializedRequest = serializeRequest(GET_DOCTORS, data);
+        return serializedRequest;
+    }
+
+    /**
+     * Deserializes the server's response containing the list of doctors whose accounts have been approved by the administrator.
+     * @param json JSON-format string containing the server's response
+     * @return the list of approved doctors
+     */
+    public List<Doctor> deserializeGetDoctors(String json){
+        // Extract the data from the server's response
+        JsonElement data = deserializeResponseData(json, GET_DOCTORS);
+
+        // Guard clause
+        if(!data.isJsonArray()){
+            throw new IllegalArgumentException("The response data must be a JSON array");
+        }
+
+        JsonArray serializedDoctorsArray = data.getAsJsonArray();
+
+        // Create a list containing the deserialized doctors
+        List<Doctor> deserializedDoctorsList = new ArrayList<>();
+        for(JsonElement element : serializedDoctorsArray){ // we iterate over the JSON array and deserialize
+            //each doctor individually
+            if(!element.isJsonObject()){
+                throw new IllegalArgumentException("Each doctor must be a JSON object");
+            }
+            Doctor deserializedDoctor = gson.fromJson(element, Doctor.class);
+
+            if(deserializedDoctor.getStatus() != AccountStatus.APPROVED){ // If the server accidentally returns an unapproved doctor,
+                //we detect that the server has not fulfilled the agreed JSON contract
+                throw new IllegalArgumentException("The response contains a doctor without an approved account");
+            }
+            deserializedDoctorsList.add(deserializedDoctor);
+        }
+
+        return deserializedDoctorsList;
+    }
+
+    // TODO FIND OUT WHERE DO WE STORE THE RECORDING IN FLIES? SHOULD THERE BE A REFERENCE TO THEM IN THE DB?
 
     // Private helper methods
 
@@ -292,16 +493,18 @@ public class PatientProtocol {
     }
 
     /**
-     * Deserializes the successful server's response without its data (in case the message contains data).
-     * @param json string containing the type, action and status from the server's response
-     * @param expectedAction string containing the action linked to the server response
-     * @return the deserialized JsonObject response if valid. Otherwise, throws an exception for malformed responses
+     * Deserializes the server's response and validates its common structure, including the type, action and status fields.
+     * Both successful and unsuccessful responses are accepted.
+     * @param json JSON-format string containing the server's response
+     * @param expectedAction action associated with the server's response
+     * @return the complete deserialized JSON object if its common structure is valid
+     * @throws IllegalArgumentException if the required fields are missing or contain unexpected values
      */
     private JsonObject deserializeResponseTypeActionStatus(String json, String expectedAction){
         // Guard clauses
         Objects.requireNonNull(json, "The server response cannot be null");
 
-        JsonObject response = JsonParser.parseString(json).getAsJsonObject();
+        JsonObject response = gson.fromJson(json, JsonObject.class);
 
         if(!response.has("type") || !response.has("action") || !response.has("status")){
             throw new IllegalArgumentException("Malformed server response: missing required fields");

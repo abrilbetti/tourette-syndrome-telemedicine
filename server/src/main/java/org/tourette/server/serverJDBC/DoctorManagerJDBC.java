@@ -223,4 +223,6 @@ public class DoctorManagerJDBC {
             throw new StorageException("Error deleting doctor with user ID: " + userID, e);
         }
     }
+
+    // TODO IMPLEMENT THE METHOD THAT GETS DOCTORS WHOSE ACCOUNT STATUS IS APPROVED
 }
