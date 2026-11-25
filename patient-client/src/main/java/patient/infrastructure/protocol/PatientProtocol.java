@@ -164,7 +164,7 @@ public class PatientProtocol {
     }
 
     /**
-     * Serializes the recorded physiological signals frames into multiple JSON requests belonging to the same monitoring session.
+     * Serializes the recorded physiological signal frames into multiple JSON requests belonging to the same monitoring session.
      * @param monitoringSessionID ID assigned by the database
      * @param samplingFrequency acquisition frequency in Hz
      * @param channelsToAcquire acquired physiological channels
@@ -180,6 +180,9 @@ public class PatientProtocol {
             //However, we include this sanity check as it is a good practice if we decide to change our DB provider in the future
             throw new IllegalArgumentException("The monitoring session ID must be positive");
         }
+        if(samplingFrequency != 100){
+            throw new IllegalArgumentException("The sampling frequency must be 100 Hz");
+        }
         if(channelsToAcquire.length == 0 || channelsToAcquire.length > 2){
             throw new IllegalArgumentException("One or two channels must be selected");
         }
@@ -188,6 +191,9 @@ public class PatientProtocol {
             if(channel != 0 && channel != 1){
                 throw new IllegalArgumentException("Only EMG and ECG channels are supported");
             }
+        }
+        if(channelsToAcquire.length == 2 && channelsToAcquire[0] >= channelsToAcquire[1]){
+            throw new IllegalArgumentException("Channels must be in ascending order");
         }
 
         // Create a list containing all the serialized JSON requests
@@ -223,10 +229,16 @@ public class PatientProtocol {
 
             // Serialize one request per block
             String serializedRequest = serializeRequest(SUBMIT_MONITORING, data);
+            serializedRequests.add(serializedRequest); // add the serialized request to the list
         }
         return serializedRequests;
     }
 
+    /**
+     * Deserializes the server response after submitting ONE block of physiological monitoring data
+     * @param json JSON-format string containing the server's response
+     * @return -1 if the block was successfully submitted. Otherwise, the index of the failed block
+     */
     public int deserializeMonitoring(String json){
         // Extract the common structure of the server's response
         JsonObject response = deserializeResponseTypeActionStatus(json, SUBMIT_MONITORING);
