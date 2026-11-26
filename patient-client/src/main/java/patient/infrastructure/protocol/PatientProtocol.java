@@ -3,10 +3,7 @@ package patient.infrastructure.protocol;
 import com.google.gson.*;
 import com.google.gson.stream.JsonReader;
 import com.google.gson.stream.JsonWriter;
-import org.tourette.common.model.Doctor;
-import org.tourette.common.model.MonitoringSession;
-import org.tourette.common.model.Patient;
-import org.tourette.common.model.SignsAndSymptoms;
+import org.tourette.common.model.*;
 import org.tourette.common.model.enums.AccountStatus;
 import org.tourette.common.model.enums.MonitoringState;
 import patient.infrastructure.bitalino.Frame;
@@ -30,6 +27,8 @@ public class PatientProtocol {
     public static final String RESPONSE = "RESPONSE";
 
     // Request actions
+    public static final String USER_REGISTRATION = "USER_REGISTRATION";
+    public static final String CLIENT_REGISTRATION = "CLIENT_REGISTRATION";
     public static final String LOGIN = "LOGIN";
     public static final String SUBMIT_SIGNS_AND_SYMPTOMS = "SUBMIT_SIGNS_AND_SYMPTOMS";
     public static final String SUBMIT_MONITORING = "SUBMIT_MONITORING";
@@ -89,6 +88,77 @@ public class PatientProtocol {
     }
 
     /**
+     * Serializes the user's account registration credentials.
+     * @param user object of User that is registering.
+     * @return the serialized login request ready to be sent to the server
+     */
+    public String serializeUserRegistration(User user){
+        // Guard clauses
+        Objects.requireNonNull(user, "The user cannot be null");
+        if(user.getUserID() != null){
+            throw new IllegalArgumentException("The user already has an assigned ID");
+        }
+
+        // Serialize the monitoring session
+        String serializedRequest = serializeRequest(USER_REGISTRATION, gson.toJsonTree(user));
+        return serializedRequest;
+    }
+
+    /**
+     * Deserializes the User object returned by the server.
+     * @param json JSON-format string containing the user's ID received from the server
+     * @return the deserialized ID of the user
+     */
+    public int deserializeUserRegistration(String json){
+        // Extract the data from the server's response
+        JsonElement data = deserializeResponseData(json, USER_REGISTRATION);
+
+        // Guard clauses
+        if(!data.isJsonObject()){
+            throw new IllegalArgumentException("The response data must be a JSON object");
+        }
+
+        JsonObject dataObject = data.getAsJsonObject();
+        if(!dataObject.has("userID") || dataObject.get("userID").isJsonNull()){
+            throw new IllegalArgumentException("The response does not contain a user ID");
+        }
+
+        // Extract the user ID
+        JsonElement idElement = dataObject.get("userID");
+        int userID = idElement.getAsBigDecimal().intValueExact();
+        return userID;
+    }
+
+    /**
+     * Serializes the patient's account registration credentials.
+     * @param patient object of Patient that is registering.
+     * @return the serialized login request ready to be sent to the server.
+     */
+    public String serializeClientRegistration(Patient patient){
+        // Guard clauses
+        Objects.requireNonNull(patient, "The patient cannot be null");
+        if(patient.getPatientID() <=0){
+            throw new IllegalArgumentException("The ID of the patient is invalid");
+        }
+
+        // Serialize the monitoring session
+        String serializedRequest = serializeRequest(CLIENT_REGISTRATION, gson.toJsonTree(patient));
+        return serializedRequest;
+    }
+
+    /**
+     * Deserializes the User object returned by the server.
+     * @param json JSON-format string containing the client's ID received from the server
+     * @return true if the request was successful or false otherwise.
+     */
+    public boolean deserializeClientRegistration(String json){
+        boolean successfulResponse = deserializeConfirmationResponse(json, CLIENT_REGISTRATION);
+        return successfulResponse;
+    }
+
+
+
+    /**
      * Serializes the patient's login credentials.
      * @param username patient's username
      * @param password patient's password
@@ -99,6 +169,7 @@ public class PatientProtocol {
         if(username == null || username.isBlank() || password == null || password.isBlank()){
             throw new IllegalArgumentException("Username and password are required");
         }
+        // TODO ADD if user.Role == Role.DOCTOR || user.Role == Role.ADMIN --> data = null so an error message is returned?
 
         JsonObject data = new JsonObject();
         data.addProperty("username", username);
@@ -508,6 +579,45 @@ public class PatientProtocol {
      */
     public boolean deserializeChooseDoctor(String json){
         boolean successfulResponse = deserializeConfirmationResponse(json, CHOOSE_DOCTOR);
+        return successfulResponse;
+    }
+
+    /**
+     * Serializes a request to update an existing patient's information in the database.
+     * @param patient Patient object containing updated information
+     * @return the serialized request ready to be sent to the server
+     */
+    public String serializeSetPatientInfo(Patient patient){
+        // Guard clauses
+        Objects.requireNonNull(patient, "The patient cannot be null");
+        if(patient.getPatientID() <= 0){ // Adjust getter if your ID field is named differently or primitive int
+            throw new IllegalArgumentException("The patient must have a valid positive ID");
+        }
+        if(patient.getName() == null || patient.getName().isBlank()){
+            throw new IllegalArgumentException("The patient's name is required");
+        }
+        if(patient.getSurname() == null || patient.getSurname().isBlank()){
+            throw new IllegalArgumentException("The patient's surname is required");
+        }
+        if(patient.getEmail() == null || patient.getEmail().isBlank()){
+            throw new IllegalArgumentException("The patient's email is required");
+        }
+        if(patient.getDateOfBirth() == null){
+            throw new IllegalArgumentException("The patient's date of birth is required");
+        }
+
+        // Serialize the request
+        String serializedRequest = serializeRequest(SET_PATIENT_INFO, gson.toJsonTree(patient));
+        return serializedRequest;
+    }
+
+    /**
+     * Deserializes the server's response after updating a patient's information.
+     * @param json JSON-format string containing the server's response
+     * @return true if the patient's information was successfully updated. Otherwise, false
+     */
+    public boolean deserializeSetPatientInfo(String json){
+        boolean successfulResponse = deserializeConfirmationResponse(json, SET_PATIENT_INFO);
         return successfulResponse;
     }
 

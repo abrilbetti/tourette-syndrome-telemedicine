@@ -121,9 +121,9 @@ public class PatientController implements PatientActions {
         try {
             // We create the login JSON request
             String jsonRequest = patientProtocol.serializeLogin(username, password);
-            // TODO CHANGE THE NAME OF THE METHOD BEING CALLED BELOW --> use the method of NetworkService that receives a single string as parameter
+
             // Start the background network task on NetworkService --> prevents overlapping requests
-            NetworkTask task = networkService.submitSignsAndSymptomsQuestionnaire(jsonRequest);
+            NetworkTask task = networkService.submitSingleMessage(jsonRequest);
 
             // We create a Timer object that will check task completion every 50 ms
             Timer timer = new Timer(50, new java.awt.event.ActionListener() {
@@ -183,9 +183,6 @@ public class PatientController implements PatientActions {
 //        showMainPanelPatient(); // method that shows the patients principal dashboard
     }
 
-
-    // TODO ADD REGISTER USER AND CONNECT PROPERLY WITH ACCOUNT REGISTER PANEL
-
     /**
      * Method that receives a user and sends the request to the served so the patient is stored in the DB. Then, the
      * assigned userID is retrieved and set to the local user object and used to create the Doctor or Patient object.
@@ -211,9 +208,8 @@ public class PatientController implements PatientActions {
         try {
             // We create the serialize register user JSON request
             String jsonRequest = patientProtocol.serializeUserRegistration(user);
-            // TODO CHANGE THE NAME OF THE METHOD BEING CALLED BELOW --> use the method of NetworkService that receives a single string as parameter
             // Start the background network task on NetworkService --> prevents overlapping requests
-            NetworkTask task = networkService.submitSignsAndSymptomsQuestionnaire(jsonRequest);
+            NetworkTask task = networkService.submitSingleMessage(jsonRequest);
 
             // We create a Timer object that will check task completion every 50 ms
             Timer timer = new Timer(50, new java.awt.event.ActionListener() {
@@ -241,10 +237,8 @@ public class PatientController implements PatientActions {
                     try {
                         // Response is the assigned userID
                         String response = task.getResponseFromServer();
-                        // We deserialize the response obtained from the server and store it in a String
-                        // TODO MAKE SURE THAT THE METHOD CALLED BELOW RETURNS AN OBJECT OF DOCTOR
-                        // TODO CHECK IF THE DESERIALIZATION METHOD RETURNS AND INT OR AN INTEGER
-                        Integer userID = patientProtocol.deserializeUserRegistration(response);
+                        // We deserialize the response obtained from the server and store it in an int
+                        int userID = patientProtocol.deserializeUserRegistration(response);
                         // NOTE: local variables references from an inner class must be final or effectively final
 
                         // I set the userID locally to the one the DB assigned for the user received as parameter
@@ -296,7 +290,8 @@ public class PatientController implements PatientActions {
             return;
         }
 
-        if (registeredUser == null || registeredUser.getUserID() == null) {
+        // Guard clauses
+        if (registeredUser == null || registeredUser.getUserID() == null || registeredUser.getUserID() <=0) {
             JOptionPane.showMessageDialog(
                     appFrame,
                     "Missing registered user ID. Please complete Step 1 again.",
@@ -306,10 +301,24 @@ public class PatientController implements PatientActions {
             showRegistrationAccountScreen();
             return;
         }
+        if (name == null || name.isBlank()) {
+            throw new IllegalArgumentException("The patient's name is required");
+        }
+        if (surname == null || surname.isBlank()) {
+            throw new IllegalArgumentException("The patient's surname is required");
+        }
+        if (email == null || email.isBlank()) {
+            throw new IllegalArgumentException("The patient's email is required");
+        }
+        if (dob == null) {
+            throw new IllegalArgumentException("The patient's date of birth is required");
+        }
+        if (gender == null) {
+            throw new IllegalArgumentException("The patient's gender is required");
+        }
 
         Patient patient = new Patient((int)registeredUser.getUserID(), name, surname, email, LocalDate.parse(dob), phone, Gender.valueOf(gender));
 
-        // TODO call the method that adds a patient to the db.
         // TODO send request message to the server
         /*
         Try-catch block that generates a message (jsonRequest), which is used to implement the appropriate method of
@@ -320,10 +329,10 @@ public class PatientController implements PatientActions {
          */
         try {
             // We create the serialize register patient JSON request
-            String jsonRequest = patientProtocol.serializeRegisterPatient(patient);
-            // TODO CHANGE THE NAME OF THE METHOD BEING CALLED BELOW --> use the method of NetworkService that receives a single string as parameter
+            String jsonRequest = patientProtocol.serializeClientRegistration(patient);
+
             // Start the background network task on NetworkService --> prevents overlapping requests
-            NetworkTask task = networkService.submitSignsAndSymptomsQuestionnaire(jsonRequest);
+            NetworkTask task = networkService.submitSingleMessage(jsonRequest);
 
             // We create a Timer object that will check task completion every 50 ms
             Timer timer = new Timer(50, new java.awt.event.ActionListener() {
@@ -352,13 +361,28 @@ public class PatientController implements PatientActions {
                         // Response is either "OK" or "ERROR"
                         String response = task.getResponseFromServer();
                         // We deserialize the response obtained from the server and store it in a String
-                        // TODO MAKE SURE THAT THE METHOD CALLED BELOW RETURNS AN OBJECT OF DOCTOR
-                        // TODO DO I NEED TO DESERIALIZE THE RESPONSE?? bc the response is already a string --> I think yes
-                        String deserializedResponse = patientProtocol.deserializeRegisterPatient(response);
+
+                        boolean successfulRequest = patientProtocol.deserializeClientRegistration(response);
                         // NOTE: local variables references from an inner class must be final or effectively final
 
-                        System.out.println("Registering Patient: " + patient.getName() + " " + patient.getSurname());
-                        JOptionPane.showMessageDialog(appFrame, "Patient account created successfully!");
+                        if (successfulRequest) {
+                            System.out.println("Registering Patient: " + patient.getName() + " " + patient.getSurname());
+                            JOptionPane.showMessageDialog(
+                                    appFrame,
+                                    "Patient account created successfully!",
+                                    "Registration Complete",
+                                    JOptionPane.INFORMATION_MESSAGE
+                            );
+                            registeredUser = null; // clear step-1 state (the User object) once registration completes
+                            showLoginScreen();
+                        } else {
+                            JOptionPane.showMessageDialog(
+                                    appFrame,
+                                    "Could not complete patient registration. Please check your details and try again.",
+                                    "Patient's Registration Error",
+                                    JOptionPane.ERROR_MESSAGE
+                            );
+                        }
                     } catch (IllegalArgumentException | IllegalStateException | com.google.gson.JsonParseException ex) {
                         JOptionPane.showMessageDialog(
                                 appFrame,
@@ -388,28 +412,27 @@ public class PatientController implements PatientActions {
      */
     @Override
     public void registerDoctor(String name, String surname, String email, String specialty, String gender) {
-        // First, we check if there is an existent connection between the patient and the server
-        if(!ensureConnected()){
-            return;
-        }
-
-        if (registeredUser == null || registeredUser.getUserID() == null) {
-            JOptionPane.showMessageDialog(
-                    appFrame,
-                    "Missing registered user ID. Please complete Step 1 again.",
-                    "Registration Error",
-                    JOptionPane.ERROR_MESSAGE
-            );
-            showRegistrationAccountScreen();
-            return;
-        }
-
-        Doctor doctor = new Doctor(registeredUser.getUserID(), name, surname, email, DoctorSpecialty.valueOf(specialty), Gender.valueOf(gender));
-
-        // TODO call the method that adds a doctor to the database with the information received as parameter
-        System.out.println("Registering Doctor from Patient Portal: " + doctor.getName() + " " + doctor.getSurname());
-        JOptionPane.showMessageDialog(appFrame, "Doctor account created successfully!");
-        showLoginScreen();
+//        // First, we check if there is an existent connection between the patient and the server
+//        if(!ensureConnected()){
+//            return;
+//        }
+//
+//        if (registeredUser == null || registeredUser.getUserID() == null) {
+//            JOptionPane.showMessageDialog(
+//                    appFrame,
+//                    "Missing registered user ID. Please complete Step 1 again.",
+//                    "Registration Error",
+//                    JOptionPane.ERROR_MESSAGE
+//            );
+//            showRegistrationAccountScreen();
+//            return;
+//        }
+//
+//        Doctor doctor = new Doctor(registeredUser.getUserID(), name, surname, email, DoctorSpecialty.valueOf(specialty), Gender.valueOf(gender));
+//
+//        System.out.println("Registering Doctor from Patient Portal: " + doctor.getName() + " " + doctor.getSurname());
+//        JOptionPane.showMessageDialog(appFrame, "Doctor account created successfully!");
+//        showLoginScreen();
     }
 
     /**
@@ -428,7 +451,6 @@ public class PatientController implements PatientActions {
         loggedInPatient.setPhoneNumber(telephone);
         loggedInPatient.setDateOfBirth(LocalDate.parse(dob));
 
-        // TODO CALL THE JDBC METHODS THAT UPDATE THE PATIENT'S DATA IN THE DB !!!
         /*
         Try-catch block that generates a message (jsonRequest), which is used to implement the appropriate method of
         NetworkService that returns an object of NetworkTask. This NetworkTask object is further used to check task
@@ -438,12 +460,10 @@ public class PatientController implements PatientActions {
          */
         try {
             // We create the serialize patient's data update JSON request
-            // TODO IF WE HAVE THE ACCOUNT STATUS PASS BY PARAMETER AccountStatus.APPROVED because we want to retrieve all the approved doctors
-            // bc the non approved doctors can't be shown to patients
-            String jsonRequest = patientProtocol.serializeUpdatePatientData(loggedInPatient);
-            // TODO CHANGE THE NAME OF THE METHOD BEING CALLED BELOW --> use the method of NetworkService that receives a single string as parameter
+            String jsonRequest = patientProtocol.serializeSetPatientInfo(loggedInPatient);
+
             // Start the background network task on NetworkService --> prevents overlapping requests
-            NetworkTask task = networkService.submitSignsAndSymptomsQuestionnaire(jsonRequest);
+            NetworkTask task = networkService.submitSingleMessage(jsonRequest);
 
             // We create a Timer object that will check task completion every 50 ms
             Timer timer = new Timer(50, new java.awt.event.ActionListener() {
@@ -472,10 +492,27 @@ public class PatientController implements PatientActions {
                         // The response is either "OK" or "ERROR"
                         String response = task.getResponseFromServer();
                         // We deserialize the response obtained from the server and store it in a String
-                        // TODO MAKE SURE THAT THE METHOD CALLED BELOW RETURNS AN OBJECT OF DOCTOR
-                        // TODO DO I NEED TO DESERIALIZE THE RESPONSE?? bc the response is already a string --> I think yes
-                        String deserializedResponse = patientProtocol.deserializeUpdatePatientData(response);
+
+                        boolean deserializedResponse = patientProtocol.deserializeSetPatientInfo(response);
                         // NOTE: local variables references from an inner class must be final or effectively final
+
+                        if (deserializedResponse) {
+                            JOptionPane.showMessageDialog(
+                                    appFrame,
+                                    "Patient's data updated successfully!",
+                                    "Patient Update Complete",
+                                    JOptionPane.INFORMATION_MESSAGE
+                            );
+                            registeredUser = null; // clear step-1 state (the User object) once registration completes
+                            showLoginScreen();
+                        } else {
+                            JOptionPane.showMessageDialog(
+                                    appFrame,
+                                    "Could not complete patient's data update. Please check your details and try again.",
+                                    "Patient's Data Update Error",
+                                    JOptionPane.ERROR_MESSAGE
+                            );
+                        }
 
                     } catch (IllegalArgumentException | IllegalStateException | com.google.gson.JsonParseException ex) {
                         JOptionPane.showMessageDialog(
@@ -521,12 +558,10 @@ public class PatientController implements PatientActions {
          */
         try {
             // We create the serialize retrieve available doctors list JSON request
-            // TODO IF WE HAVE THE ACCOUNT STATUS PASS BY PARAMETER AccountStatus.APPROVED because we want to retrieve all the approved doctors
-            // bc the non approved doctors can't be shown to patients
             String jsonRequest = patientProtocol.serializeGetDoctors();
-            // TODO CHANGE THE NAME OF THE METHOD BEING CALLED BELOW --> use the method of NetworkService that receives a single string as parameter
+
             // Start the background network task on NetworkService --> prevents overlapping requests
-            NetworkTask task = networkService.submitSignsAndSymptomsQuestionnaire(jsonRequest);
+            NetworkTask task = networkService.submitSingleMessage(jsonRequest);
 
             // We create a Timer object that will check task completion every 50 ms
             Timer timer = new Timer(50, new java.awt.event.ActionListener() {
@@ -554,8 +589,7 @@ public class PatientController implements PatientActions {
                     try {
                         String response = task.getResponseFromServer();
                         // We deserialize the response obtained from the server and store it in a String
-                        // TODO MAKE SURE THAT THE METHOD CALLED BELOW RETURNS AN OBJECT OF DOCTOR
-                        // TODO DO I NEED TO DESERIALIZE THE RESPONSE?? bc the response is already a string --> I think yes
+
                         List<Doctor> availableDoctors = patientProtocol.deserializeGetDoctors(response);
                         // NOTE: local variables references from an inner class must be final or effectively final
 
@@ -586,8 +620,6 @@ public class PatientController implements PatientActions {
         // List<Doctor> availableDoctors = getAvailableDoctors();
 //        List<Doctor> availableDoctors = new ArrayList<>();
 //
-//        // TODO: when we have set the JDBC function of getAvailableDoctors() remove the lines until the following TODO
-//
 //        // I use this constructor so that the doctors I am creating will be "available" and, therefore, shown to the patient
 //        Doctor doctor1 = new Doctor(1, "Kate", "White", "katey@gmail.com", DoctorSpecialty.GENERAL_PRACTICE, Gender.FEMALE, AccountStatus.APPROVED);
 //        Doctor doctor2 = new Doctor(2, "John", "Lopez", "johnny@gmail.com", DoctorSpecialty.NEUROLOGY, Gender.MALE, AccountStatus.APPROVED);
@@ -600,7 +632,6 @@ public class PatientController implements PatientActions {
 //        availableDoctors.add(doctor3);
 //        availableDoctors.add(doctor4);
 //        availableDoctors.add(doctor5);
-//        // TODO remove above lines until here
 //
 //        showDoctorSearchPanel(availableDoctors);
     }
@@ -622,13 +653,12 @@ public class PatientController implements PatientActions {
         This block also instantiates Timer, in order to check every 50 milliseconds whether the task of, in this case,
         assigning a selected Doctor to the logged in patient, is finished or not and acts based on this.
          */
-        // TODO SEND REQUEST TO ASSIGN A DOCTOR and receive a response "OK" or "ERROR"
         try {
             // We create the serialize assign doctor to patient JSON request passing as parameter the ID of the logged-in patient and the ID of the chosen doctor
             String jsonRequest = patientProtocol.serializeChooseDoctor(loggedInPatient.getPatientID(), doctorID);
-            // TODO CHANGE THE NAME OF THE METHOD BEING CALLED BELOW --> use the method of NetworkService that receives a single string as parameter
+
             // Start the background network task on NetworkService --> prevents overlapping requests
-            NetworkTask task = networkService.submitSignsAndSymptomsQuestionnaire(jsonRequest);
+            NetworkTask task = networkService.submitSingleMessage(jsonRequest);
 
             // We create a Timer object that will check task completion every 50 ms
             Timer timer = new Timer(50, new java.awt.event.ActionListener() {
@@ -656,12 +686,27 @@ public class PatientController implements PatientActions {
                     try {
                         // The response is either "OK" or "ERROR"
                         String response = task.getResponseFromServer();
+
                         // We deserialize the response obtained from the server and store it in a String
-                        // TODO MAKE SURE THAT THE METHOD CALLED BELOW RETURNS AN OBJECT OF DOCTOR
-                        // TODO DO I NEED TO DESERIALIZE THE RESPONSE?? bc the response is already a string --> I think yes
                         boolean isDoctorChosenAssigned = patientProtocol.deserializeChooseDoctor(response);
                         // NOTE: local variables references from an inner class must be final or effectively final
-
+                        if (isDoctorChosenAssigned) {
+                            JOptionPane.showMessageDialog(
+                                    appFrame,
+                                    "Doctor successfully assigned!",
+                                    "Doctor Assignation Complete",
+                                    JOptionPane.INFORMATION_MESSAGE
+                            );
+                            registeredUser = null; // clear step-1 state (the User object) once registration completes
+                            showLoginScreen();
+                        } else {
+                            JOptionPane.showMessageDialog(
+                                    appFrame,
+                                    "Could not complete doctor assignation. Please try again.",
+                                    "Doctor's Assignation Error",
+                                    JOptionPane.ERROR_MESSAGE
+                            );
+                        }
                         showMainPanelPatient();
 
                     } catch (IllegalArgumentException | IllegalStateException | com.google.gson.JsonParseException ex) {
@@ -690,80 +735,78 @@ public class PatientController implements PatientActions {
     /**
      * Method that shows the data of the patient's assigned doctor.
      */
-
     @Override
     public void retrieveAssignedDoctorDetails(){
-        // First, we check if there is an existent connection between the patient and the server
-        if(!ensureConnected()){
-            return;
-        }
+//        // First, we check if there is an existent connection between the patient and the server
+//        if(!ensureConnected()){
+//            return;
+//        }
+//
+//        /*
+//        Try-catch block that generates a message (jsonRequest), which is used to implement the appropriate method of
+//        NetworkService that returns an object of NetworkTask. This NetworkTask object is further used to check task
+//        completion.
+//        This block also instantiates Timer, in order to check every 50 milliseconds whether the task of, in this case,
+//        retrieving the assigned Doctor of a patient, is finished or not and acts based on this.
+//         */
+//        try {
+//            // We create the serialize retrieve asigned doctor JSON request passing as parameter the ID of the logged-in patient
+//            String jsonRequest = patientProtocol.serializeDoctor(loggedInPatient.getAssignedDoctorID());
+//            // Start the background network task on NetworkService --> prevents overlapping requests
+//            NetworkTask task = networkService.submitSingleMessage(jsonRequest);
+//
+//            // We create a Timer object that will check task completion every 50 ms
+//            Timer timer = new Timer(50, new java.awt.event.ActionListener() {
+//                @Override
+//                public void actionPerformed(java.awt.event.ActionEvent e) {
+//                    // If the task is finished, we exit the method
+//                    if (!task.isFinished()) {
+//                        return;
+//                    }
+//                    // Stop polling (counting) once the task is done
+//                    ((Timer) e.getSource()).stop();
+//
+//                    // If the task failed (transport / socket-level errors), we show a message and exit the method
+//                    if (task.getError() != null) {
+//                        JOptionPane.showMessageDialog(
+//                                appFrame,
+//                                "Error communicating with server: " + task.getError().getMessage(),
+//                                "Network Error",
+//                                JOptionPane.ERROR_MESSAGE
+//                        );
+//                        return;
+//                    }
+//
+//                    // We retrieve a response form the server
+//                    try {
+//                        String response = task.getResponseFromServer();
 
-        /*
-        Try-catch block that generates a message (jsonRequest), which is used to implement the appropriate method of
-        NetworkService that returns an object of NetworkTask. This NetworkTask object is further used to check task
-        completion.
-        This block also instantiates Timer, in order to check every 50 milliseconds whether the task of, in this case,
-        retrieving the assigned Doctor of a patient, is finished or not and acts based on this.
-         */
-        try {
-            // We create the serialize retrieve asigned doctor JSON request passing as parameter the ID of the logged-in patient
-            String jsonRequest = patientProtocol.serializeDoctor(loggedInPatient.getAssignedDoctorID());
-            // TODO CHANGE THE NAME OF THE METHOD BEING CALLED BELOW --> use the method of NetworkService that receives a single string as parameter
-            // Start the background network task on NetworkService --> prevents overlapping requests
-            NetworkTask task = networkService.submitSignsAndSymptomsQuestionnaire(jsonRequest);
-
-            // We create a Timer object that will check task completion every 50 ms
-            Timer timer = new Timer(50, new java.awt.event.ActionListener() {
-                @Override
-                public void actionPerformed(java.awt.event.ActionEvent e) {
-                    // If the task is finished, we exit the method
-                    if (!task.isFinished()) {
-                        return;
-                    }
-                    // Stop polling (counting) once the task is done
-                    ((Timer) e.getSource()).stop();
-
-                    // If the task failed (transport / socket-level errors), we show a message and exit the method
-                    if (task.getError() != null) {
-                        JOptionPane.showMessageDialog(
-                                appFrame,
-                                "Error communicating with server: " + task.getError().getMessage(),
-                                "Network Error",
-                                JOptionPane.ERROR_MESSAGE
-                        );
-                        return;
-                    }
-
-                    // We retrieve a response form the server
-                    try {
-                        String response = task.getResponseFromServer();
-                        // We deserialize the response obtained from the server and store it in an object of Doctor
-                        // TODO MAKE SURE THAT THE METHOD CALLED BELOW RETURNS AN OBJECT OF DOCTOR
-                        Doctor assignedDoctor= patientProtocol.deserializeDoctor(response);
-                        // NOTE: local variables references from an inner class must be final or effectively final
-
-                        // We call the method that shows the panel that lists the personal information of the assigned doctor
-                        showAssignedDoctorDetailsPanel(assignedDoctor);
-
-                    } catch (IllegalArgumentException | IllegalStateException | com.google.gson.JsonParseException ex) {
-                        JOptionPane.showMessageDialog(
-                                appFrame,
-                                "Retrieval of assigned doctor failed: " + ex.getMessage(),
-                                "Retrieve Assigned Doctor Error",
-                                JOptionPane.ERROR_MESSAGE
-                        );
-                    }
-                }
-            });
-            timer.start();
-        } catch (IllegalArgumentException | IllegalStateException ex) {
-            JOptionPane.showMessageDialog(
-                    appFrame,
-                    ex.getMessage(),
-                    "Retrieve Assigned Doctor Error",
-                    JOptionPane.ERROR_MESSAGE
-            );
-        }
+//                        // We deserialize the response obtained from the server and store it in an object of Doctor
+//                        Doctor assignedDoctor= patientProtocol.deserializeDoctor(response);
+//                        // NOTE: local variables references from an inner class must be final or effectively final
+//
+//                        // We call the method that shows the panel that lists the personal information of the assigned doctor
+//                        showAssignedDoctorDetailsPanel(assignedDoctor);
+//
+//                    } catch (IllegalArgumentException | IllegalStateException | com.google.gson.JsonParseException ex) {
+//                        JOptionPane.showMessageDialog(
+//                                appFrame,
+//                                "Retrieval of assigned doctor failed: " + ex.getMessage(),
+//                                "Retrieve Assigned Doctor Error",
+//                                JOptionPane.ERROR_MESSAGE
+//                        );
+//                    }
+//                }
+//            });
+//            timer.start();
+//        } catch (IllegalArgumentException | IllegalStateException ex) {
+//            JOptionPane.showMessageDialog(
+//                    appFrame,
+//                    ex.getMessage(),
+//                    "Retrieve Assigned Doctor Error",
+//                    JOptionPane.ERROR_MESSAGE
+//            );
+//        }
 
         // TODO DELETE THE LINES BELOW WHEN EVERYTHING WORKS FINE
 //        Doctor assignedDoc;
@@ -822,9 +865,9 @@ public class PatientController implements PatientActions {
         try {
             // We create the submit signs and symptoms JSON request
             String jsonRequest = patientProtocol.serializeSignsAndSymptoms(signsAndSymptomsQuestionnaire);
-            // TODO CHANGE THE NAME OF THE METHOD BEING CALLED BELOW --> use the method of NetworkService that receives a single string as parameter
+
             // Start the background network task on NetworkService --> prevents overlapping requests
-            NetworkTask task = networkService.submitSignsAndSymptomsQuestionnaire(jsonRequest);
+            NetworkTask task = networkService.submitSingleMessage(jsonRequest);
 
             // We create a Timer object that will check task completion every 50 ms
             Timer timer = new Timer(50, new java.awt.event.ActionListener() {
@@ -922,9 +965,9 @@ public class PatientController implements PatientActions {
         try {
             // We create the serialize monitoring session JSON request passing as parameter the ID of the logged-in patient
             String jsonRequest = patientProtocol.serializeGetMonitoringSessions(loggedInPatient.getPatientID());
-            // TODO CHANGE THE NAME OF THE METHOD BEING CALLED BELOW --> use the method of NetworkService that receives a single string as parameter
+
             // Start the background network task on NetworkService --> prevents overlapping requests
-            NetworkTask task = networkService.submitSignsAndSymptomsQuestionnaire(jsonRequest);
+            NetworkTask task = networkService.submitSingleMessage(jsonRequest);
 
             // We create a Timer object that will check task completion every 50 ms
             Timer timer = new Timer(50, new java.awt.event.ActionListener() {
@@ -951,8 +994,8 @@ public class PatientController implements PatientActions {
                     // We retrieve a response form the server
                     try {
                         String response = task.getResponseFromServer();
+
                         // We deserialize the response obtained from the server and store it in a list of MonitoringSession objects
-                        // TODO MAKE SURE THAT THE METHOD CALLED BELOW RETURNS A LIST OF MONITORING SESSION OBJECTS
                         List<MonitoringSession> monitoringSessionsOfPatient= patientProtocol.deserializeGetMonitoringSessions(response);
                         // NOTE: local variables references from an inner class must be final or effectively final
 

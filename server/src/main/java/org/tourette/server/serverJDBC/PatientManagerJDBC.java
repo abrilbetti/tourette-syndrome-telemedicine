@@ -113,20 +113,28 @@ public class PatientManagerJDBC {
     /**
      * Updates a patient's phone number.
      */
-    public boolean updatePhone(int userID, String newPhone) throws StorageException {
-        String sql = "UPDATE patients SET phone = ? WHERE user_id = ?";
+    public boolean updatePatientsData(Patient patient) throws StorageException {
+        if (patient == null || patient.getPatientID() <= 0) {
+            throw new IllegalArgumentException("Valid patient with userID is required");
+        }
+
+        String sql = "UPDATE patients SET name = ?, surname = ?, dob = ?, email = ?, phone = ? WHERE user_id = ?";
 
         try (Connection conn = connection.getConnection();
              PreparedStatement pstmt = conn.prepareStatement(sql)) {
 
-            pstmt.setString(1, newPhone);
-            pstmt.setInt(2, userID);
+            pstmt.setString(1, patient.getName());
+            pstmt.setString(2, patient.getSurname());
+            pstmt.setDate(3, patient.getDateOfBirth() != null ? java.sql.Date.valueOf(patient.getDateOfBirth()) : null);
+            pstmt.setString(4, patient.getEmail());
+            pstmt.setString(5, patient.getPhoneNumber());
+            pstmt.setInt(6, patient.getPatientID());
 
             int affectedRows = pstmt.executeUpdate();
             return affectedRows > 0;
 
         } catch (SQLException e) {
-            throw new StorageException("Error updating phone for patient ID: " + userID, e);
+            throw new StorageException("Error updating phone for patient ID: " + patient.getPatientID(), e);
         }
     }
 

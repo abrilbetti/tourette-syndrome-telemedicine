@@ -37,7 +37,7 @@ public class NetworkService {
      * @param message serialized JSON of the signs and symptoms questionnaire
      * @return the network task
      */
-    public NetworkTask submitSignsAndSymptomsQuestionnaire(String message){
+    public NetworkTask submitSingleMessage(String message){
        // Guard clause to prevent the overlapping of network operations
         if(networkThread !=null && networkThread.isAlive()){
             throw new IllegalStateException("A network operation is already running");
@@ -55,7 +55,7 @@ public class NetworkService {
      * @param messages serialized JSON recording blocks
      * @return the network task
      */
-    public NetworkTask submitMonitoring(List<String> messages){
+    public NetworkTask submitListOfMessages(List<String> messages){
         // Guard clause to prevent the overlapping of network operations
         if(networkThread !=null && networkThread.isAlive()){
             throw new IllegalStateException("A network operation is already running");
@@ -70,7 +70,7 @@ public class NetworkService {
 
     /**
      * Method to check whether the network thread is alive or not.
-     * @return
+     * @return true if the thread is functioning or false otherwise.
      */
     public boolean isNetworkThreadAlive(){
         // TODO NOTE: this method is only for testing purposes in NetworkServiceTest
