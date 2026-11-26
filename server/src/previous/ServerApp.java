@@ -1,7 +1,7 @@
 //package org.tourette.server;
 //
 //import org.tourette.common.exceptions.StorageException;
-//import org.tourette.server.serverJDBC.ConnectionManagerJDBC;
+//import server.serverJDBC.ConnectionManagerJDBC;
 //
 //import java.io.IOException;
 //import java.nio.file.Path;

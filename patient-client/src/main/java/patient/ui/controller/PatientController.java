@@ -1,13 +1,9 @@
 package patient.ui.controller;
 
-import org.tourette.common.exceptions.InvalidInputException;
-import org.tourette.common.model.*;
-import org.tourette.common.model.enums.DoctorSpecialty;
-import org.tourette.common.model.enums.Gender;
-import org.tourette.common.model.enums.Role;
-import org.tourette.common.model.MonitoringSession;
-import org.tourette.common.model.Patient;
-import org.tourette.common.model.enums.SignalMeasured;
+import patient.exceptions.InvalidInputException;
+import patient.model.*;
+import patient.model.enums.Gender;
+import patient.model.enums.SignalMeasured;
 import patient.infrastructure.network.PatientServerConnection;
 import patient.infrastructure.protocol.PatientProtocol;
 import patient.service.MonitoringService;
@@ -15,7 +11,7 @@ import patient.service.NetworkService;
 import patient.service.NetworkTask;
 import patient.service.PDFReportGenerator;
 import patient.ui.PatientActions;
-import org.tourette.common.ui.view.AppFrame;
+import patient.ui.view.AppFrame;
 import patient.ui.view.*;
 
 import javax.swing.*;
@@ -120,7 +116,7 @@ public class PatientController implements PatientActions {
 
         try {
             // We create the login JSON request
-            String jsonRequest = patientProtocol.serializeLogin(username, password);
+            String jsonRequest = patientProtocol.toJsonLogin(username, password);
 
             // Start the background network task on NetworkService --> prevents overlapping requests
             NetworkTask task = networkService.submitSingleMessage(jsonRequest);
@@ -151,7 +147,7 @@ public class PatientController implements PatientActions {
                     try {
                         String response = task.getResponseFromServer();
                         // We deserialize the response obtained from the server and store it in a Patient object
-                        loggedInPatient = patientProtocol.deserializeLogin(response);
+                        loggedInPatient = patientProtocol.fromJsonLogin(response);
 
                         // We display the patient's dashboard after successful login
                         showMainPanelPatient();
@@ -207,7 +203,7 @@ public class PatientController implements PatientActions {
          */
         try {
             // We create the serialize register user JSON request
-            String jsonRequest = patientProtocol.serializeUserRegistration(user);
+            String jsonRequest = patientProtocol.toJsonUserRegistration(user);
             // Start the background network task on NetworkService --> prevents overlapping requests
             NetworkTask task = networkService.submitSingleMessage(jsonRequest);
 
@@ -238,7 +234,7 @@ public class PatientController implements PatientActions {
                         // Response is the assigned userID
                         String response = task.getResponseFromServer();
                         // We deserialize the response obtained from the server and store it in an int
-                        int userID = patientProtocol.deserializeUserRegistration(response);
+                        int userID = patientProtocol.fromJsonUserRegistration(response);
                         // NOTE: local variables references from an inner class must be final or effectively final
 
                         // I set the userID locally to the one the DB assigned for the user received as parameter
@@ -249,11 +245,7 @@ public class PatientController implements PatientActions {
 
                         // I redirect the user to the dashboard that applies according to their role
                         if(appFrame != null) {
-                            if (user.getRole() == Role.PATIENT) {
-                                appFrame.showScreen("REGISTRATION_PERSONAL_PATIENT");
-                            } else {
-                                appFrame.showScreen("REGISTRATION_PERSONAL_DOCTOR");
-                            }
+                            showRegisterPersonalInfoPatient(); // we redirect to the personal information registration panel
                         }
 
                     } catch (IllegalArgumentException | IllegalStateException | com.google.gson.JsonParseException ex) {
@@ -329,7 +321,7 @@ public class PatientController implements PatientActions {
          */
         try {
             // We create the serialize register patient JSON request
-            String jsonRequest = patientProtocol.serializeClientRegistration(patient);
+            String jsonRequest = patientProtocol.toJsonClientRegistration(patient);
 
             // Start the background network task on NetworkService --> prevents overlapping requests
             NetworkTask task = networkService.submitSingleMessage(jsonRequest);
@@ -362,7 +354,7 @@ public class PatientController implements PatientActions {
                         String response = task.getResponseFromServer();
                         // We deserialize the response obtained from the server and store it in a String
 
-                        boolean successfulRequest = patientProtocol.deserializeClientRegistration(response);
+                        boolean successfulRequest = patientProtocol.fromJsonClientRegistration(response);
                         // NOTE: local variables references from an inner class must be final or effectively final
 
                         if (successfulRequest) {
@@ -406,34 +398,6 @@ public class PatientController implements PatientActions {
         showLoginScreen();
     }
 
-    /**
-     * Method that receives a name, surname, email, specialty, and gender of the user that is registering
-     * and sends a request message to the server so that the user is stored in the DB.
-     */
-    @Override
-    public void registerDoctor(String name, String surname, String email, String specialty, String gender) {
-//        // First, we check if there is an existent connection between the patient and the server
-//        if(!ensureConnected()){
-//            return;
-//        }
-//
-//        if (registeredUser == null || registeredUser.getUserID() == null) {
-//            JOptionPane.showMessageDialog(
-//                    appFrame,
-//                    "Missing registered user ID. Please complete Step 1 again.",
-//                    "Registration Error",
-//                    JOptionPane.ERROR_MESSAGE
-//            );
-//            showRegistrationAccountScreen();
-//            return;
-//        }
-//
-//        Doctor doctor = new Doctor(registeredUser.getUserID(), name, surname, email, DoctorSpecialty.valueOf(specialty), Gender.valueOf(gender));
-//
-//        System.out.println("Registering Doctor from Patient Portal: " + doctor.getName() + " " + doctor.getSurname());
-//        JOptionPane.showMessageDialog(appFrame, "Doctor account created successfully!");
-//        showLoginScreen();
-    }
 
     /**
      * Method used to update a patient's personal information.
@@ -460,7 +424,7 @@ public class PatientController implements PatientActions {
          */
         try {
             // We create the serialize patient's data update JSON request
-            String jsonRequest = patientProtocol.serializeSetPatientInfo(loggedInPatient);
+            String jsonRequest = patientProtocol.toJsonSetPatientInfo(loggedInPatient);
 
             // Start the background network task on NetworkService --> prevents overlapping requests
             NetworkTask task = networkService.submitSingleMessage(jsonRequest);
@@ -493,7 +457,7 @@ public class PatientController implements PatientActions {
                         String response = task.getResponseFromServer();
                         // We deserialize the response obtained from the server and store it in a String
 
-                        boolean deserializedResponse = patientProtocol.deserializeSetPatientInfo(response);
+                        boolean deserializedResponse = patientProtocol.fromJsonSetPatientInfo(response);
                         // NOTE: local variables references from an inner class must be final or effectively final
 
                         if (deserializedResponse) {
@@ -558,7 +522,7 @@ public class PatientController implements PatientActions {
          */
         try {
             // We create the serialize retrieve available doctors list JSON request
-            String jsonRequest = patientProtocol.serializeGetDoctors();
+            String jsonRequest = patientProtocol.toJsonGetDoctors();
 
             // Start the background network task on NetworkService --> prevents overlapping requests
             NetworkTask task = networkService.submitSingleMessage(jsonRequest);
@@ -590,7 +554,7 @@ public class PatientController implements PatientActions {
                         String response = task.getResponseFromServer();
                         // We deserialize the response obtained from the server and store it in a String
 
-                        List<Doctor> availableDoctors = patientProtocol.deserializeGetDoctors(response);
+                        List<Doctor> availableDoctors = patientProtocol.fromJsonGetDoctors(response);
                         // NOTE: local variables references from an inner class must be final or effectively final
 
                         // We call the method that shows the panel that lists all the available doctors
@@ -655,7 +619,7 @@ public class PatientController implements PatientActions {
          */
         try {
             // We create the serialize assign doctor to patient JSON request passing as parameter the ID of the logged-in patient and the ID of the chosen doctor
-            String jsonRequest = patientProtocol.serializeChooseDoctor(loggedInPatient.getPatientID(), doctorID);
+            String jsonRequest = patientProtocol.toJsonChooseDoctor(loggedInPatient.getPatientID(), doctorID);
 
             // Start the background network task on NetworkService --> prevents overlapping requests
             NetworkTask task = networkService.submitSingleMessage(jsonRequest);
@@ -688,7 +652,7 @@ public class PatientController implements PatientActions {
                         String response = task.getResponseFromServer();
 
                         // We deserialize the response obtained from the server and store it in a String
-                        boolean isDoctorChosenAssigned = patientProtocol.deserializeChooseDoctor(response);
+                        boolean isDoctorChosenAssigned = patientProtocol.fromJsonChooseDoctor(response);
                         // NOTE: local variables references from an inner class must be final or effectively final
                         if (isDoctorChosenAssigned) {
                             JOptionPane.showMessageDialog(
@@ -864,7 +828,7 @@ public class PatientController implements PatientActions {
          */
         try {
             // We create the submit signs and symptoms JSON request
-            String jsonRequest = patientProtocol.serializeSignsAndSymptoms(signsAndSymptomsQuestionnaire);
+            String jsonRequest = patientProtocol.toJsonSignsAndSymptoms(signsAndSymptomsQuestionnaire);
 
             // Start the background network task on NetworkService --> prevents overlapping requests
             NetworkTask task = networkService.submitSingleMessage(jsonRequest);
@@ -895,7 +859,7 @@ public class PatientController implements PatientActions {
                     try {
                         String response = task.getResponseFromServer();
                         // We deserialize the response obtained from the server and store it in a SignsAndSymptoms object
-                        int signsAndSymptomsID = patientProtocol.deserializeSignsAndSymptoms(response);
+                        int signsAndSymptomsID = patientProtocol.fromJsonSignsAndSymptoms(response);
                         // NOTE: local variables references from an inner class must be final or effectively final
 
                         signsAndSymptomsQuestionnaire.setSignsAndSymptomsID(signsAndSymptomsID);
@@ -950,6 +914,8 @@ public class PatientController implements PatientActions {
      */
     @Override
     public void retrieveMedicalReports(){
+        // TODO HERE WE SHOULD ALSO USE THE SERIALIZE AND DESERIALIZE SIGNS AND SYMPTOMS METHODS FROM PATIENT PROTOCOL
+
         // First, we check if there is an existent connection between the patient and the server
         if(!ensureConnected()){
             return;
@@ -964,7 +930,7 @@ public class PatientController implements PatientActions {
          */
         try {
             // We create the serialize monitoring session JSON request passing as parameter the ID of the logged-in patient
-            String jsonRequest = patientProtocol.serializeGetMonitoringSessions(loggedInPatient.getPatientID());
+            String jsonRequest = patientProtocol.toJsonGetMonitoringSessions(loggedInPatient.getPatientID());
 
             // Start the background network task on NetworkService --> prevents overlapping requests
             NetworkTask task = networkService.submitSingleMessage(jsonRequest);
@@ -996,7 +962,7 @@ public class PatientController implements PatientActions {
                         String response = task.getResponseFromServer();
 
                         // We deserialize the response obtained from the server and store it in a list of MonitoringSession objects
-                        List<MonitoringSession> monitoringSessionsOfPatient= patientProtocol.deserializeGetMonitoringSessions(response);
+                        List<MonitoringSession> monitoringSessionsOfPatient= patientProtocol.fromJsonGetMonitoringSessions(response);
                         // NOTE: local variables references from an inner class must be final or effectively final
 
                         // We call the method that shows the panel that lists all the monitoring sessions associated to the logged-in patient
@@ -1113,7 +1079,10 @@ public class PatientController implements PatientActions {
      */
     @Override
     public void showLoginScreen(){
+        LoginPanel loginPanel = new LoginPanel(this);
+
         if (appFrame != null) {
+            appFrame.addCard(loginPanel, "LOGIN");
             appFrame.showScreen("LOGIN");
         }
     }
@@ -1123,17 +1092,34 @@ public class PatientController implements PatientActions {
      */
     @Override
     public void showRegistrationAccountScreen(){
+        RegistrationAccountPanel registrationAccountPanel = new RegistrationAccountPanel(this);
+
         if (appFrame != null) {
+            appFrame.addCard(registrationAccountPanel, "REGISTRATION_ACCOUNT");
             appFrame.showScreen("REGISTRATION_ACCOUNT");
         }
     }
+
+    @Override
+    public void showRegisterPersonalInfoPatient(){
+        PatientRegistrationPersonalInfoPanel registrationPersonalInfoPanel = new PatientRegistrationPersonalInfoPanel(this);
+
+        if (appFrame != null) {
+            appFrame.addCard(registrationPersonalInfoPanel, "REGISTRATION_PERSONAL_PATIENT");
+            appFrame.showScreen("REGISTRATION_PERSONAL_PATIENT");
+        }
+    }
+
 
     /**
      * Method that switches screens to show the one where a user can recover/change their password.
      */
     @Override
     public void showPasswordUpdateScreen(String username, String newPassword){
+        PasswordUpdatePanel passwordUpdatePanel = new PasswordUpdatePanel(this);
+
         if (appFrame != null) {
+            appFrame.addCard(passwordUpdatePanel, "UPDATE_PASSWORD");
             appFrame.showScreen("UPDATE_PASSWORD");
         }
     }

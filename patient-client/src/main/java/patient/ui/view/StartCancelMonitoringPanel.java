@@ -1,8 +1,8 @@
 package patient.ui.view;
 
-import org.tourette.common.model.Patient;
-import org.tourette.common.model.SignsAndSymptoms;
-import org.tourette.common.model.enums.SignalMeasured;
+import patient.model.Patient;
+import patient.model.SignsAndSymptoms;
+import patient.model.enums.SignalMeasured;
 import patient.service.MonitoringService;
 import patient.ui.PatientActions;
 

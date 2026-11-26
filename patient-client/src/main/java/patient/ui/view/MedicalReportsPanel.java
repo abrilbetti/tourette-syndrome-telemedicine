@@ -1,7 +1,7 @@
 package patient.ui.view;
 
-import org.tourette.common.model.MonitoringSession;
-import org.tourette.common.model.SignsAndSymptoms;
+import patient.model.MonitoringSession;
+import patient.model.SignsAndSymptoms;
 import patient.ui.PatientActions;
 
 import java.awt.event.ActionEvent;
@@ -254,6 +254,7 @@ public class MedicalReportsPanel extends JPanel {
                                 JOptionPane.WARNING_MESSAGE
                         );
                     } else {
+                        // TODO delete this lines
                         // TODO: Pass selectedSessions to controller / PDF generator service
                         List<SignsAndSymptoms> questionnaires = new ArrayList<>();
 

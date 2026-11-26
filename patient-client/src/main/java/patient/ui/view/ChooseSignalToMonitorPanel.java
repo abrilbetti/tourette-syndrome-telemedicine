@@ -1,7 +1,7 @@
 package patient.ui.view;
 
-import org.tourette.common.model.enums.SignalMeasured;
-import org.tourette.common.model.SignsAndSymptoms;
+import patient.model.enums.SignalMeasured;
+import patient.model.SignsAndSymptoms;
 import patient.ui.PatientActions;
 
 import javax.swing.*;

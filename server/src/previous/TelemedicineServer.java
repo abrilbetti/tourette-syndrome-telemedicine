@@ -1,6 +1,6 @@
 package org.tourette.server;
 
-import org.tourette.server.network.ClientHandler;
+import server.network.ClientHandler;
 
 import java.io.IOException;
 import java.net.ServerSocket;

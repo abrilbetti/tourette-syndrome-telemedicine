@@ -4,8 +4,8 @@ import org.tourette.server.no.db.Database;
 import org.tourette.server.no.db.DoctorDataAccessObject;
 import org.tourette.server.no.db.PatientDataAccessObject;
 import org.tourette.server.no.db.UserDataAccessObject;
-import org.tourette.server.service.AuthenticationService;
-import org.tourette.server.service.PatientService;
+import server.service.AuthenticationService;
+import server.service.PatientService;
 
 /**
  * All the services of the server in one object, shared by every client thread.

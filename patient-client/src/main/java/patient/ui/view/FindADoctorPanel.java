@@ -1,6 +1,6 @@
 package patient.ui.view;
 
-import org.tourette.common.model.Doctor;
+import patient.model.Doctor;
 import patient.ui.PatientActions;
 
 import javax.swing.*;

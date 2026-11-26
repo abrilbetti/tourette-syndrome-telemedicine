@@ -13,7 +13,6 @@
     <name>Tourette Telemedicine</name>
 
     <modules>
-        <module>common</module>
         <module>server</module>
         <module>patient-client</module>
         <module>doctor-client</module>

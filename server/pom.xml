@@ -15,10 +15,6 @@
     <name>Hospital Server</name>
 
     <dependencies>
-        <dependency>
-            <groupId>org.tourette</groupId>
-            <artifactId>common</artifactId>
-        </dependency>
         <!-- SQLite JDBC driver: reads and writes the database file -->
         <dependency>
             <groupId>org.xerial</groupId>

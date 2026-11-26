@@ -3,9 +3,9 @@ package patient.infrastructure.protocol;
 import com.google.gson.*;
 import com.google.gson.stream.JsonReader;
 import com.google.gson.stream.JsonWriter;
-import org.tourette.common.model.*;
-import org.tourette.common.model.enums.AccountStatus;
-import org.tourette.common.model.enums.MonitoringState;
+import patient.model.*;
+import patient.model.enums.AccountStatus;
+import patient.model.enums.MonitoringState;
 import patient.infrastructure.bitalino.Frame;
 
 import java.io.IOException;
@@ -92,7 +92,7 @@ public class PatientProtocol {
      * @param user object of User that is registering.
      * @return the serialized login request ready to be sent to the server
      */
-    public String serializeUserRegistration(User user){
+    public String toJsonUserRegistration(User user){
         // Guard clauses
         Objects.requireNonNull(user, "The user cannot be null");
         if(user.getUserID() != null){
@@ -100,7 +100,7 @@ public class PatientProtocol {
         }
 
         // Serialize the monitoring session
-        String serializedRequest = serializeRequest(USER_REGISTRATION, gson.toJsonTree(user));
+        String serializedRequest = toJsonRequest(USER_REGISTRATION, gson.toJsonTree(user));
         return serializedRequest;
     }
 
@@ -109,9 +109,10 @@ public class PatientProtocol {
      * @param json JSON-format string containing the user's ID received from the server
      * @return the deserialized ID of the user
      */
-    public int deserializeUserRegistration(String json){
+    public int fromJsonUserRegistration(String json){
+        JsonObject response = gson.fromJson(json, JsonObject.class);
         // Extract the data from the server's response
-        JsonElement data = deserializeResponseData(json, USER_REGISTRATION);
+        JsonElement data = fromJsonResponseData(response, USER_REGISTRATION);
 
         // Guard clauses
         if(!data.isJsonObject()){
@@ -134,7 +135,7 @@ public class PatientProtocol {
      * @param patient object of Patient that is registering.
      * @return the serialized login request ready to be sent to the server.
      */
-    public String serializeClientRegistration(Patient patient){
+    public String toJsonClientRegistration(Patient patient){
         // Guard clauses
         Objects.requireNonNull(patient, "The patient cannot be null");
         if(patient.getPatientID() <=0){
@@ -142,7 +143,7 @@ public class PatientProtocol {
         }
 
         // Serialize the monitoring session
-        String serializedRequest = serializeRequest(CLIENT_REGISTRATION, gson.toJsonTree(patient));
+        String serializedRequest = toJsonRequest(CLIENT_REGISTRATION, gson.toJsonTree(patient));
         return serializedRequest;
     }
 
@@ -151,8 +152,10 @@ public class PatientProtocol {
      * @param json JSON-format string containing the client's ID received from the server
      * @return true if the request was successful or false otherwise.
      */
-    public boolean deserializeClientRegistration(String json){
-        boolean successfulResponse = deserializeConfirmationResponse(json, CLIENT_REGISTRATION);
+    public boolean fromJsonClientRegistration(String json){
+        JsonObject response = gson.fromJson(json, JsonObject.class);
+
+        boolean successfulResponse = fromJsonConfirmationResponse(json, CLIENT_REGISTRATION);
         return successfulResponse;
     }
 
@@ -164,7 +167,7 @@ public class PatientProtocol {
      * @param password patient's password
      * @return the serialized login request ready to be sent to the server
      */
-    public String serializeLogin(String username, String password){
+    public String toJsonLogin(String username, String password){
         // Guard clause
         if(username == null || username.isBlank() || password == null || password.isBlank()){
             throw new IllegalArgumentException("Username and password are required");
@@ -175,7 +178,7 @@ public class PatientProtocol {
         data.addProperty("username", username);
         data.addProperty("password", password);
 
-        String serializedRequest = serializeRequest(LOGIN, data);
+        String serializedRequest = toJsonRequest(LOGIN, data);
         return serializedRequest;
     }
 
@@ -184,9 +187,11 @@ public class PatientProtocol {
      * @param json JSON-format string containing the patient received from the server
      * @return the deserialized patient object
      */
-    public Patient deserializeLogin(String json){
+    public Patient fromJsonLogin(String json){
+        JsonObject response = gson.fromJson(json, JsonObject.class);
+
         // Extract the data from the server response
-        JsonElement data = deserializeResponseData(json, LOGIN);
+        JsonElement data = fromJsonResponseData(json, LOGIN);
 
         Patient deserializedPatient = gson.fromJson(data, Patient.class);
         return deserializedPatient;
@@ -197,11 +202,11 @@ public class PatientProtocol {
      * @param signsAndSymptomsQuestionnaire object to serialize
      * @return serialized JSON request
      */
-    public String serializeSignsAndSymptoms(SignsAndSymptoms signsAndSymptomsQuestionnaire){
+    public String toJsonSignsAndSymptoms(SignsAndSymptoms signsAndSymptomsQuestionnaire){
         // Guard clause
         Objects.requireNonNull(signsAndSymptomsQuestionnaire, "The questionnaire cannot be null");
 
-        String serializedRequest = serializeRequest(SUBMIT_SIGNS_AND_SYMPTOMS, gson.toJsonTree(signsAndSymptomsQuestionnaire));
+        String serializedRequest = toJsonRequest(SUBMIT_SIGNS_AND_SYMPTOMS, gson.toJsonTree(signsAndSymptomsQuestionnaire));
         return serializedRequest;
     }
 
@@ -212,9 +217,11 @@ public class PatientProtocol {
      * @param json JSON-format string containing the server's response
      * @return the signs and symptoms ID assigned by the database
      */
-    public int deserializeSignsAndSymptoms(String json){
+    public int fromJsonSignsAndSymptoms(String json){
+        JsonObject response = gson.fromJson(json, JsonObject.class);
+
         // Extract the data from the server response
-        JsonElement data = deserializeResponseData(json, SUBMIT_SIGNS_AND_SYMPTOMS);
+        JsonElement data = fromJsonResponseData(json, SUBMIT_SIGNS_AND_SYMPTOMS);
 
         // Guard clause to verify the expected data structure
         if(!data.isJsonObject()){
@@ -249,8 +256,8 @@ public class PatientProtocol {
      * @param recordedFrames complete list of recorded frames
      * @return the list of serialized monitoring requests
      */
-    public List<String> serializeMonitoring(int monitoringSessionID, int samplingFrequency, int[] channelsToAcquire,
-                                            List<Frame> recordedFrames){
+    public List<String> toJsonMonitoring(int monitoringSessionID, int samplingFrequency, int[] channelsToAcquire,
+                                         List<Frame> recordedFrames){
         // Guard clauses
         Objects.requireNonNull(channelsToAcquire, "The channels cannot be null");
         Objects.requireNonNull(recordedFrames, "The recorded frames cannot be null");
@@ -306,7 +313,7 @@ public class PatientProtocol {
             data.add("frames", oneBlockFramesArray); // add the frames to the current block
 
             // Serialize one request per block
-            String serializedRequest = serializeRequest(SUBMIT_MONITORING, data);
+            String serializedRequest = toJsonRequest(SUBMIT_MONITORING, data);
             serializedRequests.add(serializedRequest); // add the serialized request to the list
         }
         return serializedRequests;
@@ -317,9 +324,11 @@ public class PatientProtocol {
      * @param json JSON-format string containing the server's response
      * @return -1 if the block was successfully submitted. Otherwise, the index of the failed block
      */
-    public int deserializeMonitoring(String json){
+    public int fromJsonMonitoring(String json){
+        JsonObject response = gson.fromJson(json, JsonObject.class);
+
         // Extract the common structure of the server's response
-        JsonObject response = deserializeResponseTypeActionStatus(json, SUBMIT_MONITORING);
+        JsonObject response = isFromJsonResponseValid(json, SUBMIT_MONITORING);
 
         String status = response.get("status").getAsString();
 
@@ -355,7 +364,7 @@ public class PatientProtocol {
      * @param monitoringSession monitoring session to be created
      * @return the serialized monitoring session request
      */
-    public String serializeMonitoringSession(MonitoringSession monitoringSession){
+    public String toJsonMonitoringSession(MonitoringSession monitoringSession){
         // Guard clauses
         Objects.requireNonNull(monitoringSession, "The monitoring session cannot be null");
         if(monitoringSession.getMonitoringSessionID() != null){
@@ -371,7 +380,7 @@ public class PatientProtocol {
         }
 
         // Serialize the monitoring session
-        String serializedRequest = serializeRequest(CREATE_MONITORING_SESSION, gson.toJsonTree(monitoringSession));
+        String serializedRequest = toJsonRequest(CREATE_MONITORING_SESSION, gson.toJsonTree(monitoringSession));
         return serializedRequest;
     }
 
@@ -380,9 +389,11 @@ public class PatientProtocol {
      * @param json JSON-format string containing the server's response
      * @return the monitoring session ID generated by the database
      */
-    public int deserializeMonitoringSession(String json){
+    public int fromJsonMonitoringSession(String json){
+        JsonObject response = gson.fromJson(json, JsonObject.class);
+
         // Extract the data from the server's response
-        JsonElement data = deserializeResponseData(json, CREATE_MONITORING_SESSION);
+        JsonElement data = fromJsonResponseData(json, CREATE_MONITORING_SESSION);
 
         // Guard clauses
         if(!data.isJsonObject()){
@@ -405,7 +416,7 @@ public class PatientProtocol {
      * @param monitoringSession monitoring session to be updated
      * @return the serialized update request
      */
-    public String serializeUpdateMonitoringSession(MonitoringSession monitoringSession){
+    public String toJsonUpdateMonitoringSession(MonitoringSession monitoringSession){
         // Guard clauses
         Objects.requireNonNull(monitoringSession, "The monitoring session cannot be null");
         if(monitoringSession.getMonitoringSessionID() == null || monitoringSession.getMonitoringSessionID() <= 0){ // Technically, this could never happen since the ID is automatically assigned by the database
@@ -433,7 +444,7 @@ public class PatientProtocol {
         data.add("signalMeasured", gson.toJsonTree(monitoringSession.getSignalMeasured()));
 
         // Serialize the request
-        String serializedRequest = serializeRequest(UPDATE_MONITORING_SESSION, data);
+        String serializedRequest = toJsonRequest(UPDATE_MONITORING_SESSION, data);
         return serializedRequest;
     }
 
@@ -442,8 +453,11 @@ public class PatientProtocol {
      * @param json JSON-format string containing the server's response
      * @return true if the session was successfully updated. Otherwise, false
      */
-    public boolean deserializeUpdateMonitoringSession(String json){
-        boolean successfulResponse = deserializeConfirmationResponse(json, UPDATE_MONITORING_SESSION);
+    public boolean fromJsonUpdateMonitoringSession(String json){
+        JsonObject response = gson.fromJson(json, JsonObject.class);
+
+
+        boolean successfulResponse = fromJsonConfirmationResponse(json, UPDATE_MONITORING_SESSION);
         return successfulResponse;
     }
 
@@ -452,7 +466,7 @@ public class PatientProtocol {
      * @param patientID ID of the patient whose monitoring sessions are to be retrieved
      * @return the serialized request
      */
-    public String serializeGetMonitoringSessions(int patientID){
+    public String toJsonGetMonitoringSessions(int patientID){
         // Guard clause
         if(patientID <= 0){ // Technically, this could never happen since the ID is automatically assigned by the database
             //However, we include this sanity check as it is a good practice if we decide to change our DB provider in the future
@@ -464,7 +478,7 @@ public class PatientProtocol {
         data.addProperty("patientID", patientID);
 
         // Serialize the request
-        String serializedRequest = serializeRequest(GET_MONITORING_SESSIONS, data);
+        String serializedRequest = toJsonRequest(GET_MONITORING_SESSIONS, data);
         return serializedRequest;
     }
 
@@ -473,9 +487,11 @@ public class PatientProtocol {
      * @param json JSON-format string containing the server's response
      * @return the list of the patient's monitoring sessions
      */
-    public List<MonitoringSession> deserializeGetMonitoringSessions(String json){
+    public List<MonitoringSession> fromJsonGetMonitoringSessions(String json){
+        JsonObject response = gson.fromJson(json, JsonObject.class);
+
         // Extract the data from the server's response
-        JsonElement data = deserializeResponseData(json, GET_MONITORING_SESSIONS);
+        JsonElement data = fromJsonResponseData(json, GET_MONITORING_SESSIONS);
 
         // Guard clause
         if(!data.isJsonArray()){
@@ -500,12 +516,12 @@ public class PatientProtocol {
      * The server is responsible for filtering the doctors according to their account status.
      * @return the serialized request
      */
-    public String serializeGetDoctors(){
+    public String toJsonGetDoctors(){
         // Create an empty data object
         JsonObject data = new JsonObject();
 
         // Serialize the request
-        String serializedRequest = serializeRequest(GET_DOCTORS, data);
+        String serializedRequest = toJsonRequest(GET_DOCTORS, data);
         return serializedRequest;
     }
 
@@ -514,9 +530,11 @@ public class PatientProtocol {
      * @param json JSON-format string containing the server's response
      * @return the list of approved doctors
      */
-    public List<Doctor> deserializeGetDoctors(String json){
+    public List<Doctor> fromJsonGetDoctors(String json){
+        JsonObject response = gson.fromJson(json, JsonObject.class);
+
         // Extract the data from the server's response
-        JsonElement data = deserializeResponseData(json, GET_DOCTORS);
+        JsonElement data = fromJsonResponseData(json, GET_DOCTORS);
 
         // Guard clause
         if(!data.isJsonArray()){
@@ -550,7 +568,7 @@ public class PatientProtocol {
      * @param doctorID ID of the selected doctor
      * @return the serialized request
      */
-    public String serializeChooseDoctor(int patientID, int doctorID){
+    public String toJsonChooseDoctor(int patientID, int doctorID){
         // Guard clauses
         if(patientID <= 0){ // Technically, this could never happen since the ID is automatically assigned by the database
             //However, we include this sanity check as it is a good practice if we decide to change our DB provider in the future
@@ -567,7 +585,7 @@ public class PatientProtocol {
         data.addProperty("doctorID", doctorID);
 
         // Serialize the request
-        String serializedRequest = serializeRequest(CHOOSE_DOCTOR, data);
+        String serializedRequest = toJsonRequest(CHOOSE_DOCTOR, data);
 
         return serializedRequest;
     }
@@ -577,8 +595,10 @@ public class PatientProtocol {
      * @param json JSON-format string containing the server's response
      * @return true if the doctor was successfully assigned. Otherwise, false
      */
-    public boolean deserializeChooseDoctor(String json){
-        boolean successfulResponse = deserializeConfirmationResponse(json, CHOOSE_DOCTOR);
+    public boolean fromJsonChooseDoctor(String json){
+        JsonObject response = gson.fromJson(json, JsonObject.class);
+
+        boolean successfulResponse = fromJsonConfirmationResponse(json, CHOOSE_DOCTOR);
         return successfulResponse;
     }
 
@@ -587,7 +607,7 @@ public class PatientProtocol {
      * @param patient Patient object containing updated information
      * @return the serialized request ready to be sent to the server
      */
-    public String serializeSetPatientInfo(Patient patient){
+    public String toJsonSetPatientInfo(Patient patient){
         // Guard clauses
         Objects.requireNonNull(patient, "The patient cannot be null");
         if(patient.getPatientID() <= 0){ // Adjust getter if your ID field is named differently or primitive int
@@ -607,7 +627,7 @@ public class PatientProtocol {
         }
 
         // Serialize the request
-        String serializedRequest = serializeRequest(SET_PATIENT_INFO, gson.toJsonTree(patient));
+        String serializedRequest = toJsonRequest(SET_PATIENT_INFO, gson.toJsonTree(patient));
         return serializedRequest;
     }
 
@@ -616,22 +636,26 @@ public class PatientProtocol {
      * @param json JSON-format string containing the server's response
      * @return true if the patient's information was successfully updated. Otherwise, false
      */
-    public boolean deserializeSetPatientInfo(String json){
-        boolean successfulResponse = deserializeConfirmationResponse(json, SET_PATIENT_INFO);
+    public boolean fromJsonSetPatientInfo(String json){
+        JsonObject response = gson.fromJson(json, JsonObject.class);
+
+        boolean successfulResponse = fromJsonConfirmationResponse(json, SET_PATIENT_INFO);
         return successfulResponse;
     }
 
     // TODO FIND OUT WHERE DO WE STORE THE RECORDING IN FLIES? SHOULD THERE BE A REFERENCE TO THEM IN THE DB?
 
+
+
     // Private helper methods
 
     /**
-     * Builds the common JSON request structure.
+     * Builds the common JSON request structure with a type, action and data fields.
      * @param action requested action to the server
      * @param data data to be transmitted to the server
      * @return the common JSON request structure
      */
-    private String serializeRequest(String action, JsonElement data){
+    private String toJsonRequest(String action, JsonElement data){
         JsonObject request = new JsonObject();
         request.addProperty("type", REQUEST);
         request.addProperty("action", action);
@@ -642,49 +666,57 @@ public class PatientProtocol {
     }
 
     /**
-     * Deserializes the server's response and validates its common structure, including the type, action and status fields.
-     * Both successful and unsuccessful responses are accepted.
-     * @param json JSON-format string containing the server's response
+     * Validates the server's response according to the common structure, including the type, action, status, data and info fields.
+     * @param response parsed string containing the server's response
      * @param expectedAction action associated with the server's response
-     * @return the complete deserialized JSON object if its common structure is valid
+     * @return true if the response is valid or throws the appropriate exception otherwise
      * @throws IllegalArgumentException if the required fields are missing or contain unexpected values
      */
-    private JsonObject deserializeResponseTypeActionStatus(String json, String expectedAction){
+    private boolean isFromJsonResponseValid(JsonObject response, String expectedAction){
         // Guard clauses
-        Objects.requireNonNull(json, "The server response cannot be null");
+        Objects.requireNonNull(response, "The server response cannot be null");
 
-        JsonObject response = gson.fromJson(json, JsonObject.class);
-
-        if(!response.has("type") || !response.has("action") || !response.has("status")){
+        // Check required fields exist and are not null
+        if (!response.has("type") || response.get("type").isJsonNull()
+                || !response.has("action") || response.get("action").isJsonNull()
+                || !response.has("status") || response.get("status").isJsonNull()) {
             throw new IllegalArgumentException("Malformed server response: missing required fields");
         }
 
+        // Reject any extra/unexpected fields
+        for (String key : response.keySet()) {
+            if (!"type".equals(key) && !"action".equals(key) && !"status".equals(key) && !"data".equals(key) && !"info".equals(key)) {
+                throw new IllegalArgumentException("Malformed server response: unexpected field '" + key + "'");
+            }
+        }
+
+        // Validate field values
         String type = response.get("type").getAsString();
         String action = response.get("action").getAsString();
         String status = response.get("status").getAsString();
 
-        if(!RESPONSE.equals(type)){
+        if (!RESPONSE.equals(type)) {
             throw new IllegalArgumentException("Invalid response type: " + type);
         }
-        if(!expectedAction.equals(action)){
+        if (!expectedAction.equals(action)) {
             throw new IllegalArgumentException("Unexpected response action: " + action);
         }
-        if(!OK.equals(status) && !ERROR.equals(status)){
-            // NOTE: A server "ERROR" status indicates an error during its action execution, not a communication error
+        if (!OK.equals(status) && !ERROR.equals(status)) {
+            // NOTE: A server "ERROR" status indicates an error during action execution, not a malformed envelope
             throw new IllegalArgumentException("Unknown response status: " + status);
         }
 
-        return response;
+        return true;
     }
 
     /**
      * Deserializes the successful server's response with its associated data.
-     * @param json string containing the type, action, status and data from the server's response
+     * @param response string containing the type, action, status and data from the server's response
      * @param expectedAction string containing the action linked to the server response
      * @return the deserialize response or throws an exception if the server reports an error
      */
-    private JsonElement deserializeResponseData(String json, String expectedAction){
-        JsonObject response = deserializeResponseTypeActionStatus(json, expectedAction);
+    private JsonElement fromJsonResponseData(JsonObject response, String expectedAction){
+        boolean isValid = isFromJsonResponseValid(response, expectedAction);
         String status = response.get("status").getAsString();
 
         // Guard clauses
@@ -710,8 +742,8 @@ public class PatientProtocol {
      * @param expectedAction string containing the action linked to the server response
      * @return true for a confirmation response, false if there was an error
      */
-    private boolean deserializeConfirmationResponse(String json, String expectedAction){
-        JsonObject response = deserializeResponseTypeActionStatus(json, expectedAction);
+    private boolean fromJsonConfirmationResponse(String json, String expectedAction){
+        JsonObject response = isFromJsonResponseValid(json, expectedAction);
 
         if(OK.equals(response.get("status").getAsString())){
             return true;

@@ -15,10 +15,6 @@
     <name>Patient Client</name>
 
     <dependencies>
-        <dependency>
-            <groupId>org.tourette</groupId>
-            <artifactId>common</artifactId>
-        </dependency>
         <!-- Swing GUI -->
         <dependency>
             <groupId>com.formdev</groupId>

@@ -1,4 +1,4 @@
-package org.tourette.server.network;
+package server.network;
 
 import org.tourette.common.exceptions.AccountPendingException;
 import org.tourette.common.exceptions.AuthenticationException;

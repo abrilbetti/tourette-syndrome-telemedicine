@@ -1,7 +1,6 @@
 package patient;
 
-import org.tourette.common.ui.view.AppFrame;
-import patient.infrastructure.network.PatientServerConnection;
+import patient.ui.view.AppFrame;
 import patient.ui.controller.PatientController;
 
 import javax.swing.*;
@@ -22,12 +21,14 @@ public class PatientApp {
 
             // TODO CREATE THE PATIENT SERVER CONNECTION OBJECT !!!
             //PatientServerConnection psConnection = new PatientServerConnection();
-            // Create the controller implementing DoctorActions
+
+            // Create the controller
             PatientController controller = new PatientController();
 
             // Create the main window frame passing the actions
             AppFrame frame = new AppFrame(controller);
             controller.setAppFrame(frame);
+            controller.showLoginScreen(); // we show the log in panel first
 
             // Make the window visible
             frame.setVisible(true);

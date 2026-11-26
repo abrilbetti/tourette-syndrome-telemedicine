@@ -1,22 +1,25 @@
 package patient.ui;
 
-import org.tourette.common.exceptions.InvalidInputException;
-import org.tourette.common.model.Doctor;
-import org.tourette.common.model.SignsAndSymptoms;
-import org.tourette.common.model.enums.SignalMeasured;
-import org.tourette.common.ui.CommonActions;
-import org.tourette.common.model.MonitoringSession;
+import patient.exceptions.InvalidInputException;
+import patient.model.Doctor;
+import patient.model.SignsAndSymptoms;
+import patient.model.User;
+import patient.model.enums.SignalMeasured;
+import patient.model.MonitoringSession;
 
 import java.util.List;
 
-public interface PatientActions extends CommonActions {
+public interface PatientActions {
 
     // BUSINESS LOGIC METHODS
 
+    // This method is called whenever the patient clicks login
+    void login(String username, String password) throws InvalidInputException;
+
+    void registerUser(User user);
+
     //This method is called whenever the doctor clicks register
     void registerPatient(String name, String surname, String gender, String email, String telephone, String dob) throws InvalidInputException;
-    // TODO should I include the Role??
-    // TODO include the username and password??
 
     // Method used to update a patient's personal data
     void updatePatientData(String updatedName, String updatedSurname, String updatedEmail, String updatedPhone, String updatedDob);
@@ -37,7 +40,16 @@ public interface PatientActions extends CommonActions {
     void exportSessionsAsPDF(List<MonitoringSession> sessionsToBeExportedAsPDF, List<SignsAndSymptoms> questionnaires); // Method that exports provided sessions to PDF
 
 
+
     // METHODS USED TO SHOW A PANEL
+
+    void showLoginScreen();
+
+    void showPasswordUpdateScreen(String username, String password);
+
+    void showRegistrationAccountScreen();
+
+    void showRegisterPersonalInfoPatient();
 
     // Method used for showing the patient's principal panel
     void showMainPanelPatient();
