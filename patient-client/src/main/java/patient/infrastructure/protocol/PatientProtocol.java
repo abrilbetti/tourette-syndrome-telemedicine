@@ -155,7 +155,7 @@ public class PatientProtocol {
     public boolean fromJsonClientRegistration(String json){
         JsonObject response = gson.fromJson(json, JsonObject.class);
 
-        boolean successfulResponse = fromJsonConfirmationResponse(json, CLIENT_REGISTRATION);
+        boolean successfulResponse = fromJsonConfirmationResponse(response, CLIENT_REGISTRATION);
         return successfulResponse;
     }
 
@@ -191,7 +191,7 @@ public class PatientProtocol {
         JsonObject response = gson.fromJson(json, JsonObject.class);
 
         // Extract the data from the server response
-        JsonElement data = fromJsonResponseData(json, LOGIN);
+        JsonElement data = fromJsonResponseData(response, LOGIN);
 
         Patient deserializedPatient = gson.fromJson(data, Patient.class);
         return deserializedPatient;
@@ -221,7 +221,7 @@ public class PatientProtocol {
         JsonObject response = gson.fromJson(json, JsonObject.class);
 
         // Extract the data from the server response
-        JsonElement data = fromJsonResponseData(json, SUBMIT_SIGNS_AND_SYMPTOMS);
+        JsonElement data = fromJsonResponseData(response, SUBMIT_SIGNS_AND_SYMPTOMS);
 
         // Guard clause to verify the expected data structure
         if(!data.isJsonObject()){
@@ -327,8 +327,9 @@ public class PatientProtocol {
     public int fromJsonMonitoring(String json){
         JsonObject response = gson.fromJson(json, JsonObject.class);
 
+        // TODO FIX THIS: call the fromJsonConfirmationResponse directly??
         // Extract the common structure of the server's response
-        JsonObject response = isFromJsonResponseValid(json, SUBMIT_MONITORING);
+        JsonObject response = fromJsonConfirmationResponse(response, SUBMIT_MONITORING);
 
         String status = response.get("status").getAsString();
 
@@ -393,7 +394,7 @@ public class PatientProtocol {
         JsonObject response = gson.fromJson(json, JsonObject.class);
 
         // Extract the data from the server's response
-        JsonElement data = fromJsonResponseData(json, CREATE_MONITORING_SESSION);
+        JsonElement data = fromJsonResponseData(response, CREATE_MONITORING_SESSION);
 
         // Guard clauses
         if(!data.isJsonObject()){
@@ -457,7 +458,7 @@ public class PatientProtocol {
         JsonObject response = gson.fromJson(json, JsonObject.class);
 
 
-        boolean successfulResponse = fromJsonConfirmationResponse(json, UPDATE_MONITORING_SESSION);
+        boolean successfulResponse = fromJsonConfirmationResponse(response, UPDATE_MONITORING_SESSION);
         return successfulResponse;
     }
 
@@ -491,7 +492,7 @@ public class PatientProtocol {
         JsonObject response = gson.fromJson(json, JsonObject.class);
 
         // Extract the data from the server's response
-        JsonElement data = fromJsonResponseData(json, GET_MONITORING_SESSIONS);
+        JsonElement data = fromJsonResponseData(response, GET_MONITORING_SESSIONS);
 
         // Guard clause
         if(!data.isJsonArray()){
@@ -534,7 +535,7 @@ public class PatientProtocol {
         JsonObject response = gson.fromJson(json, JsonObject.class);
 
         // Extract the data from the server's response
-        JsonElement data = fromJsonResponseData(json, GET_DOCTORS);
+        JsonElement data = fromJsonResponseData(response, GET_DOCTORS);
 
         // Guard clause
         if(!data.isJsonArray()){
@@ -598,7 +599,7 @@ public class PatientProtocol {
     public boolean fromJsonChooseDoctor(String json){
         JsonObject response = gson.fromJson(json, JsonObject.class);
 
-        boolean successfulResponse = fromJsonConfirmationResponse(json, CHOOSE_DOCTOR);
+        boolean successfulResponse = fromJsonConfirmationResponse(response, CHOOSE_DOCTOR);
         return successfulResponse;
     }
 
@@ -639,7 +640,7 @@ public class PatientProtocol {
     public boolean fromJsonSetPatientInfo(String json){
         JsonObject response = gson.fromJson(json, JsonObject.class);
 
-        boolean successfulResponse = fromJsonConfirmationResponse(json, SET_PATIENT_INFO);
+        boolean successfulResponse = fromJsonConfirmationResponse(response, SET_PATIENT_INFO);
         return successfulResponse;
     }
 
@@ -711,44 +712,50 @@ public class PatientProtocol {
 
     /**
      * Deserializes the successful server's response with its associated data.
-     * @param response string containing the type, action, status and data from the server's response
+     * @param response parsed string containing the server's response
      * @param expectedAction string containing the action linked to the server response
      * @return the deserialize response or throws an exception if the server reports an error
      */
     private JsonElement fromJsonResponseData(JsonObject response, String expectedAction){
         boolean isValid = isFromJsonResponseValid(response, expectedAction);
-        String status = response.get("status").getAsString();
-
-        // Guard clauses
-        if(ERROR.equals(status)){
-            String info;
-            if(response.has("info") && !response.get("info").isJsonNull()){
-                info = response.get("info").getAsString();
-            } else{
-                info = "Unknown server error"; // we establish a default message
+        if(isValid) {
+            String status = response.get("status").getAsString();
+            // Guard clauses
+            if (ERROR.equals(status)) {
+                String info;
+                if (response.has("info") && !response.get("info").isJsonNull()) {
+                    info = response.get("info").getAsString();
+                } else {
+                    info = "Unknown server error"; // we establish a default message
+                }
+                throw new IllegalStateException(info);
             }
-            throw new IllegalStateException(info);
+            if (!response.has("data") || response.get("data").isJsonNull()) {
+                throw new IllegalArgumentException("The response does not contain data");
+            }
+            return response.get("data");
+        } else{
+            throw new IllegalArgumentException("Malformed server response");
         }
-        if(!response.has("data") || response.get("data").isJsonNull()){
-            throw new IllegalArgumentException("The response does not contain data");
-        }
-
-        return response.get("data");
     }
 
     /**
      * Deserializes a confirmation-only response from the server.
-     * @param json string containing the type, action and status from the server's response
+     * @param response parsed string containing the server's response
      * @param expectedAction string containing the action linked to the server response
      * @return true for a confirmation response, false if there was an error
      */
-    private boolean fromJsonConfirmationResponse(String json, String expectedAction){
-        JsonObject response = isFromJsonResponseValid(json, expectedAction);
+    private boolean fromJsonConfirmationResponse(JsonObject response, String expectedAction){
+        boolean isValid = isFromJsonResponseValid(response, expectedAction);
 
-        if(OK.equals(response.get("status").getAsString())){
-            return true;
-        } else {
-            return false;
+        if(isValid) {
+            if (OK.equals(response.get("status").getAsString())) {
+                return true;
+            } else {
+                return false;
+            }
+        }else{
+            throw new IllegalArgumentException("Malformed server response");
         }
     }
 }
