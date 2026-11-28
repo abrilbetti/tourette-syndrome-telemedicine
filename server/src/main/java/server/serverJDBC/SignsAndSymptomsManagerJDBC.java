@@ -123,7 +123,7 @@ public class SignsAndSymptomsManagerJDBC {
      * Deletes a specific "signs and symptoms" questionnaire using its primary key.
      */
     public boolean deleteSignsAndSymptoms(int signsAndSymptomsID) throws StorageException {
-        String sql = "DELETE FROM signs_and_symptoms WHERE signs_and_symptoms_id = ?";
+        String sql = "DELETE FROM signs_and_symptoms WHERE symptom_id = ?";
 
         try (Connection conn = connection.getConnection();
              PreparedStatement pstmt = conn.prepareStatement(sql)) {

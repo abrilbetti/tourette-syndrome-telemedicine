@@ -137,7 +137,7 @@ public class ConnectionManagerJDBC {
                 monitoring_session_id INTEGER PRIMARY KEY AUTOINCREMENT,
                 
                 patient_id INTEGER NOT NULL,
-                signs_and_symptoms_id INTEGER UNIQUE -- unique to enforce the 1 to 1 relationship,
+                signs_and_symptoms_id INTEGER UNIQUE, -- unique to enforce the 1 to 1 relationship
                 start_time TEXT,
                 end_time TEXT,
                 state TEXT NOT NULL,

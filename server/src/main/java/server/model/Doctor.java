@@ -1,8 +1,8 @@
 package server.model;
 
-import patient.model.enums.AccountStatus;
-import patient.model.enums.DoctorSpecialty;
-import patient.model.enums.Gender;
+import server.model.enums.AccountStatus;
+import server.model.enums.DoctorSpecialty;
+import server.model.enums.Gender;
 
 public class Doctor {
     private final int doctorID;
