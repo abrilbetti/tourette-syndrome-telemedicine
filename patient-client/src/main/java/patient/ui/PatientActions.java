@@ -34,6 +34,7 @@ public interface PatientActions {
     void disconnect(); // this method could be in the common package
 
     void submitSignsAndSymptoms(SignsAndSymptoms signsAndSymptomsQuestionnaire);
+    // TODO submitMonitoing(...)
 
     void retrieveMedicalReports(); // should this method receive a patientID as parameter?
 

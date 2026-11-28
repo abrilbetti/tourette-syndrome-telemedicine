@@ -1,6 +1,7 @@
 package patient.service;
 
 import patient.infrastructure.network.PatientServerConnection;
+import patient.infrastructure.protocol.PatientProtocol;
 
 import java.util.List;
 import java.util.Objects;
@@ -10,11 +11,11 @@ import java.util.Objects;
  */
 public class NetworkService {
     private final PatientServerConnection connection; // persistent TCP connection
+    private final PatientProtocol patientProtocol; // JSON text-based protocol
     private NetworkTask networkTask;
     private Thread networkThread;
 
     // This class owns a single PatientServerConnection instance and ensures that only one network operation uses it at a time
-    // It coordinates
     /*
     * NOTE:
     * This class can maintain a reference to the same PatientServerConnection throughout the patient session,
@@ -28,13 +29,14 @@ public class NetworkService {
      * Constructor that receives a connection to the server.
      * @param connection persistent TCP connection between the patient and server
      */
-    public NetworkService(PatientServerConnection connection) {
+    public NetworkService(PatientServerConnection connection, PatientProtocol patientProtocol) {
         this.connection = Objects.requireNonNull(connection);
+        this.patientProtocol = Objects.requireNonNull(patientProtocol);
     }
 
     /**
-     * Submits the patient's signs and symptoms questionnaire in a background thread.
-     * @param message serialized JSON of the signs and symptoms questionnaire
+     * Submits an ordinary request in a background thread.
+     * @param message JSON-format string representing the signs and symptoms questionnaire
      * @return the network task
      */
     public NetworkTask submitSingleMessage(String message){
@@ -43,7 +45,7 @@ public class NetworkService {
             throw new IllegalStateException("A network operation is already running");
         }
 
-        networkTask = new NetworkTask(connection, List.of(message));
+        networkTask = new NetworkTask(connection, message);
         networkThread = new Thread(networkTask);
         networkThread.start();
 
@@ -52,16 +54,16 @@ public class NetworkService {
 
     /**
      * Submits the physiological signal recording in blocks.
-     * @param messages serialized JSON recording blocks
+     * Each block requires an individual server confirmation.
+     * @param messages JSON-format string representing the recording blocks
      * @return the network task
      */
-    public NetworkTask submitListOfMessages(List<String> messages){
+    public NetworkTask submitMonitoring(List<String> messages){
         // Guard clause to prevent the overlapping of network operations
         if(networkThread !=null && networkThread.isAlive()){
             throw new IllegalStateException("A network operation is already running");
         }
-
-        networkTask = new NetworkTask(connection, messages);
+        networkTask = new NetworkTask(connection, patientProtocol, messages);
         networkThread = new Thread(networkTask);
         networkThread.start();
 
@@ -69,8 +71,8 @@ public class NetworkService {
     }
 
     /**
-     * Method to check whether the network thread is alive or not.
-     * @return true if the thread is functioning or false otherwise.
+     * Method to check whether the network thread is alive (currently running) or not.
+     * @return true if the thread is functioning or false otherwise
      */
     public boolean isNetworkThreadAlive(){
         // TODO NOTE: this method is only for testing purposes in NetworkServiceTest

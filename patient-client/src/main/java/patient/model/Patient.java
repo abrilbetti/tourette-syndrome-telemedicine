@@ -39,6 +39,7 @@ public class Patient {
      */
     public Patient(int patientID, int assignedDoctorID, String name, String surname, String email, LocalDate dateOfBirth,
                    String phoneNumber, Gender gender, List<MonitoringSession> monitoringSessionList) throws InvalidInputException {
+        // Guard clauses
         if(!isDateValid(dateOfBirth)){
             throw new InvalidInputException("Invalid date of birth", "must be past and from 1906 onwards");
         }
@@ -47,7 +48,10 @@ public class Patient {
             // TODO ADD JOptionPanel messages in the RegisterPanel so that if the user introduces an invalid dob, it is asked to re-introduce it !!!
             // TODO DO THE SAME FOR EACH POLEMIC ATTRIBUTE BOTH IN PATIENT AND DOCTOR
         }
-
+        if(patientID <= 0){ // Technically, this could never happen since the ID is automatically assigned by the database
+            //However, we include this sanity check as it is a good practice if we decide to change our DB provider in the future
+            throw new InvalidInputException("Invalid patient ID", "The patient ID must be positive");
+        }
         this.patientID = patientID;
         this.assignedDoctorID = assignedDoctorID;
         this.name = name;
@@ -160,15 +164,12 @@ public class Patient {
     }
 
     public void setDateOfBirth(LocalDate dateOfBirth) {
+
         this.dateOfBirth = dateOfBirth;
     }
 
     public void setPhoneNumber(String phoneNumber) {
         this.phoneNumber = phoneNumber;
-    }
-
-    public void setGender(Gender gender) {
-        this.gender = gender;
     }
 
     public void setAssignedDoctorID(int assignedDoctorID) {

@@ -38,6 +38,10 @@ public class MonitoringSession {
      * @param signsAndSymptomsID Integer variable that stores the ID of the SignsAndSymptoms object it has associated.
      */
     public MonitoringSession(int patientID, Integer signsAndSymptomsID) {
+        // Guard clause
+        if(patientID <= 0){
+            throw new IllegalArgumentException("The patient's ID must be positive");
+        }
         this.monitoringSessionID = null;
         this.patientID = patientID;
         this.signsAndSymptomsID = signsAndSymptomsID;
@@ -60,6 +64,19 @@ public class MonitoringSession {
      */
     public MonitoringSession(int monitoringSessionID, int patientID, int signsAndSymptomsID, LocalDateTime startTime, LocalDateTime endTime,
                              MonitoringState monitoringState, SignalMeasured signalMeasured) {
+        // Guard clauses
+        if(monitoringSessionID <= 0){
+            throw new IllegalArgumentException("The monitoring session ID must be positive");
+        }
+        if(patientID <= 0){
+            throw new IllegalArgumentException("The patient's ID must be positive");
+        }
+        if(!endTime.isAfter(startTime)){
+            throw new IllegalArgumentException("The end time must be after the start time");
+        }
+        if(signalMeasured == SignalMeasured.NONE || signalMeasured == null){
+            throw new IllegalArgumentException("At least one physiological signal must be measured. It cannot be null");
+        }
         this.monitoringSessionID = monitoringSessionID;
         this.patientID = patientID;
         this.signsAndSymptomsID = signsAndSymptomsID;

@@ -1,6 +1,7 @@
 package patient.service;
 
 import patient.infrastructure.network.PatientServerConnection;
+import patient.infrastructure.protocol.PatientProtocol;
 
 import java.io.IOException;
 import java.util.List;
@@ -9,41 +10,78 @@ import java.util.Objects;
 /**
  * This class runs in a background thread, since it executes blocking network operations with the hospital server that could
  * freeze the application interface.
- * Sends one or more JSON messages belonging to the same submission and waits for a single server response.
+ * Supports:
+ * 1) Ordinary request-response operations (send-receive) and waits for a single server response.
+ * 2) Monitoring submissions and waits for the server's individual responses per each block sent.
  */
 public class NetworkTask implements Runnable{
     private final PatientServerConnection connection; // references the persistent TCP connection
-    private final List<String> messages; // list containing all serialized JSON messages belonging to a submission
-    private volatile boolean isFinished = false; // indicates whether the background operation has finished. It is visible for the rest of the threads
-    private String responseFromServer; // stores the JSON response from the server
+    private final PatientProtocol patientProtocol; // JSON text-based protocol. It is final since the protocol never has to change
+    //during the patient's session
+    private final List<String> jsonMessages; // list containing all JSON messages belonging to a submission
+    private volatile boolean isFinished = false; // indicates that the background operation has finished, whether it was
+    //successfully or unsuccessfully. It is visible (volatile) for the rest of the threads (only the Swing thread in our application)
+    private final boolean isSubmitMonitoringRequested;
+    private int confirmedBlocksCounter = 0; // TODO SEE IF WE CAN USE THIS IN PATIENT CONTROLLER TO INDICATE THE AMOUNT OF BLOCKS SUCCESSFULLY SENT
+    private String rawResponseFromServer; // stores the JSON response from the server
     private Exception error; // stores any exception occurring during communication
 
     /**
-     * Constructor for a network submission task.
-     * @param connection persistent TCP connection to the server
-     * @param messages serialized JSON messages to send
+     * Constructor for a single-request-single-response operation.
+     * @param connection TCP connection to the server
+     * @param jsonMessage JSON-format messages to send
      */
-    public NetworkTask(PatientServerConnection connection, List<String> messages) {
+    public NetworkTask(PatientServerConnection connection, String jsonMessage) {
         // Guard clauses
         this.connection = Objects.requireNonNull(connection);
-        if(messages == null || messages.isEmpty()){
+        if(jsonMessage == null || jsonMessage.isEmpty()){
             throw new IllegalArgumentException("At least one message is required");
         }
-        this.messages = messages;
+        this.patientProtocol = null;
+        this.jsonMessages = List.of(jsonMessage);
+        this.isSubmitMonitoringRequested = false;
+    }
+
+    /**
+     * Constructor for a monitoring submission.
+     * @param connection TCP connection to the server
+     * @param patientProtocol JSON-text based protocol
+     * @param jsonMessages JSON-format monitoring
+     */
+    public NetworkTask(PatientServerConnection connection, PatientProtocol patientProtocol, List<String> jsonMessages) {
+        // Guard clauses
+        this.connection = Objects.requireNonNull(connection);
+        if(jsonMessages == null || jsonMessages.isEmpty()){
+            throw new IllegalArgumentException("At least one message is required");
+        }
+        this.patientProtocol = Objects.requireNonNull(patientProtocol);
+        this.jsonMessages = jsonMessages;
+        this.isSubmitMonitoringRequested = true;
     }
 
 
     @Override
     public void run() {
         try{
-            // Send all JSON messages belonging to the submission
-            for(String message: messages){
-                connection.sendTextMessage(message);
-            }
-            // Wait for the server's response
-            responseFromServer = connection.receiveTextMessage();
+            if(isSubmitMonitoringRequested){ // Monitoring submission
+                for(String message: jsonMessages){ // iterate through all the monitoring blocks and send them individually
+                    connection.sendTextMessage(message);
+                    rawResponseFromServer = connection.receiveTextMessage();
 
-        } catch (IOException e) { // the connection may have failed. Therefore, we close it
+                    int parsedResponseFromServer = patientProtocol.fromJsonMonitoring(rawResponseFromServer);
+
+                    if(parsedResponseFromServer != PatientProtocol.SUCCESSFUL_SUBMISSION){
+                        return;
+                    }
+
+                    confirmedBlocksCounter++;
+                }
+            } else { // Single-request-single-response operation
+                String jsonMessage = jsonMessages.get(0);
+                connection.sendTextMessage(jsonMessage);
+                rawResponseFromServer = connection.receiveTextMessage();
+            }
+        } catch (IOException | RuntimeException e) { // the connection may have failed. Therefore, we close it
             error = e;
             try{
                 connection.close();
@@ -61,11 +99,19 @@ public class NetworkTask implements Runnable{
         return isFinished;
     }
 
-    public String getResponseFromServer() {
-        return responseFromServer;
+    public String getRawResponseFromServer() {
+        // Guard clauses
+        if(!isFinished){
+            throw new IllegalStateException("The network operation has not finished");
+        }
+        if(error != null){
+            throw new IllegalStateException("The network operation failed", error);
+        }
+        return rawResponseFromServer;
     }
 
     public Exception getError() {
+
         return error;
     }
 }
