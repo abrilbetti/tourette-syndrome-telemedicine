@@ -3,6 +3,9 @@ package patient.infrastructure.network;
 import java.io.*;
 import java.net.Socket;
 import java.nio.charset.StandardCharsets;
+import java.util.Objects;
+
+import patient.infrastructure.security.TlsClientSocketFactory;
 
 /**
  * Manages the TCP connection between the patient application and the hospital server.
@@ -19,14 +22,37 @@ public class PatientServerConnection implements AutoCloseable{
     private BufferedReader bufferedReader; // reads incoming JSON text messages received through the socket
     private BufferedWriter bufferedWriter; // writes (sends) outgoing JSON text messages through the socket
 
+    // Decides how the socket is created: encrypted with TLS in the application, plain TCP only in the tests
+    private final SocketOpener socketOpener;
+
     /**
-     * Constructor to enable connection to the hospital server.
+     * Creates the socket of the connection. The application always uses TlsClientSocketFactory::connect (TLS 1.3);
+     * PatientServerConnectionTest uses Socket::new (plain TCP) to test the message framing without certificates.
+     */
+    @FunctionalInterface
+    interface SocketOpener {
+        Socket open(String host, int port) throws IOException;
+    }
+    /**
+     * Constructor to enable connection to the hospital server. The connection is always encrypted with TLS 1.3.
      * @param serverIPAddress identifies the computer running the server
      * @param serverPortNumber TCP port on which the hospital server listens
      */
     public PatientServerConnection(String serverIPAddress, int serverPortNumber) {
+        this(serverIPAddress, serverPortNumber, TlsClientSocketFactory::connect);
+    }
+
+    /**
+     * Constructor that chooses how the socket is created. It is package-private on purpose (no "public"): only classes
+     * of this package, in practice PatientServerConnectionTest, can use it. The application cannot turn TLS off.
+     * @param serverIPAddress identifies the computer running the server
+     * @param serverPortNumber TCP port on which the hospital server listens
+     * @param socketOpener creates the socket, for example Socket::new for a plain TCP test server
+     */
+    PatientServerConnection(String serverIPAddress, int serverPortNumber, SocketOpener socketOpener) {
         this.serverIPAddress = serverIPAddress;
         this.serverPortNumber = serverPortNumber;
+        this.socketOpener = Objects.requireNonNull(socketOpener, "The socket opener cannot be null");
     }
 
     /**
@@ -44,8 +70,10 @@ public class PatientServerConnection implements AutoCloseable{
         //would cause Java to automatically close them when the block finishes. Our goal is to maintain a persistent
         //connection so that PatientController can reuse it
 
-        // Initialize the TCP socket
-        socket = new Socket(serverIPAddress, serverPortNumber); // throws IOException
+
+        // Initialize the socket: TLS 1.3 in the application, plain TCP only in the tests. With TLS, the handshake
+        //(server certificate check + key agreement) happens inside open(), before any JSON message is sent
+        socket = socketOpener.open(serverIPAddress, serverPortNumber); // throws IOException
         try{
             // NOTE: because our protocol is text-based and TCP can only transport bytes, we wrap the input stream and output stream provided by the TCP socket
             //using readers and writers with UTF-8 (standard character encoding/decoding system used to convert text into bytes and vice versa), so that our messages
