@@ -5,6 +5,7 @@ import org.tourette.common.exceptions.InvalidInputException;
 import java.time.LocalDate;
 import java.time.format.DateTimeParseException;
 import java.util.regex.Pattern;
+import server.exceptions.InvalidInputException;
 
 /**
  * Checks every value that arrives from the network before it reaches the database
