@@ -5,9 +5,11 @@ import server.model.Doctor;
 import server.model.Patient;
 import server.model.User;
 import server.model.enums.AccountStatus;
+import server.model.enums.Role;
 import server.serverJDBC.DoctorManagerJDBC;
 import server.serverJDBC.PatientManagerJDBC;
 import server.serverJDBC.UserManagerJDBC;
+import server.service.security.PasswordHasher;
 
 import java.util.List;
 
@@ -37,18 +39,15 @@ public class AuthenticationService {
 
     /**
      * Method that implements the ManagerJDBC methods to insert a User received as parameter in the database.
-     * @param user User object.
-     * @param passwordHash
-     * @param salt
+     * The password is never stored: we create a new random salt and save only the PBKDF2 hash of password + salt.
+     * @param user User object with the username, the typed password and the role.
      * @return the generated user ID.
      */
-    public int RegisterUser(User user, String passwordHash, String salt){
+    public int RegisterUser(User user){
         // First, we check that all the fields are initialized using the validateNotBlank private method
         validateNotBlank(user.getUsername(), "Username is required");
         validateNotBlank(user.getPassword(), "Password is required");
         validateNotBlank(user.getRole().toString(), "Role is required");
-        validateNotBlank(passwordHash, "Password hash is required");
-        validateNotBlank(salt, "Salt is required");
 
         try {
             if (user.getUserID() != null) {
@@ -56,6 +55,11 @@ public class AuthenticationService {
             } else if (userManager.getUserByUsername(user.getUsername()) != null) {
                 throw new IllegalArgumentException("Username already used");
             } else{
+                // The password becomes salt + hash here, so it never reaches the database as text
+                String salt = PasswordHasher.newSalt();
+                String passwordHash = PasswordHasher.hash(user.getPassword(), salt);
+                user.setPassword(null); // we do not keep the typed password in memory after hashing it
+
                 boolean successfulRegistration = userManager.register(user, passwordHash, salt);
                 if(successfulRegistration){
                     return user.getUserID(); // which is actualized in the UserManagerJDBC method
@@ -103,6 +107,16 @@ public class AuthenticationService {
             // First, we retrieve the patient through the UserManager in order to get, by means of the
             // patient ID (which is the user ID) the patient object
             User user = userManager.getUserByUsernameAndPassword(username, password);
+
+            // null means unknown username OR wrong password: we give the same message for both, so nobody can
+            // find out which usernames exist
+            if (user == null) {
+                throw new IllegalArgumentException("Wrong username or password");
+            }
+            // A doctor or the administrator cannot enter through the patient application
+            if (user.getRole() != Role.PATIENT) {
+                throw new IllegalArgumentException("This account is not a patient account");
+            }
             return patientManager.getPatientByUserId(user.getUserID());
         } catch(StorageException e){
             throw new IllegalStateException("Error finding user ", e);
