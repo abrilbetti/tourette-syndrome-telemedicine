@@ -5,6 +5,7 @@ import java.net.ServerSocket;
 import java.net.Socket;
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
+import server.service.security.TlsServerSocketFactory;
 
 /**
  * This class is responsible for starting/stopping the ServerSocket, accepting concurrent client connections,
@@ -29,7 +30,7 @@ public class HospitalServer {
      * @throws IOException if there is an exception when creating the client's socket.
      */
     public void start() throws IOException {
-        serverSocket = new ServerSocket(portNumber);
+        serverSocket = TlsServerSocketFactory.create(portNumber); // TLS 1.3 server socket (encrypted connections)
         running = true;
 
         while(running){
