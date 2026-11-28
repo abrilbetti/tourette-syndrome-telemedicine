@@ -1,8 +1,7 @@
 package server.model;
 
-import patient.exceptions.InvalidInputException;
-import patient.model.MonitoringSession;
-import patient.model.enums.Gender;
+import server.exceptions.InvalidInputException;
+import server.model.enums.Gender;
 
 import java.time.LocalDate;
 import java.util.ArrayList;

@@ -1,7 +1,7 @@
 package server.model;
 
-import patient.model.enums.MonitoringState;
-import patient.model.enums.SignalMeasured;
+import server.model.enums.MonitoringState;
+import server.model.enums.SignalMeasured;
 
 import java.time.LocalDateTime;
 

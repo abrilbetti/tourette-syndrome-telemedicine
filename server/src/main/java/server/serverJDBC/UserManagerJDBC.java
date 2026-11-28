@@ -3,6 +3,7 @@ package server.serverJDBC;
 import server.exceptions.StorageException;
 import server.model.User;
 import server.model.enums.Role;
+import server.service.security.PasswordHasher;
 
 import java.sql.Connection;
 import java.sql.PreparedStatement;
@@ -101,38 +102,44 @@ public class UserManagerJDBC {
     }
 
     /**
-     * Method that retrieves a user receiving its username and password as parameter
+     * Method that retrieves a user receiving its username and password as parameter. The password is never compared
+     * as text: we read the stored hash and salt of that username and check the typed password with PasswordHasher.
      * @param username of the user we want to retrieve
-     * @param password of the user we want to retrieve.
-     * @return a User object
+     * @param password typed by the user (plain text, only used to compute its hash)
+     * @return the User object (without the password hash), or null if the username does not exist or the password is wrong
      * @throws StorageException if there is a problem retrieving the data.
      */
     public User getUserByUsernameAndPassword(String username, String password) throws StorageException {
-        String sql = "SELECT * FROM users WHERE username = ? AND password = ?";
+        // NOTE: the table has no "password" column, only password_hash and salt (passwords are never stored as text)
+        String sql = "SELECT id, username, password_hash, salt, role FROM users WHERE username = ?";
 
         try (Connection conn = connection.getConnection();
              PreparedStatement pstmt = conn.prepareStatement(sql)) {
 
             pstmt.setString(1, username);
-            pstmt.setString(2, password);
 
             try (ResultSet rs = pstmt.executeQuery()) {
                 if (rs.next()) {
-                    int id = rs.getInt("id");
-                    String dbUsername = rs.getString("username");
                     String passwordHash = rs.getString("password_hash");
                     String salt = rs.getString("salt");
+
+                    // We hash the typed password with the stored salt and compare it with the stored hash
+                    if (!PasswordHasher.matches(password, salt, passwordHash)) {
+                        return null; // wrong password
+                    }
+
+                    int id = rs.getInt("id");
+                    String dbUsername = rs.getString("username");
                     Role role = Role.valueOf(rs.getString("role"));
 
-                    // Return a fully constructed User object (adjust constructor to match your common module POJO)
-                    return new User(id, dbUsername, passwordHash, role);
-                    // TODO CHANGE THE USER INSTANTIATION
+                    // The hash is not copied into the User object: after the login nobody needs it
+                    return new User(id, dbUsername, null, role);
                 }
             }
         } catch (SQLException e) {
             throw new StorageException("Error finding user by username: " + username, e);
         }
-        return null;
+        return null; // the username does not exist
     }
 
     /**
@@ -188,7 +195,7 @@ public class UserManagerJDBC {
      */
     public User findByUsername(String username) throws StorageException {
         // LEFT JOIN: a user has a row in patients OR in doctors
-        String sql = "SELECT u.id, u.username, u.password_hash, u.salt, u.role, "
+        String sql = "SELECT u.id, u.username, u.password_hash, u.salt, u.role "
                 + "FROM users u "
                 + "LEFT JOIN patients p ON p.user_id = u.id "
                 + "LEFT JOIN doctors d ON d.user_id = u.id "
@@ -222,9 +229,9 @@ public class UserManagerJDBC {
      * Helper method to map a ResultSet row to a Patient POJO.
      */
     private User mapResultSetToUser(ResultSet rs) throws SQLException {
-        int id = rs.getInt("user_id");
+        int id = rs.getInt("id"); // the column of the users table is "id", not "user_id"
         String username = rs.getString("username");
-        String password = rs.getString("password");
+        String password = rs.getString("password_hash"); // there is no "password" column, only its hash
         Role role = Role.valueOf(rs.getString("role"));
 
         return new User(id, username, password, role);
