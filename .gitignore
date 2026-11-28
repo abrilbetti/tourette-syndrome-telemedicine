@@ -26,4 +26,4 @@ hs_err_pid*
 replay_pid*
 
 # Working copies made by generate-tls-keys; the real files are copied to the modules
-generated/
+tls/generated/

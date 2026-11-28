@@ -1,5 +1,3 @@
-
-
 #!/usr/bin/env bash
 # ---------------------------------------------------------------------------
 # TicTrack - generates the TLS key files and copies them to the modules.

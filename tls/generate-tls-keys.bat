@@ -1,4 +1,3 @@
-
 @echo off
 REM ---------------------------------------------------------------------------
 REM TicTrack - generates the TLS key files and copies them to the modules.
