@@ -1,7 +1,7 @@
 package server.serverJDBC;
 
-import org.tourette.common.exceptions.StorageException;
-import org.tourette.common.model.SignsAndSymptoms;
+import server.exceptions.StorageException;
+import server.model.SignsAndSymptoms;
 
 import java.sql.Connection;
 import java.sql.PreparedStatement;

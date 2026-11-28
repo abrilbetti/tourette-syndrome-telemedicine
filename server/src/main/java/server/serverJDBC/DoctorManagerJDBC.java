@@ -1,10 +1,10 @@
 package server.serverJDBC;
 
-import org.tourette.common.exceptions.StorageException;
-import org.tourette.common.model.Doctor;
-import org.tourette.common.model.enums.AccountStatus;
-import org.tourette.common.model.enums.DoctorSpecialty;
-import org.tourette.common.model.enums.Gender;
+import server.exceptions.StorageException;
+import server.model.Doctor;
+import server.model.enums.AccountStatus;
+import server.model.enums.DoctorSpecialty;
+import server.model.enums.Gender;
 
 import java.sql.Connection;
 import java.sql.PreparedStatement;

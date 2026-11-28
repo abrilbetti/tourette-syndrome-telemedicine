@@ -1,10 +1,10 @@
 package server;
 
-import org.tourette.common.model.User;
-import org.tourette.common.model.enums.Role;
+import server.model.User;
+import server.model.enums.Role;
 import server.serverJDBC.ConnectionManagerJDBC;
-import org.tourette.common.exceptions.StorageException;
-import org.tourette.common.ui.view.AppFrame;
+import server.exceptions.StorageException;
+import server.ui.view.AppFrame;
 import server.ui.controller.AdminController;
 import server.ui.view.AdminMainPanel;
 

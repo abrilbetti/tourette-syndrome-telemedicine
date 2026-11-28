@@ -1,10 +1,12 @@
 package server.serverJDBC;
 
-import org.tourette.common.exceptions.InvalidInputException;
-import org.tourette.common.exceptions.StorageException;
-import org.tourette.common.model.MonitoringSession;
-import org.tourette.common.model.Patient;
-import org.tourette.common.model.enums.Gender;
+
+
+import server.exceptions.InvalidInputException;
+import server.exceptions.StorageException;
+import server.model.MonitoringSession;
+import server.model.Patient;
+import server.model.enums.Gender;
 
 import java.sql.Connection;
 import java.sql.PreparedStatement;

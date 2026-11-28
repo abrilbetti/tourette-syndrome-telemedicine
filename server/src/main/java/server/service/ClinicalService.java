@@ -1,0 +1,119 @@
+package server.service;
+
+import server.exceptions.StorageException;
+import server.model.MonitoringSession;
+import server.model.SignsAndSymptoms;
+import server.serverJDBC.MonitoringSessionManagerJDBC;
+import server.serverJDBC.SignsAndSymptomsManagerJDBC;
+
+import java.util.List;
+
+/**
+ * This class is responsible for managing the storing of signs and symptoms, creating and updating monitoring sessions
+ * and retrieving them when a patient asks for it.
+ */
+public class ClinicalService {
+
+    private final SignsAndSymptomsManagerJDBC signsAndSymptomsManager;
+    private final MonitoringSessionManagerJDBC monitoringSessionManager;
+
+    /**
+     * Constructor for ClinicalService class,which receives two instances of JDBC managers: signs and symptoms and
+     * monitoring session.
+     * @param signsAndSymptomsManager Instance of SignsAndSymptomsManagerJDBC
+     * @param monitoringSessionManager Instance of MonitoringSessionManagerJDBC
+     */
+    public ClinicalService(SignsAndSymptomsManagerJDBC signsAndSymptomsManager, MonitoringSessionManagerJDBC monitoringSessionManager){
+        this.signsAndSymptomsManager = signsAndSymptomsManager;
+        this.monitoringSessionManager = monitoringSessionManager;
+    }
+
+    /**
+     * Method that receives a signs and symptoms questionnaire by parameter and calls the appropriate method of
+     * SignsAndSymptomsManagerJDBC in order to insert the questionnaire in the database.
+     * @param questionnaire SignsAndSymptoms instance.
+     * @return the generated ID for the questionnaire once it is inserted in the database.
+     */
+    public int submitSignsAndSymptoms(SignsAndSymptoms questionnaire){
+        // First, we check that all the fields are initialized using the validateNotBlank private method
+    // TODO CHECK IF THE QUESTIONNAIRE FIELDS ARE NULL OR NOT??
+//        validateNotBlank(questionnaire.getDailyLifeInterferenceLevel(), "Daily life interference level is required");
+//        validateNotBlank(questionnaire.getFatigueLevel(), "Fatigue level is required");
+//        validateNotBlank(questionnaire.getHasMotorTics().toString(), "Email is required");
+//        validateNotBlank(patient.getPhoneNumber(), "Phone number is requires");
+//        validateNotBlank(patient.getDateOfBirth().toString(), "Date of birth is required");
+//        validateNotBlank(patient.getGender().toString(), "Gender is required");
+
+        try {
+            boolean successfulInsertion = signsAndSymptomsManager.insertSignsAndSymptoms(questionnaire);
+
+            if(successfulInsertion){
+                return questionnaire.getSignsAndSymptomsID();
+            }
+            throw new IllegalArgumentException("Error inserting the signs and symptoms questionnaire in the database");
+
+        } catch(StorageException e){
+            throw new IllegalStateException("Error inserting the signs and symptoms questionnaire ", e);
+        }
+    }
+
+    /**
+     * Method that receives a monitoring session object by parameter and calls the appropriate method of
+     * MonitoringSessionManagerJDBC in order to insert the session in the database.
+     * @param monitoringSession MonitoringSession instance.
+     * @return the generated ID for the session once it is inserted in the database.
+     */
+    public int submitMonitoringSession(MonitoringSession monitoringSession){
+        // First, we check that all the fields are initialized using the validateNotBlank private method
+        // TODO CHECK IF THE MONITORING SESSION FIELDS ARE NULL OR NOT??
+//        validateNotBlank(questionnaire.getDailyLifeInterferenceLevel(), "Daily life interference level is required");
+//        validateNotBlank(questionnaire.getFatigueLevel(), "Fatigue level is required");
+//        validateNotBlank(questionnaire.getHasMotorTics().toString(), "Email is required");
+//        validateNotBlank(patient.getPhoneNumber(), "Phone number is requires");
+//        validateNotBlank(patient.getDateOfBirth().toString(), "Date of birth is required");
+//        validateNotBlank(patient.getGender().toString(), "Gender is required");
+
+        try {
+            boolean successfulInsertion = monitoringSessionManager.insertMonitoringSession(monitoringSession);
+
+            if(successfulInsertion){
+                return monitoringSession.getMonitoringSessionID();
+            }
+            throw new IllegalArgumentException("Error inserting the monitoring session in the database");
+
+        } catch(StorageException e){
+            throw new IllegalStateException("Error inserting the monitoring session ", e);
+        }
+    }
+
+    /**
+     * Method that receives a patient ID as parameter and calls the appropriate method from MonitoringSessionManagerJDBC
+     * that retrieves a list of all the MonitoringSession instances associated to that patient.
+     * @param patientID int variable that contains the ID of the patient whose sessions we want to retrieve.
+     * @return a list of monitoring sessions associated to the patient.
+     */
+    public List<MonitoringSession> getMonitoringSessions(int patientID){
+        // First, we check that both received IDs are valid
+        if(patientID <= 0 ){
+            throw new IllegalArgumentException("Invalid patient ID");
+        }
+
+        try{
+            return monitoringSessionManager.getMonitoringSessionsByPatientId(patientID);
+        } catch(StorageException e){
+            throw new IllegalStateException("Error retrieving monitoring sessions ", e);
+        }
+    }
+
+
+    /**
+     * Private method used for checking that parameters are not null, so we can proceed with the desired operation.
+     * @param field field to check.
+     * @param exceptionMessage message to be thrown in the exception if the field happens to be null.
+     */
+    private void validateNotBlank(String field, String exceptionMessage){
+        if(field == null || field.isBlank()){
+            throw new IllegalArgumentException(exceptionMessage);
+        }
+    }
+}

@@ -240,9 +240,10 @@ public class PatientRegistrationPersonalInfoPanel extends JPanel {
                     String phone = phoneField.getText().trim();
                     String dob = dateOfBirthField.getText().trim();
 
-                    if (name.isEmpty() || surname.isEmpty() || email.isEmpty()) {
+                    if (name.isEmpty() || surname.isEmpty() || email.isEmpty() || gender.toString().isEmpty() ||
+                    email.isEmpty() || phone.isEmpty() || dob.isEmpty()) {
                         JOptionPane.showMessageDialog(PatientRegistrationPersonalInfoPanel.this,
-                                "Please fill in all mandatory fields (Name, Surname, Email).",
+                                "Please fill in all fields.",
                                 "Validation Error",
                                 JOptionPane.WARNING_MESSAGE);
                         return;

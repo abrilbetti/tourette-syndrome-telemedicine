@@ -20,7 +20,7 @@ public class RegisterSignsAndSymptomsPanel extends JPanel {
 
     // Buttons to enable navigation in the panel
     private JButton backButton;
-    private JButton submitButton;
+    private JButton nextButton;
 
     // Check boxes for tic activity
     private JCheckBox motorTicsCheckBox;
@@ -239,22 +239,22 @@ public class RegisterSignsAndSymptomsPanel extends JPanel {
             }
         });
 
-        /// Submit button definition
-        submitButton = new JButton("Submit");
-        submitButton.setFont(new Font("Arial", Font.BOLD, 14));
-        submitButton.setForeground(Color.WHITE);
-        submitButton.setBackground(ACCENT_BLUE);
-        submitButton.setFocusPainted(false);
-        submitButton.setOpaque(true);
-        submitButton.setBorderPainted(false);
-        submitButton.setBorder(BorderFactory.createCompoundBorder(
+        /// Next button definition
+        nextButton = new JButton("Next");
+        nextButton.setFont(new Font("Arial", Font.BOLD, 14));
+        nextButton.setForeground(Color.WHITE);
+        nextButton.setBackground(ACCENT_BLUE);
+        nextButton.setFocusPainted(false);
+        nextButton.setOpaque(true);
+        nextButton.setBorderPainted(false);
+        nextButton.setBorder(BorderFactory.createCompoundBorder(
                 BorderFactory.createLineBorder(new Color(220, 225, 230)),
                 BorderFactory.createEmptyBorder(8, 20, 8, 20)
         ));
-        buttonsPanel.add(submitButton);
+        buttonsPanel.add(nextButton);
 
         // Listener associated
-        submitButton.addActionListener(new ActionListener() {
+        nextButton.addActionListener(new ActionListener() {
             @Override
             public void actionPerformed(ActionEvent e) {
                 // Validate the questionnaire

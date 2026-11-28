@@ -1,8 +1,8 @@
 package server.serverJDBC;
 
-import org.tourette.common.exceptions.StorageException;
-import org.tourette.common.model.User;
-import org.tourette.common.model.enums.Role;
+import server.exceptions.StorageException;
+import server.model.User;
+import server.model.enums.Role;
 
 import java.sql.Connection;
 import java.sql.PreparedStatement;
@@ -100,6 +100,40 @@ public class UserManagerJDBC {
         return null;
     }
 
+    /**
+     * Method that retrieves a user receiving its username and password as parameter
+     * @param username of the user we want to retrieve
+     * @param password of the user we want to retrieve.
+     * @return a User object
+     * @throws StorageException if there is a problem retrieving the data.
+     */
+    public User getUserByUsernameAndPassword(String username, String password) throws StorageException {
+        String sql = "SELECT * FROM users WHERE username = ? AND password = ?";
+
+        try (Connection conn = connection.getConnection();
+             PreparedStatement pstmt = conn.prepareStatement(sql)) {
+
+            pstmt.setString(1, username);
+            pstmt.setString(2, password);
+
+            try (ResultSet rs = pstmt.executeQuery()) {
+                if (rs.next()) {
+                    int id = rs.getInt("id");
+                    String dbUsername = rs.getString("username");
+                    String passwordHash = rs.getString("password_hash");
+                    String salt = rs.getString("salt");
+                    Role role = Role.valueOf(rs.getString("role"));
+
+                    // Return a fully constructed User object (adjust constructor to match your common module POJO)
+                    return new User(id, dbUsername, passwordHash, role);
+                    // TODO CHANGE THE USER INSTANTIATION
+                }
+            }
+        } catch (SQLException e) {
+            throw new StorageException("Error finding user by username: " + username, e);
+        }
+        return null;
+    }
 
     /**
      * Method that retrieves the role of a user.

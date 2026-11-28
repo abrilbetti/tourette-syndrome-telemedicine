@@ -4,7 +4,6 @@ import org.tourette.server.no.db.Database;
 import org.tourette.server.no.db.DoctorDataAccessObject;
 import org.tourette.server.no.db.PatientDataAccessObject;
 import org.tourette.server.no.db.UserDataAccessObject;
-import server.service.AuthenticationService;
 import server.service.PatientService;
 
 /**

@@ -1,128 +1,187 @@
 package server.service;
 
-import org.tourette.common.model.enums.AccountStatus;
-import org.tourette.common.model.enums.DoctorSpecialty;
-import org.tourette.common.model.enums.Gender;
-import server.service.security.InputValidator;
+import server.exceptions.StorageException;
+import server.model.Doctor;
+import server.model.Patient;
+import server.model.User;
+import server.model.enums.AccountStatus;
+import server.serverJDBC.DoctorManagerJDBC;
+import server.serverJDBC.PatientManagerJDBC;
+import server.serverJDBC.UserManagerJDBC;
+
+import java.util.List;
 
 /**
- * Registration and login rules: validates the data, hashes the password and uses the DAO
- * <p>
- * Layers: ClientHandler (protocol) &rarr; AuthenticationService (rules) &rarr; UserDataAccessObject (SQL) &rarr; Database (SQLite file).
- * Each layer only talks to the next one, so each one can be understood and tested on its own.
- * <p>
- * The field checks are in {@link InputValidator}, shared with PatientService.
+ * Class responsible for handling authentication, account/profile registration, doctor assignment, and patient profile updates
+ * on the server.
  */
 public class AuthenticationService {
-//
-//    /** Same message for unknown user and wrong password, so nobody can discover which usernames exist */
-//    private static final String LOGIN_FAILED = "Wrong username or password";
-//
-//    private final UserDataAccessObject userDao;
-//
-//    public AuthenticationService(UserDataAccessObject userDao) {
-//        this.userDao = userDao;
-//    }
-//
-//    /**
-//     * Creates a patient account (users created dynamically)
-//     *
-//     * @param phone       optional: may be empty
-//     * @param dateOfBirth optional: empty, or yyyy-MM-dd
-//     * @return the id of the new user
-//     * @throws InvalidInputException      if a field is not valid (the exception names the field)
-//     * @throws UserAlreadyExistsException if the username is taken
-//     * @throws StorageException           if the database fails
-//     */
-//    public int registerPatient(String username, String password, String name, String surname, String gender,
-//                               String email, String phone, String dateOfBirth)
-//            throws InvalidInputException, UserAlreadyExistsException, StorageException {
-//        InputValidator.checkUsername(username);
-//        InputValidator.checkPassword("password", password);
-//        String cleanName = InputValidator.checkName("name", name);
-//        String cleanSurname = InputValidator.checkName("surname", surname);
-//        Gender parsedGender = InputValidator.parseEnum(Gender.class, gender, "gender");
-//        String cleanEmail = InputValidator.checkEmail(email);
-//        String cleanPhone = InputValidator.checkOptionalPhone(phone);
-//        LocalDate birthDate = InputValidator.parseOptionalBirthDate(dateOfBirth);
-//        if (userDao.exists(username)) {
-//            throw new UserAlreadyExistsException(username);
-//        }
-//        String salt = PasswordHasher.newSalt();
-//        return userDao.insertPatient(username, PasswordHasher.hash(password, salt), salt,
-//                cleanName, cleanSurname, parsedGender, cleanEmail, cleanPhone, birthDate);
-//    }
-//
-//    /**
-//     * Creates a doctor account. It starts PENDING_APPROVAL: the doctor cannot log in
-//     * until the administrator approves it
-//     * @return the id of the new user
-//     * @throws InvalidInputException      if a field is not valid
-//     * @throws UserAlreadyExistsException if the username is taken
-//     * @throws StorageException           if the database fails
-//     */
-//    public int registerDoctor(String username, String password, String name, String surname, String email,
-//                              String specialty, String gender)
-//            throws InvalidInputException, UserAlreadyExistsException, StorageException {
-//        InputValidator.checkUsername(username);
-//        InputValidator.checkPassword("password", password);
-//        String cleanName = InputValidator.checkName("name", name);
-//        String cleanSurname = InputValidator.checkName("surname", surname);
-//        String cleanEmail = InputValidator.checkEmail(email);
-//        DoctorSpecialty parsedSpecialty = InputValidator.parseEnum(DoctorSpecialty.class, specialty, "specialty");
-//        Gender parsedGender = InputValidator.parseEnum(Gender.class, gender, "gender");
-//        if (userDao.exists(username)) {
-//            throw new UserAlreadyExistsException(username);
-//        }
-//        String salt = PasswordHasher.newSalt();
-//        return userDao.insertDoctor(username, PasswordHasher.hash(password, salt), salt,
-//                cleanName, cleanSurname, cleanEmail, parsedSpecialty, parsedGender);
-//    }
-//
-//    /**
-//     * Checks a username and password.
-//     * @return the account of the user (without password data)
-//     * @throws AccountPendingException if the password is right but the doctor is not approved yet
-//     * @throws AuthenticationException if the user does not exist or the password is wrong
-//     * @throws StorageException        if the database fails
-//     */
-//    public User login(String username, String password) throws AuthenticationException, StorageException {
-//        UserDataAccessObject.StoredUser user = findWithPassword(username, password);
-//        // Checked AFTER the password, so this message never reveals anything to someone without it
-//        if (user.account().status() != AccountStatus.APPROVED) {
-//            throw new AccountPendingException("Your doctor account is waiting for approval by the administrator");
-//        }
-//        return user.account();
-//    }
-//
-//    /**
-//     * Changes a password. The current password is required, so nobody can change someone
-//     * else's password just by knowing the username (it also works for doctors still pending approval).
-//     * @throws AuthenticationException if the user does not exist or the current password is wrong
-//     * @throws InvalidInputException   if the new password is too short
-//     * @throws StorageException        if the database fails
-//     */
-//    public void changePassword(String username, String currentPassword, String newPassword)
-//            throws AuthenticationException, InvalidInputException, StorageException {
-//        UserDataAccessObject.StoredUser user = findWithPassword(username, currentPassword);
-//        InputValidator.checkPassword("newPassword", newPassword);
-//        String salt = PasswordHasher.newSalt(); // a new salt every time the password changes
-//        userDao.updatePassword(user.account().id(), PasswordHasher.hash(newPassword, salt), salt);
-//    }
-//
-//    /** Finds the user and checks the password; both failures give the same message. */
-//    private UserDataAccessObject.StoredUser findWithPassword(String username, String password)
-//            throws AuthenticationException, StorageException {
-//        if (username == null || password == null) {
-//            throw new AuthenticationException(LOGIN_FAILED);
-//        }
-//        UserDataAccessObject.StoredUser user = userDao.findByUsername(username)
-//                .orElseThrow(() -> new AuthenticationException(LOGIN_FAILED));
-//        if (!PasswordHasher.matches(password, user.salt(), user.passwordHash())) {
-//            throw new AuthenticationException(LOGIN_FAILED);
-//        }
-//        return user;
-//    }
+
+    private final UserManagerJDBC userManager;
+    private final DoctorManagerJDBC doctorManager;
+    private final PatientManagerJDBC patientManager;
+
+    /**
+     * Constructor for the AuthService class that initialises the managers for those tables involved in user authentication
+     * operations such as login or registration.
+     * @param userManager UserManagerJDBC object.
+     * @param doctorManager DoctorManagerJDBC object.
+     * @param patientManager PatientManagerJDBC object.
+     */
+    public AuthenticationService(UserManagerJDBC userManager, DoctorManagerJDBC doctorManager, PatientManagerJDBC patientManager){
+        // TODO SHOULD WE CHECK THE RECEIVED OBJECTS ARE NOT NULL?
+        this.userManager = userManager;
+        this.doctorManager = doctorManager;
+        this.patientManager = patientManager;
+    }
+
+    /**
+     * Method that implements the ManagerJDBC methods to insert a User received as parameter in the database.
+     * @param user User object.
+     * @param passwordHash
+     * @param salt
+     * @return the generated user ID.
+     */
+    public int RegisterUser(User user, String passwordHash, String salt){
+        // First, we check that all the fields are initialized using the validateNotBlank private method
+        validateNotBlank(user.getUsername(), "Username is required");
+        validateNotBlank(user.getPassword(), "Password is required");
+        validateNotBlank(user.getRole().toString(), "Role is required");
+        validateNotBlank(passwordHash, "Password hash is required");
+        validateNotBlank(salt, "Salt is required");
+
+        try {
+            if (user.getUserID() != null) {
+                throw new IllegalArgumentException("User already exists");
+            } else if (userManager.getUserByUsername(user.getUsername()) != null) {
+                throw new IllegalArgumentException("Username already used");
+            } else{
+                boolean successfulRegistration = userManager.register(user, passwordHash, salt);
+                if(successfulRegistration){
+                    return user.getUserID(); // which is actualized in the UserManagerJDBC method
+                }
+                throw new IllegalArgumentException("Error inserting the user in the database");
+            }
+        } catch(StorageException e){
+            throw new IllegalStateException("Error finding user ", e);
+        }
+    }
+
+    /**
+     * Method that implements the PatientManagerJDBC and inserts the Patient received as parameter in the database.
+     * @param patient Patient object to be inserted in the database.
+     */
+    public void registerPatient(Patient patient){
+        // First, we check that all the fields are initialized using the validateNotBlank private method
+        validateNotBlank(patient.getName(), "Name is required");
+        validateNotBlank(patient.getSurname(), "Surname is required");
+        validateNotBlank(patient.getEmail(), "Email is required");
+        validateNotBlank(patient.getPhoneNumber(), "Phone number is requires");
+        validateNotBlank(patient.getDateOfBirth().toString(), "Date of birth is required");
+        validateNotBlank(patient.getGender().toString(), "Gender is required");
+
+        try {
+            patientManager.insertPatient(patient);
+        } catch(StorageException e){
+            throw new IllegalStateException("Error finding user ", e);
+        }
+    }
+
+    /**
+     * Method that logs in  patient. It receives a username and a password by parameter and calls the respective methods of
+     * UserManager and PatientManager to retrieve the Patient object associated to the given credentials.
+     * @param username String that contains the username of the patient
+     * @param password String that contains the password of the patient.
+     * @return the Patient object.
+     */
+    public Patient loginPatient(String username, String password){
+        // First, we check that all the fields are initialized using the validateNotBlank private method
+        validateNotBlank(username, "Username is required");
+        validateNotBlank(password, "Password is required");
+
+        try{
+            // First, we retrieve the patient through the UserManager in order to get, by means of the
+            // patient ID (which is the user ID) the patient object
+            User user = userManager.getUserByUsernameAndPassword(username, password);
+            return patientManager.getPatientByUserId(user.getUserID());
+        } catch(StorageException e){
+            throw new IllegalStateException("Error finding user ", e);
+        }
+    }
+
+    /**
+     * Method tht retrieves the list of approved doctors.
+     * @return a list of Doctor objects.
+     */
+    public List<Doctor> getAvailableDoctors(){
+        try {
+            return doctorManager.getListOfDoctorsByStatus(AccountStatus.APPROVED);
+        } catch(StorageException e){
+            throw new IllegalStateException("Error finding doctors ", e);
+        }
+    }
+
+    /**
+     * Doctor that receives two IDS (one of a patient and another one of a doctor and sets the received doctor ID as
+     * the ID of the assigned doctor field of Patient of patientID received within the patients tble.
+     * @param patientID int variable that contains the ID of the patient.
+     * @param doctorID int variable that contains the ID of the doctor.
+     */
+    public void assignDoctorToPatient(int patientID, int doctorID){
+        // First, we check that both received IDs are valid
+        if(patientID <= 0 ){
+            throw new IllegalArgumentException("Invalid patient ID");
+        } else if(doctorID <= 0){
+            throw new IllegalArgumentException("Invalid doctor ID");
+        }
+        try {
+            boolean doctorAssignedSuccessfully = patientManager.updateAssignedDoctor(patientID, doctorID);
+            // TODO I SHOULD ALSO ADD THE PATIENT TO THE LIST OF PATIENTS OF THE DOCTOR HERE
+
+            if(!doctorAssignedSuccessfully){
+                throw new IllegalStateException("Error assigning the doctor ");
+            }
+
+        } catch(StorageException e){
+            throw new IllegalStateException("Error assigning the doctor ", e);
+        }
+    }
+
+    /**
+     * Method that receives a Patient instance and calls the appropriate method of PatientManagerJDBC to update the patient's data.
+     * If the operation is unsuccessful, then we throw an exception.
+     * @param patient Patient object that contains the information we wan to update in the database.
+     */
+    public void updatePatientsData(Patient patient){
+        // First, we check that all the fields are initialized using the validateNotBlank private method
+        validateNotBlank(patient.getName(), "Name is required");
+        validateNotBlank(patient.getSurname(), "Surname is required");
+        validateNotBlank(patient.getEmail(), "Email is required");
+        validateNotBlank(patient.getPhoneNumber(), "Phone number is requires");
+        validateNotBlank(patient.getDateOfBirth().toString(), "Date of birth is required");
+        validateNotBlank(patient.getGender().toString(), "Gender is required");
+
+        try{
+            boolean successfulUpdate = patientManager.updatePatientsData(patient);
+
+            if(!successfulUpdate){
+                throw new IllegalStateException("Error updating the patient's information");
+            }
+        } catch(StorageException e){
+            throw new IllegalStateException("Error assigning the doctor ", e);
+        }
+    }
+
+    // TODO ADD PASSWORD HASHERS HELPERS HERE
+
+    /**
+     * Private method used for checking that parameters are not null, so we can proceed with the desired operation.
+     * @param field field to check.
+     * @param exceptionMessage message to be thrown in the exception if the field happens to be null.
+     */
+    private void validateNotBlank(String field, String exceptionMessage){
+        if(field == null || field.isBlank()){
+            throw new IllegalArgumentException(exceptionMessage);
+        }
+    }
 }
-
-

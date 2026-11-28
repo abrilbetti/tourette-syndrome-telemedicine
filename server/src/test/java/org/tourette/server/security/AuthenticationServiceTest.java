@@ -12,7 +12,6 @@ import org.tourette.common.model.enums.Role;
 import org.tourette.server.no.db.Database;
 import org.tourette.server.no.db.UserDataAccessObject;
 import server.serverJDBC.ConnectionManagerJDBC;
-import server.service.AuthenticationService;
 
 import java.nio.file.Path;
 import java.sql.Connection;

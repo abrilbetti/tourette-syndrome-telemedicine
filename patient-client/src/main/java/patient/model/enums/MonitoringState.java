@@ -16,4 +16,6 @@ public enum MonitoringState {
     * Bitalino failed, it could also mean that the physiological data could not be successfully submitted to the server
     * CANCELLED_MONITORING: represents the state in which the patient cancelled a monitoring session
     * */
+
+    // TODO REMOVE THE CANCELLED MONITORING ????
 }

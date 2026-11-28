@@ -1,9 +1,9 @@
 package server.serverJDBC;
 
-import org.tourette.common.exceptions.StorageException;
-import org.tourette.common.model.MonitoringSession;
-import org.tourette.common.model.enums.MonitoringState;
-import org.tourette.common.model.enums.SignalMeasured;
+import server.exceptions.StorageException;
+import server.model.MonitoringSession;
+import server.model.enums.MonitoringState;
+import server.model.enums.SignalMeasured;
 
 import java.sql.*;
 import java.time.LocalDateTime;

@@ -1,6 +1,6 @@
 package server.serverJDBC;
 
-import org.tourette.common.exceptions.StorageException;
+import server.exceptions.StorageException;
 
 import java.io.IOException;
 import java.nio.file.Files;
