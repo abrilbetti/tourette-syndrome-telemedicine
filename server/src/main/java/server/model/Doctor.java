@@ -4,6 +4,7 @@ import server.model.enums.AccountStatus;
 import server.model.enums.DoctorSpecialty;
 import server.model.enums.Gender;
 
+
 public class Doctor {
     private final int doctorID;
     // Final because a patient is assigned a userID instantly when created (the user ID comes within the server's response after RegistrationStep1)
