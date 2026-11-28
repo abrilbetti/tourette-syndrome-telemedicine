@@ -71,6 +71,9 @@ public class MonitoringSession {
         if(patientID <= 0){
             throw new IllegalArgumentException("The patient's ID must be positive");
         }
+        if(signsAndSymptomsID <= 0){
+            throw new IllegalArgumentException("The signs and symptomsID ID must be positive");
+        }
         if(!endTime.isAfter(startTime)){
             throw new IllegalArgumentException("The end time must be after the start time");
         }

@@ -1,5 +1,4 @@
 package patient.ui.view;
-import org.tourette.common.ui.LoginActions;
 import patient.ui.PatientActions;
 
 import javax.swing.*;

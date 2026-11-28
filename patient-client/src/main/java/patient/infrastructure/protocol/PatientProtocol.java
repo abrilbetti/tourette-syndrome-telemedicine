@@ -7,8 +7,10 @@ import patient.model.*;
 import patient.model.enums.AccountStatus;
 import patient.model.enums.MonitoringState;
 import patient.infrastructure.bitalino.Frame;
+import patient.model.enums.SignalMeasured;
 
 import java.io.IOException;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
@@ -16,7 +18,7 @@ import java.util.Objects;
 
 /**
  * Defines the patient-side application communication protocol.
- * This class is responsible for serializing outgoing requests into JSON and for deserializing incoming JSON responses
+ * This class is responsible for converting outgoing requests into JSON and for processing incoming JSON responses
  * from the server.
  */
 public class PatientProtocol {
@@ -32,21 +34,22 @@ public class PatientProtocol {
     public static final String LOGIN = "LOGIN";
     public static final String SUBMIT_SIGNS_AND_SYMPTOMS = "SUBMIT_SIGNS_AND_SYMPTOMS";
     public static final String SUBMIT_MONITORING = "SUBMIT_MONITORING";
-    public static final String CREATE_MONITORING_SESSION = "CREATE_MONITORING_SESSION";
-    public static final String UPDATE_MONITORING_SESSION = "UPDATE_MONITORING_SESSION";
+    public static final String SUBMIT_MONITORING_SESSION = "SUBMIT_MONITORING_SESSION";
     public static final String GET_MONITORING_SESSIONS = "GET_MONITORING_SESSIONS";
     public static final String GET_DOCTORS = "GET_DOCTORS";
     public static final String CHOOSE_DOCTOR = "CHOOSE_DOCTOR";
-    public static final String SET_PATIENT_INFO = "SET_PATIENT_INFO";
-    public static final String GET_SIGNS_AND_SYMPTOMS = "GET_SIGNS_AND_SYMPTOMS";
+    public static final String UPDATE_PATIENT_INFO = "UPDATE_PATIENT_INFO";
+    public static final String GET_SIGNS_AND_SYMPTOMS_QUESTIONNAIRES = "GET_SIGNS_AND_SYMPTOMS_QUESTIONNAIRES";
 
     // Response statuses from the server
     public static final String OK = "OK";
     public static final String ERROR = "ERROR";
     public static final int SUCCESSFUL_SUBMISSION = -1;
 
-    // Monitoring submission configuration
-    private static final int TOTAL_FRAMES = 60000;
+    // Monitoring submission configuration: N_frames = sampling_frequency * time_seconds
+    private static final int SAMPLING_FREQUENCY = 100;
+    private static final int MONITORING_DURATION_SECONDS = 10*60; // 600
+    private static final int TOTAL_FRAMES = SAMPLING_FREQUENCY * MONITORING_DURATION_SECONDS; //60000;
     private static final int FRAMES_PER_BLOCK = 1000;
     private static final int TOTAL_BLOCKS = TOTAL_FRAMES/FRAMES_PER_BLOCK;
 
@@ -55,11 +58,19 @@ public class PatientProtocol {
     * A JSON response containing ERROR is not a communication exception, it is a response from the server that
     * PatientProtocol interprets.
     * We followed this logic: one serialization method per request action and one deserialization method per response action.
-    * All serialization methods return String, representing the JSON message sent to the server.
-    * All deserialization methods return the actual information needed: Patient, int, boolean, List<...>.
+    * All toJson() methods return String, representing the JSON message sent to the server.
+    * All fromJson() methods return the actual information needed: Patient, int, boolean, List<...>.
     * Server errors are handled consistently: methods returning objects or IDs throw an exception when the server returns "ERROR";
-    * confirmation-only methods return "false" for "ERROR". The PatientController decides which messages to display in the GUI.
     * */
+
+    /*
+    * SUPER IMPORTANT EXPLANATION!!!!
+    * toJson() methods rely on our parametrized constructors for internal validation of the objects via guard clauses.
+    * HOWEVER, fromJson() methods do NOT call our parametrized constructor when reconstructing the object. Therefore, if
+    * the server sends a corrupted JSON missing a required field, Gson will silently give us an object with invalid attributes
+    * without throwing any exception, this is because Gson bypasses our constructors!
+    * To prevent this, we need to explicitly check the returned fields from the JSON.
+    *  */
 
     /// Gson: provides methods for converting Java objects to JSON and JSON to Java objects
     /// JsonElement: the general representation of any JSON value. Allows our helper methods in this class to accept different
@@ -69,12 +80,13 @@ public class PatientProtocol {
     // TODO THE SERVER MUST USE THE SAME ACTION NAMES AND FIELD NAMES -> WHICH IS OUR JSON "CONTRACT"
 
     /**
-     * Constructor that initializes Gson with support for LocalDateTime.
+     * Constructor that initializes Gson with support for LocalDate and LocalDateTime though custom TypeAdapters.
      * Since Gson does not provide built-in serialization support for LocalDateTime.
      */
     public PatientProtocol() {
         GsonBuilder gsonBuilder = new GsonBuilder();
-        this.gson = gsonBuilder.registerTypeAdapter(LocalDateTime.class, new TypeAdapter<LocalDateTime>() { // <-- Opening brace starts a hidden subclass!
+        // Register the LocalDateTime adapter
+        gsonBuilder.registerTypeAdapter(LocalDateTime.class, new TypeAdapter<LocalDateTime>() { // <-- Opening brace starts a hidden subclass!
             @Override
             public void write(JsonWriter out, LocalDateTime value) throws IOException {
                 out.value(value.toString());
@@ -84,177 +96,278 @@ public class PatientProtocol {
             public LocalDateTime read(JsonReader in) throws IOException {
                 return LocalDateTime.parse(in.nextString());
             }
-        }.nullSafe()).create();
+        }.nullSafe());
+
+        // Register the LocalDate adapter
+        gsonBuilder.registerTypeAdapter(LocalDate.class, new TypeAdapter<LocalDate>() {
+            @Override
+            public void write(JsonWriter out, LocalDate value) throws IOException{
+                out.value(value.toString());
+            }
+            @Override
+            public LocalDate read(JsonReader in) throws IOException {
+                return LocalDate.parse(in.nextString());
+            }
+        }.nullSafe());
+
+        // Create the Gson with both registered type adapters
+        this.gson = gsonBuilder.create();
     }
 
     /**
-     * Serializes the user's account registration credentials.
+     * Converts to JSON the user's account registration credentials.
      * @param user object of User that is registering.
-     * @return the serialized login request ready to be sent to the server
+     * @return the JSON-format login request ready to be sent to the server
      */
     public String toJsonUserRegistration(User user){
         // Guard clauses
+        // NOTE: we don't perform any validations of the User internal attributes, since that is the responsibility of
+        //the corresponding constructor
         Objects.requireNonNull(user, "The user cannot be null");
         if(user.getUserID() != null){
             throw new IllegalArgumentException("The user already has an assigned ID");
         }
+        // Create the data element
+        JsonElement data = gson.toJsonTree(user);
 
-        // Serialize the monitoring session
-        String serializedRequest = toJsonRequest(USER_REGISTRATION, gson.toJsonTree(user));
-        return serializedRequest;
+        // Build the common request structure
+        JsonObject request = buildCommonRequestFields(USER_REGISTRATION, data);
+
+        // Convert the request into a JSON string
+        String jsonRequest = gson.toJson(request);
+        return jsonRequest;
     }
 
     /**
-     * Deserializes the User object returned by the server.
+     * Processes from JSON the User object returned by the server.
      * @param json JSON-format string containing the user's ID received from the server
-     * @return the deserialized ID of the user
+     * @return the parsed ID of the user
      */
     public int fromJsonUserRegistration(String json){
+        // Convert the JSON string into a JsonObject
         JsonObject response = gson.fromJson(json, JsonObject.class);
-        // Extract the data from the server's response
-        JsonElement data = fromJsonResponseData(response, USER_REGISTRATION);
 
-        // Guard clauses
-        if(!data.isJsonObject()){
-            throw new IllegalArgumentException("The response data must be a JSON object");
+        // Validate the common response fields
+        validateFromJsonResponse(response, USER_REGISTRATION);
+
+        // Interpret the response status
+        String status = response.get("status").getAsString();
+        if(ERROR.equals(status)){
+            String info = "Unknown server error";
+            if(response.has("info")){
+                info = response.get("info").getAsString();
+            }
+            throw new IllegalStateException(info); // we notify the patient of an error
         }
 
-        JsonObject dataObject = data.getAsJsonObject();
-        if(!dataObject.has("userID") || dataObject.get("userID").isJsonNull()){
-            throw new IllegalArgumentException("The response does not contain a user ID");
+        // Validate that the structure of the "data" field is a JsonObject
+        if(!response.get("data").isJsonObject()){
+            throw new IllegalArgumentException("The data response must be a JSON object");
         }
 
-        // Extract the user ID
-        JsonElement idElement = dataObject.get("userID");
-        int userID = idElement.getAsBigDecimal().intValueExact();
+        // Extract the data from the successful response
+        JsonObject data = response.get("data").getAsJsonObject();
+
+        // Validate the received ID
+        validateIntegerFieldWithinDataField(data, "userID", 1, Integer.MAX_VALUE);
+
+        // Extract the ID
+        int userID = data.get("userID").getAsBigDecimal().intValueExact();
         return userID;
     }
 
     /**
-     * Serializes the patient's account registration credentials.
+     * Converts to JSON the patient's account registration credentials.
      * @param patient object of Patient that is registering.
-     * @return the serialized login request ready to be sent to the server.
+     * @return the JSON-format login request ready to be sent to the server.
      */
     public String toJsonClientRegistration(Patient patient){
-        // Guard clauses
+        // Guard clause. NOTE: we don't introduce any additional guard clauses since our Patient constructor guarantees
+        //the integrity of its attributes
         Objects.requireNonNull(patient, "The patient cannot be null");
-        if(patient.getPatientID() <=0){
-            throw new IllegalArgumentException("The ID of the patient is invalid");
-        }
 
-        // Serialize the monitoring session
-        String serializedRequest = toJsonRequest(CLIENT_REGISTRATION, gson.toJsonTree(patient));
-        return serializedRequest;
+        // Create the data element
+        JsonElement data = gson.toJsonTree(patient);
+
+        // Build the common request structure
+        JsonObject request = buildCommonRequestFields(CLIENT_REGISTRATION, data);
+
+        // Convert the request into a JSON string
+        String jsonRequest = gson.toJson(request);
+        return jsonRequest;
     }
 
     /**
-     * Deserializes the User object returned by the server.
+     * Processes from JSON the User object returned by the server.
      * @param json JSON-format string containing the client's ID received from the server
      * @return true if the request was successful or false otherwise.
      */
     public boolean fromJsonClientRegistration(String json){
+        // Convert the JSON string into a JsonObject
         JsonObject response = gson.fromJson(json, JsonObject.class);
 
-        boolean successfulResponse = fromJsonConfirmationResponse(response, CLIENT_REGISTRATION);
-        return successfulResponse;
+        // Validate the common response fields
+        validateFromJsonResponse(response, CLIENT_REGISTRATION);
+
+        // Interpret the response status
+        String status = response.get("status").getAsString();
+        boolean isASuccessfulResponse = OK.equals(status);
+        return isASuccessfulResponse;
     }
 
 
 
     /**
-     * Serializes the patient's login credentials.
+     * Converts to JSON the patient's login credentials.
      * @param username patient's username
      * @param password patient's password
-     * @return the serialized login request ready to be sent to the server
+     * @return the JSON-format login request ready to be sent to the server
      */
     public String toJsonLogin(String username, String password){
-        // Guard clause
+        // Guard clause. NOTE: in this case we have to maintain these sanity checks because this method receives two strings
+        //rather than an object whose constructor has already validated its attributes
         if(username == null || username.isBlank() || password == null || password.isBlank()){
             throw new IllegalArgumentException("Username and password are required");
         }
-        // TODO ADD if user.Role == Role.DOCTOR || user.Role == Role.ADMIN --> data = null so an error message is returned?
 
+        // Create the data object
         JsonObject data = new JsonObject();
         data.addProperty("username", username);
         data.addProperty("password", password);
 
-        String serializedRequest = toJsonRequest(LOGIN, data);
-        return serializedRequest;
+        // Build the common request structure
+        JsonObject request = buildCommonRequestFields(LOGIN, data);
+
+        // Convert the request into a JSON string
+        String jsonRequest = gson.toJson(request);
+        return jsonRequest;
     }
 
     /**
-     * Deserializes the patient object returned by the server.
+     * Processes from JSON the patient object returned by the server.
      * @param json JSON-format string containing the patient received from the server
-     * @return the deserialized patient object
+     * @return the parsed patient object
      */
     public Patient fromJsonLogin(String json){
+        // Convert the JSON string into a JsonObject
         JsonObject response = gson.fromJson(json, JsonObject.class);
 
-        // Extract the data from the server response
-        JsonElement data = fromJsonResponseData(response, LOGIN);
+        // Validate the common response fields
+        validateFromJsonResponse(response, LOGIN);
 
-        Patient deserializedPatient = gson.fromJson(data, Patient.class);
-        return deserializedPatient;
+        // Interpret the response status
+        String status = response.get("status").getAsString();
+        if(ERROR.equals(status)){
+            String info = "Unknown server error";
+
+            if(response.has("info")){
+                info = response.get("info").getAsString();
+            }
+            throw new IllegalStateException(info); // we notify the patient about an error
+        }
+
+        // Validate that the structure of the "data" field is a JsonObject
+        if(!response.get("data").isJsonObject()){
+            throw new IllegalArgumentException("The response data must be a JSON object");
+        }
+        // Extract the data from the successful response
+        JsonObject data = response.get("data").getAsJsonObject();
+
+        // Validate the JSON representation of a Patient int attributes (represented as Number in JSON)
+        validateIntegerFieldWithinDataField(data, "patientID", 1, Integer.MAX_VALUE);
+        validateIntegerFieldWithinDataField(data, "assignedDoctorID", -1, Integer.MAX_VALUE); // -1 is
+        //a valid assigned doctor ID since it represents the case in which no doctor has been assigned to the patient yet
+        if(data.get("assignedDoctorID").getAsInt() == 0){
+            throw new IllegalArgumentException("Invalid assigned doctor ID");
+        }
+
+        // Validate JSON representation of a Patient object-type attributes (represented as String in JSON)
+        validateStringFieldWithinDataField(data, "name");
+        validateStringFieldWithinDataField(data, "surname");
+        validateStringFieldWithinDataField(data, "email");
+        validateStringFieldWithinDataField(data, "phoneNumber");
+        validateStringFieldWithinDataField(data, "dateOfBirth");
+        validateStringFieldWithinDataField(data, "gender");
+
+        // Validate the monitoring session list
+        if(!data.has("monitoringSessionList") || !data.get("monitoringSessionList").isJsonArray()){
+            throw new IllegalArgumentException("The monitoring session list must be a JSON array");
+        }
+
+        // Convert the JSON data into a Patient object
+        Patient parsedPatient = gson.fromJson(data, Patient.class);
+        return parsedPatient;
     }
 
     /**
-     * Serializes the patient's signs and symptoms questionnaire
+     * Converts to JSON the patient's signs and symptoms questionnaire
      * @param signsAndSymptomsQuestionnaire object to serialize
-     * @return serialized JSON request
+     * @return the JSON-format of the patient's signs and symptoms questionnaire
      */
     public String toJsonSignsAndSymptoms(SignsAndSymptoms signsAndSymptomsQuestionnaire){
-        // Guard clause
+        // Guard clauses
         Objects.requireNonNull(signsAndSymptomsQuestionnaire, "The questionnaire cannot be null");
+        if(signsAndSymptomsQuestionnaire.getSignsAndSymptomsID() != null){
+            throw new IllegalArgumentException("The questionnaire already has an assigned ID");
+        }
+        // Create the data element
+        JsonElement data = gson.toJsonTree(signsAndSymptomsQuestionnaire);
 
-        String serializedRequest = toJsonRequest(SUBMIT_SIGNS_AND_SYMPTOMS, gson.toJsonTree(signsAndSymptomsQuestionnaire));
-        return serializedRequest;
+        // Build the common request structure
+        JsonObject request = buildCommonRequestFields(SUBMIT_SIGNS_AND_SYMPTOMS, data);
+
+        // Convert the request into a JSON string
+        String jsonRequest = gson.toJson(request);
+        return jsonRequest;
     }
 
     // TODO STILL NEED TO FIND OUT IF THE DESERIALIZATION SHOULD RETURN THE SIGNS AND SYMPTOMS OBJECT OR ONLY ITS ID --> return only the id!
 
     /**
-     * Deserializes the ID generated by the database after successfully storing the patient's signs and symptoms.
+     * Processes from JSON the ID generated by the database after successfully storing the patient's signs and symptoms.
      * @param json JSON-format string containing the server's response
-     * @return the signs and symptoms ID assigned by the database
+     * @return the parsed signs and symptoms ID assigned by the database
      */
     public int fromJsonSignsAndSymptoms(String json){
+        // Convert the JSON string into a JsonObject
         JsonObject response = gson.fromJson(json, JsonObject.class);
 
-        // Extract the data from the server response
-        JsonElement data = fromJsonResponseData(response, SUBMIT_SIGNS_AND_SYMPTOMS);
+        // Validate the common response fields
+        validateFromJsonResponse(response, SUBMIT_SIGNS_AND_SYMPTOMS);
 
-        // Guard clause to verify the expected data structure
-        if(!data.isJsonObject()){
-            throw new IllegalArgumentException("The response data must be a JSON object");
+        // Interpret the response status
+        String status = response.get("status").getAsString();
+        if(ERROR.equals(status)){
+            String info = "Unknown server error";
+            if(response.has("info")){
+                info = response.get("info").getAsString();
+            }
+            throw new IllegalStateException(info);
         }
 
-        JsonObject dataObject = data.getAsJsonObject();
-
-        // Guard clause to verify that the signs and symptoms ID exists
-        if(!dataObject.has("signsAndSymptomsID") || dataObject.get("signsAndSymptomsID").isJsonNull()){
-            throw new IllegalArgumentException("The response does not contain a signs and symptoms ID");
-
+        // Validate that the structure of the "data" field is a JsonObject
+        if(!response.get("data").isJsonObject()){
+            throw new IllegalArgumentException("The data response must be a JSON object");
         }
+
+        // Extract the data from the successful response
+        JsonObject data = response.get("data").getAsJsonObject();
+
+        // Validate the received ID
+        validateIntegerFieldWithinDataField(data, "signsAndSymptomsID", 1, Integer.MAX_VALUE);
 
         // Extract the ID
-        JsonElement idElement = dataObject.get("signsAndSymptomsID");
-        int signsAndSymptomsID = idElement.getAsBigDecimal().intValueExact();
-
-        // Guard clause
-        if(signsAndSymptomsID <= 0){ // Technically, this could never happen since the ID is automatically assigned by the database
-            //However, we include this sanity check as it is a good practice if we decide to change our DB provider in the future
-            throw new IllegalArgumentException("The signs and symptoms ID must be positive");
-        }
+        int signsAndSymptomsID = data.get("signsAndSymptomsID").getAsBigDecimal().intValueExact();
         return signsAndSymptomsID;
     }
 
     /**
-     * Serializes the recorded physiological signal frames into multiple JSON requests belonging to the same monitoring session.
+     * Converts to JSON the recorded physiological signal frames into multiple JSON requests belonging to the same monitoring session.
      * @param monitoringSessionID ID assigned by the database
      * @param samplingFrequency acquisition frequency in Hz
      * @param channelsToAcquire acquired physiological channels
      * @param recordedFrames complete list of recorded frames
-     * @return the list of serialized monitoring requests
+     * @return the JSON-format list of monitoring requests
      */
     public List<String> toJsonMonitoring(int monitoringSessionID, int samplingFrequency, int[] channelsToAcquire,
                                          List<Frame> recordedFrames){
@@ -265,8 +378,8 @@ public class PatientProtocol {
             //However, we include this sanity check as it is a good practice if we decide to change our DB provider in the future
             throw new IllegalArgumentException("The monitoring session ID must be positive");
         }
-        if(samplingFrequency != 100){
-            throw new IllegalArgumentException("The sampling frequency must be 100 Hz");
+        if(samplingFrequency != SAMPLING_FREQUENCY){
+            throw new IllegalArgumentException("The sampling frequency must be " + SAMPLING_FREQUENCY + " Hz");
         }
         if(channelsToAcquire.length == 0 || channelsToAcquire.length > 2){
             throw new IllegalArgumentException("One or two channels must be selected");
@@ -280,9 +393,12 @@ public class PatientProtocol {
         if(channelsToAcquire.length == 2 && channelsToAcquire[0] >= channelsToAcquire[1]){
             throw new IllegalArgumentException("Channels must be in ascending order");
         }
+        if(recordedFrames.size() != TOTAL_FRAMES){
+            throw new IllegalArgumentException("Exactly " + TOTAL_FRAMES + " frames are required");
+        }
 
-        // Create a list containing all the serialized JSON requests
-        List<String> serializedRequests = new ArrayList<>();
+        // Create a list containing all JSON requests
+        List<String> jsonRequestsList = new ArrayList<>();
         for(int blockIndex=0; blockIndex<TOTAL_BLOCKS; blockIndex++){ // from 0 to 59
             // Calculate the frame indices for the current block
             int startIndex = blockIndex * FRAMES_PER_BLOCK; // e.g., Block 0: startIndex = 0 * 1000 = 0
@@ -295,11 +411,14 @@ public class PatientProtocol {
             data.add("channelsToAcquire", gson.toJsonTree(channelsToAcquire));
             data.addProperty("blockIndex", blockIndex);
             data.addProperty("totalBlocks", TOTAL_BLOCKS);
-            JsonArray oneBlockFramesArray = new JsonArray(); // JSON array containing the frames of this block
 
+            // Create the JSON array containing the frames of this block
+            JsonArray oneBlockFramesArray = new JsonArray();
             for(int frameIndex=startIndex; frameIndex<=endIndex; frameIndex++){
                 Frame frame = recordedFrames.get(frameIndex);
-                JsonArray oneFrameArray = new JsonArray(); // JSON array containing the samples of one frame
+
+                // Create the JSON array containing the samples of one frame
+                JsonArray oneFrameArray = new JsonArray();
 
                 for(int channelIndex=0; channelIndex<channelsToAcquire.length; channelIndex++){
                     oneFrameArray.add(frame.analog[channelIndex]); // extract the samples of the selected channel/(s)
@@ -310,167 +429,138 @@ public class PatientProtocol {
                 oneBlockFramesArray.add(oneFrameArray); // add the frame to the current block
             }
 
-            data.add("frames", oneBlockFramesArray); // add the frames to the current block
+            data.add("frames", oneBlockFramesArray); // add the frames to data object
 
-            // Serialize one request per block
-            String serializedRequest = toJsonRequest(SUBMIT_MONITORING, data);
-            serializedRequests.add(serializedRequest); // add the serialized request to the list
+            // Build the common request structure
+            JsonObject request = buildCommonRequestFields(SUBMIT_MONITORING, data);
+
+            // Convert the request into a JSON string
+            String jsonRequest = gson.toJson(request);
+            // Add the JSON request to the list
+            jsonRequestsList.add(jsonRequest); // add the serialized request to the list
         }
-        return serializedRequests;
+        return jsonRequestsList;
     }
 
     /**
-     * Deserializes the server response after submitting ONE block of physiological monitoring data
+     * Processes from JSON the server response after submitting ONE block of physiological monitoring data
      * @param json JSON-format string containing the server's response
-     * @return -1 if the block was successfully submitted. Otherwise, the index of the failed block
+     * @return -1 if the block was successfully submitted. Otherwise, the parsed index of the failed block
      */
     public int fromJsonMonitoring(String json){
+        // Convert the JSON string into a JsonObject
         JsonObject response = gson.fromJson(json, JsonObject.class);
 
-        // TODO FIX THIS: call the fromJsonConfirmationResponse directly??
-        // Extract the common structure of the server's response
-        JsonObject response = fromJsonConfirmationResponse(response, SUBMIT_MONITORING);
+        // Validate the common response fields
+        validateFromJsonResponse(response, SUBMIT_MONITORING);
 
+        // Interpret the response status
         String status = response.get("status").getAsString();
 
-        // CASE 1: successful submission
+        // CASE 1: successful submission of the monitoring bock
         if(OK.equals(status)){
             return SUCCESSFUL_SUBMISSION;
+        } else{ // CASE 2: unsuccessful submission of the monitoring block
+            // Validate that the structure of the "data" field is a JsonObject
+            if(!response.get("data").isJsonObject()){
+                throw new IllegalArgumentException("The data response must be a JSON object");
+            }
+
+            // Extract the data from the unsuccessful response
+            JsonObject data = response.getAsJsonObject("data");
+
+            // Validate the received block index
+            validateIntegerFieldWithinDataField(data, "blockIndex", 0, TOTAL_BLOCKS-1);
+
+            // Extract the failed block index
+            int blockIndex = data.get("blockIndex").getAsBigDecimal().intValueExact();
+            return blockIndex;
         }
-
-        // CASE 2: unsuccessful submission
-        // Guard clauses
-        if(!response.has("data") || !response.get("data").isJsonObject()){
-            throw new IllegalArgumentException("The response must contain a JSON data object");
-        }
-        JsonObject dataObject = response.getAsJsonObject("data");
-
-        if(!dataObject.has("blockIndex") || dataObject.get("blockIndex").isJsonNull()){
-            throw new IllegalArgumentException("The response does not contain a block index");
-        }
-
-        int blockIndex = dataObject.get("blockIndex").getAsBigDecimal().intValueExact();
-
-        if(blockIndex < 0 || blockIndex >= TOTAL_BLOCKS){ // We verify that the block index is within the expected range
-            //(which should be because this class has serialized it), but we check it anyway, just in case the server
-            //accidentally returns an invalid index
-            throw new IllegalArgumentException("Invalid monitoring block index");
-        }
-
-        return blockIndex;
     }
 
     /**
-     * Serializes a new monitoring session that has not yet been inserted into the database.
-     * @param monitoringSession monitoring session to be created
-     * @return the serialized monitoring session request
+     * Converts to JSON a new monitoring session whose physiological acquisition has been successfully completed but which
+     * has not yet been inserted into the database.
+     * @param monitoringSession monitoring session to be submitted
+     * @return the JSON-format monitoring session request
      */
     public String toJsonMonitoringSession(MonitoringSession monitoringSession){
-        // Guard clauses
+        // Guard clauses to validate the case in which the constructor that allows null values in MonitoringSession has been
+        //passed as null value parameter
         Objects.requireNonNull(monitoringSession, "The monitoring session cannot be null");
         if(monitoringSession.getMonitoringSessionID() != null){
             throw new IllegalArgumentException("The monitoring session already has an assigned ID");
         }
-        if(monitoringSession.getPatientID() <= 0){ // Technically, this could never happen since the ID is automatically assigned by the database
-            //However, we include this sanity check as it is a good practice if we decide to change our DB provider in the future
-            throw new IllegalArgumentException("The patient ID must be positive");
-        }
-        if(monitoringSession.getSignsAndSymptomsID() == null || monitoringSession.getSignsAndSymptomsID() <= 0){ // Technically, this could never happen since the ID is automatically assigned by the database
-            //However, we include this sanity check as it is a good practice if we decide to change our DB provider in the future
+        if(monitoringSession.getSignsAndSymptomsID() == null){
             throw new IllegalArgumentException("The monitoring session must have an associated signs and symptoms questionnaire ID");
         }
+        Objects.requireNonNull(monitoringSession.getStartTime(), "The start time cannot be null");
+        Objects.requireNonNull(monitoringSession.getEndTime(), "The end time cannot be null");
+        if(monitoringSession.getMonitoringState() != MonitoringState.PENDING_SUBMISSION){
+            throw new IllegalArgumentException("The monitoring session must be pending submission");
+        }
+        if(monitoringSession.getSignalMeasured() == SignalMeasured.NONE){
+            throw new IllegalArgumentException("At least one physiological signal must be measured");
+        }
 
-        // Serialize the monitoring session
-        String serializedRequest = toJsonRequest(CREATE_MONITORING_SESSION, gson.toJsonTree(monitoringSession));
-        return serializedRequest;
+        // Create the data element
+        JsonElement data = gson.toJsonTree(monitoringSession);
+
+        // Build the common request structure
+        JsonObject request = buildCommonRequestFields(SUBMIT_MONITORING_SESSION, data);
+
+        // Convert the request into a JSON string
+        String jsonRequest = gson.toJson(request);
+        return jsonRequest;
     }
 
     /**
-     * Deserializes the server response after creating a new monitoring session.
+     * Processes from JSON the server's response after successfully storing the monitoring session metadata.
      * @param json JSON-format string containing the server's response
-     * @return the monitoring session ID generated by the database
+     * @return the parsed monitoring session ID generated by the database
      */
     public int fromJsonMonitoringSession(String json){
+        // Convert the JSON string into a JsonObject
         JsonObject response = gson.fromJson(json, JsonObject.class);
 
-        // Extract the data from the server's response
-        JsonElement data = fromJsonResponseData(response, CREATE_MONITORING_SESSION);
+        // Validate the common response fields
+        validateFromJsonResponse(response, SUBMIT_MONITORING_SESSION);
 
-        // Guard clauses
-        if(!data.isJsonObject()){
+        // Interpret the response status
+        String status = response.get("status").getAsString();
+        if(ERROR.equals(status)){
+            String info = "Unknown server error";
+            if(response.has("info")){
+                info = response.get("info").getAsString();
+            }
+            throw new IllegalStateException(info);
+        }
+
+        // Validate that the structure of the "data" field is a JSON object
+        if(!response.get("data").isJsonObject()){
             throw new IllegalArgumentException("The response data must be a JSON object");
         }
 
-        JsonObject dataObject = data.getAsJsonObject();
-        if(!dataObject.has("monitoringSessionID") || dataObject.get("monitoringSessionID").isJsonNull()){
-            throw new IllegalArgumentException("The response does not contain a monitoring session ID");
-        }
+        // Extract the data from successful response
+        JsonObject data = response.getAsJsonObject("data");
 
-        // Extract the monitoring session ID
-        JsonElement idElement = dataObject.get("monitoringSessionID");
-        int monitoringSessionID = idElement.getAsBigDecimal().intValueExact();
+        // Validate the received ID
+        validateIntegerFieldWithinDataField(data, "monitoringSessionID", 1, Integer.MAX_VALUE);
+
+        // Extract the ID
+        int monitoringSessionID = data.get("monitoringSessionID").getAsBigDecimal().intValueExact();
         return monitoringSessionID;
     }
 
     /**
-     * Serializes a request to update the acquisition information of an existing monitoring session.
-     * @param monitoringSession monitoring session to be updated
-     * @return the serialized update request
-     */
-    public String toJsonUpdateMonitoringSession(MonitoringSession monitoringSession){
-        // Guard clauses
-        Objects.requireNonNull(monitoringSession, "The monitoring session cannot be null");
-        if(monitoringSession.getMonitoringSessionID() == null || monitoringSession.getMonitoringSessionID() <= 0){ // Technically, this could never happen since the ID is automatically assigned by the database
-            //However, we include this sanity check as it is a good practice if we decide to change our DB provider in the future
-            throw new IllegalArgumentException("The monitoring session must have a valid assigned ID");
-        }
-        Objects.requireNonNull(monitoringSession.getMonitoringState(), "The monitoring state cannot be null");
-        Objects.requireNonNull(monitoringSession.getSignalMeasured(), "The signal measured cannot be null");
-
-        // NOTE: the server is responsible for completing the session. A monitoring session is completed when it has been
-        //successfully sent to the server
-        if(monitoringSession.getMonitoringState() == MonitoringState.COMPLETED_MONITORING){
-            throw new IllegalArgumentException("Only the server can mark as completed a monitoring session");
-        }
-
-        // Create the data object
-        // NOTE: we don't serialize the entire MonitoringSession object using gson.toJsonTree(monitoringSession).
-        //Instead, we manually create the JSON data object containing only the session ID and the attributes that can be updated.
-        //This prevents the update operation from unnecessarily transmitting extra information that is already stored in the database
-        JsonObject data = new JsonObject();
-        data.addProperty("monitoringSessionID", monitoringSession.getMonitoringSessionID());
-        data.add("startTime", gson.toJsonTree(monitoringSession.getStartTime()));
-        data.add("endTime", gson.toJsonTree(monitoringSession.getEndTime()));
-        data.add("monitoringState", gson.toJsonTree(monitoringSession.getMonitoringState()));
-        data.add("signalMeasured", gson.toJsonTree(monitoringSession.getSignalMeasured()));
-
-        // Serialize the request
-        String serializedRequest = toJsonRequest(UPDATE_MONITORING_SESSION, data);
-        return serializedRequest;
-    }
-
-    /**
-     * Deserializes the server's response after updating an existing monitoring session.
-     * @param json JSON-format string containing the server's response
-     * @return true if the session was successfully updated. Otherwise, false
-     */
-    public boolean fromJsonUpdateMonitoringSession(String json){
-        JsonObject response = gson.fromJson(json, JsonObject.class);
-
-
-        boolean successfulResponse = fromJsonConfirmationResponse(response, UPDATE_MONITORING_SESSION);
-        return successfulResponse;
-    }
-
-    /**
-     * Serializes a request to retrieve all monitoring sessions.
+     * Converts to JSON a request to retrieve the completed monitoring sessions associated to a particular patient.
      * @param patientID ID of the patient whose monitoring sessions are to be retrieved
-     * @return the serialized request
+     * @return the JSON-format request
      */
     public String toJsonGetMonitoringSessions(int patientID){
-        // Guard clause
-        if(patientID <= 0){ // Technically, this could never happen since the ID is automatically assigned by the database
-            //However, we include this sanity check as it is a good practice if we decide to change our DB provider in the future
+        // Guard clause. NOTE: in this case we have to maintain this sanity check because this method receives one int
+        //value rather than an object whose constructor has already validated its attributes
+        if(patientID <= 0){
             throw new IllegalArgumentException("The patient ID must be positive");
         }
 
@@ -478,105 +568,156 @@ public class PatientProtocol {
         JsonObject data = new JsonObject();
         data.addProperty("patientID", patientID);
 
-        // Serialize the request
-        String serializedRequest = toJsonRequest(GET_MONITORING_SESSIONS, data);
-        return serializedRequest;
+        // Build the common request structure
+        JsonObject request = buildCommonRequestFields(GET_MONITORING_SESSIONS, data);
+
+        // Convert the request into a JSON string
+        String jsonRequest = gson.toJson(request);
+        return jsonRequest;
     }
 
     /**
-     * Deserializes the server's response containing the monitoring sessions associated with a particular patient.
+     * Processes from JSON the server's response containing the completed monitoring sessions associated with a particular patient.
      * @param json JSON-format string containing the server's response
-     * @return the list of the patient's monitoring sessions
+     * @return the parsed list of the patient's monitoring sessions
      */
     public List<MonitoringSession> fromJsonGetMonitoringSessions(String json){
+        // Convert the JSON string into a JsonObject
         JsonObject response = gson.fromJson(json, JsonObject.class);
 
-        // Extract the data from the server's response
-        JsonElement data = fromJsonResponseData(response, GET_MONITORING_SESSIONS);
+        // Validate the common response fields
+        validateFromJsonResponse(response, GET_MONITORING_SESSIONS);
 
-        // Guard clause
-        if(!data.isJsonArray()){
+        // Interpret the response status
+        String status = response.get("status").getAsString();
+        if(ERROR.equals(status)){
+            String info = "Unknown server error";
+
+            if(response.has("info")){
+                info = response.get("info").getAsString();
+            }
+            throw new IllegalStateException(info);
+        }
+
+        // Validate that the structure of the "data" field is a JsonArray
+        if(!response.get("data").isJsonArray()){
             throw new IllegalArgumentException("The response data must be a JSON array");
         }
 
-        JsonArray serializedMonitoringSessionsArray = data.getAsJsonArray();
+        // Extract the data from the successful response
+        JsonArray monitoringSessionsArray = response.get("data").getAsJsonArray();
 
-        // Create a list containing the deserialized monitoring sessions
-        List<MonitoringSession> deserializedMonitoringSessionsList = new ArrayList<>();
-        for(JsonElement element : serializedMonitoringSessionsArray){ // we iterate over the JSON array and deserialize
+        // Create a list containing the parsed monitoring sessions
+        List<MonitoringSession> parsedMonitoringSessionsList = new ArrayList<>();
+        for(JsonElement element : monitoringSessionsArray){ // we iterate over the JSON array and parse
             //each monitoring session individually
-            MonitoringSession deserializedMonitoringSession = gson.fromJson(element, MonitoringSession.class);
-            deserializedMonitoringSessionsList.add(deserializedMonitoringSession); // add each deserialized monitoring session to the list
+            // Validate the JSON representation of a MonitoringSession int attributes (represented as Number in JSON)
+            JsonObject monitoringSession = element.getAsJsonObject();
+            validateIntegerFieldWithinDataField(monitoringSession, "monitoringSessionID", 1, Integer.MAX_VALUE);
+            validateIntegerFieldWithinDataField(monitoringSession, "patientID", 1, Integer.MAX_VALUE);
+            validateIntegerFieldWithinDataField(monitoringSession, "signsAndSymptomsID", 1, Integer.MAX_VALUE);
+
+            // Validate JSON representation of a MonitoringSession object-type attributes (represented as String in JSON)
+            validateStringFieldWithinDataField(monitoringSession, "startTime");
+            validateStringFieldWithinDataField(monitoringSession, "endTime");
+            validateStringFieldWithinDataField(monitoringSession, "monitoringState");
+            validateStringFieldWithinDataField(monitoringSession, "signalMeasured");
+
+            MonitoringSession parsedMonitoringSession = gson.fromJson(element, MonitoringSession.class);
+            parsedMonitoringSessionsList.add(parsedMonitoringSession); // add each parsed monitoring session to the list
         }
 
-        return deserializedMonitoringSessionsList;
+        return parsedMonitoringSessionsList;
     }
 
     /**
-     * Serializes a request to retrieve the doctors whose accounts have been approved by the administrator.
+     * Converts to JSON a request to retrieve the doctors whose accounts have been approved by the administrator.
      * The server is responsible for filtering the doctors according to their account status.
-     * @return the serialized request
+     * @return the JSON-format request
      */
     public String toJsonGetDoctors(){
         // Create an empty data object
         JsonObject data = new JsonObject();
 
-        // Serialize the request
-        String serializedRequest = toJsonRequest(GET_DOCTORS, data);
-        return serializedRequest;
+        // Build the common request structure
+        JsonObject request = buildCommonRequestFields(GET_DOCTORS, data);
+
+        // Convert the request into a JSON string
+        String jsonRequest = gson.toJson(request);
+        return jsonRequest;
     }
 
     /**
-     * Deserializes the server's response containing the list of doctors whose accounts have been approved by the administrator.
+     * Processes from JSON the server's response containing the list of doctors whose accounts have been approved by the administrator.
      * @param json JSON-format string containing the server's response
-     * @return the list of approved doctors
+     * @return the parsed list of approved doctors
      */
     public List<Doctor> fromJsonGetDoctors(String json){
+        // Convert the JSON string into a JsonObject
         JsonObject response = gson.fromJson(json, JsonObject.class);
 
-        // Extract the data from the server's response
-        JsonElement data = fromJsonResponseData(response, GET_DOCTORS);
+        // Validate the common response fields
+        validateFromJsonResponse(response, GET_DOCTORS);
 
-        // Guard clause
-        if(!data.isJsonArray()){
+        // Interpret the response status
+        String status = response.get("status").getAsString();
+        if(ERROR.equals(status)){
+            String info = "Unknown server error";
+            if(response.has("info")){
+                info = response.get("info").getAsString();
+            }
+            throw new IllegalStateException(info);
+        }
+
+        // Validate that the structure of the "data" field is a JsonArray
+        if(!response.get("data").isJsonArray()){
             throw new IllegalArgumentException("The response data must be a JSON array");
         }
 
-        JsonArray serializedDoctorsArray = data.getAsJsonArray();
+        // Extract the data from the successful response
+        JsonArray doctorsArray = response.get("data").getAsJsonArray();
 
-        // Create a list containing the deserialized doctors
-        List<Doctor> deserializedDoctorsList = new ArrayList<>();
-        for(JsonElement element : serializedDoctorsArray){ // we iterate over the JSON array and deserialize
+        // Create a list containing the parsed doctors
+        List<Doctor> parsedDoctorsList = new ArrayList<>();
+        for(JsonElement element : doctorsArray){ // we iterate over the JSON array and parse
             //each doctor individually
-            if(!element.isJsonObject()){
-                throw new IllegalArgumentException("Each doctor must be a JSON object");
-            }
-            Doctor deserializedDoctor = gson.fromJson(element, Doctor.class);
+            // Validate the JSON representation of a Doctor int attributes (represented as Number in JSON)
+            JsonObject doctor = element.getAsJsonObject();
+            validateIntegerFieldWithinDataField(doctor, "doctorID", 1, Integer.MAX_VALUE);
 
-            if(deserializedDoctor.getStatus() != AccountStatus.APPROVED){ // If the server accidentally returns an unapproved doctor,
+            // Validate JSON representation of a Doctor object-type attributes (represented as String in JSON)
+            validateStringFieldWithinDataField(doctor, "name");
+            validateStringFieldWithinDataField(doctor, "surname");
+            validateStringFieldWithinDataField(doctor, "email");
+            validateStringFieldWithinDataField(doctor, "doctorSpecialty");
+            validateStringFieldWithinDataField(doctor, "gender");
+            validateStringFieldWithinDataField(doctor, "status");
+
+            Doctor parsedDoctor = gson.fromJson(element, Doctor.class);
+
+            if(parsedDoctor.getStatus() != AccountStatus.APPROVED){ // If the server accidentally returns an unapproved doctor,
                 //we detect that the server has not fulfilled the agreed JSON contract
                 throw new IllegalArgumentException("The response contains a doctor without an approved account");
             }
-            deserializedDoctorsList.add(deserializedDoctor);
+            parsedDoctorsList.add(parsedDoctor); // add the doctor to the list
         }
 
-        return deserializedDoctorsList;
+        return parsedDoctorsList;
     }
 
     /**
-     * Serializes a request to assign the selected doctor to a particular patient.
-     * @param patientID ID of the patient choosing the doctor
-     * @param doctorID ID of the selected doctor
-     * @return the serialized request
+     * Converts to JSON a request to assign an approved doctor to a particular patient.
+     * @param patientID ID of the patient requesting the assignment
+     * @param doctorID ID of the doctor selected by the patient
+     * @return the JSON-format request
      */
     public String toJsonChooseDoctor(int patientID, int doctorID){
-        // Guard clauses
-        if(patientID <= 0){ // Technically, this could never happen since the ID is automatically assigned by the database
-            //However, we include this sanity check as it is a good practice if we decide to change our DB provider in the future
+        // Guard clause. NOTE: in this case we have to maintain these sanity checks because this method receives two int
+        //values rather than an object whose constructor has already validated its attributes
+        if(patientID <= 0){
             throw new IllegalArgumentException("The patient ID must be positive");
         }
-        if(doctorID <= 0){ // Technically, this could never happen since the ID is automatically assigned by the database
-            //However, we include this sanity check as it is a good practice if we decide to change our DB provider in the future
+        if(doctorID <= 0){
             throw new IllegalArgumentException("The doctor ID must be positive");
         }
 
@@ -585,67 +726,159 @@ public class PatientProtocol {
         data.addProperty("patientID", patientID);
         data.addProperty("doctorID", doctorID);
 
-        // Serialize the request
-        String serializedRequest = toJsonRequest(CHOOSE_DOCTOR, data);
+        // Build the common request structure
+        JsonObject request = buildCommonRequestFields(CHOOSE_DOCTOR, data);
 
-        return serializedRequest;
+        // Convert the request into a JSON string
+        String jsonRequest = gson.toJson(request);
+        return jsonRequest;
     }
 
     /**
-     * Deserializes the server's response after assigning the selected doctor to the patient.
+     * Processes from JSON the server's response after assigning the selected doctor to the patient.
      * @param json JSON-format string containing the server's response
-     * @return true if the doctor was successfully assigned. Otherwise, false
+     * @return true if the doctor was assigned successfully. Otherwise, false
      */
     public boolean fromJsonChooseDoctor(String json){
+        // Convert the JSON string into a JsonObject
         JsonObject response = gson.fromJson(json, JsonObject.class);
 
-        boolean successfulResponse = fromJsonConfirmationResponse(response, CHOOSE_DOCTOR);
-        return successfulResponse;
+        // Validate the common response fields
+        validateFromJsonResponse(response, CHOOSE_DOCTOR);
+
+        // Interpret the response status
+        String status = response.get("status").getAsString();
+        boolean isASuccessfulResponse = OK.equals(status);
+        return isASuccessfulResponse;
     }
 
     /**
-     * Serializes a request to update an existing patient's information in the database.
+     * Converts to JSON a request to update an existing patient's personal information in the database.
      * @param patient Patient object containing updated information
-     * @return the serialized request ready to be sent to the server
+     * @return the JSON-format request ready to be sent to the server
      */
-    public String toJsonSetPatientInfo(Patient patient){
-        // Guard clauses
+    public String toJsonUpdatePatientInfo(Patient patient){
+        // Guard clause
         Objects.requireNonNull(patient, "The patient cannot be null");
-        if(patient.getPatientID() <= 0){ // Adjust getter if your ID field is named differently or primitive int
-            throw new IllegalArgumentException("The patient must have a valid positive ID");
-        }
-        if(patient.getName() == null || patient.getName().isBlank()){
-            throw new IllegalArgumentException("The patient's name is required");
-        }
-        if(patient.getSurname() == null || patient.getSurname().isBlank()){
-            throw new IllegalArgumentException("The patient's surname is required");
-        }
-        if(patient.getEmail() == null || patient.getEmail().isBlank()){
-            throw new IllegalArgumentException("The patient's email is required");
-        }
-        if(patient.getDateOfBirth() == null){
-            throw new IllegalArgumentException("The patient's date of birth is required");
-        }
 
-        // Serialize the request
-        String serializedRequest = toJsonRequest(SET_PATIENT_INFO, gson.toJsonTree(patient));
-        return serializedRequest;
+        // Create the data object
+        JsonObject data = new JsonObject();
+        data.addProperty("patientID", patient.getPatientID());
+        data.addProperty("name", patient.getName());
+        data.addProperty("surname", patient.getSurname());
+        data.addProperty("email", patient.getEmail());
+        data.addProperty("phoneNumber", patient.getPhoneNumber());
+        data.add("dateOfBirth", gson.toJsonTree(patient.getDateOfBirth()));
+
+        // Build the common request structure
+        JsonObject request = buildCommonRequestFields(UPDATE_PATIENT_INFO, data);
+
+        // Convert the request into a JSON string
+        String jsonRequest = gson.toJson(request);
+        return jsonRequest;
     }
 
     /**
-     * Deserializes the server's response after updating a patient's information.
+     * Processes from JSON the server's response after updating a patient's personal information.
      * @param json JSON-format string containing the server's response
      * @return true if the patient's information was successfully updated. Otherwise, false
      */
-    public boolean fromJsonSetPatientInfo(String json){
+    public boolean fromJsonUpdatePatientInfo(String json){
+        // Convert the JSON string into a JsonObject
         JsonObject response = gson.fromJson(json, JsonObject.class);
 
-        boolean successfulResponse = fromJsonConfirmationResponse(response, SET_PATIENT_INFO);
-        return successfulResponse;
+        // Validate the common response fields
+        validateFromJsonResponse(response, UPDATE_PATIENT_INFO);
+
+        // Interpret the response status
+        String status = response.get("status").getAsString();
+        boolean isASuccessfulResponse = OK.equals(status);
+        return isASuccessfulResponse;
+    }
+
+    /**
+     * Converts to JSON a request to retrieve all the signs and symptoms questionnaires associated with a patient's
+     * completed monitoring sessions.
+     * @param patientID ID of the patient whose questionnaires are requested
+     * @return the JSON-format request
+     */
+    public String toJsonGetSignsAndSymptomsQuestionnaires(int patientID){
+        // Guard clause. NOTE: in this case we have to maintain this sanity check because this method receives one int
+        //value rather than an object whose constructor has already validated its attributes
+        if(patientID <= 0){
+            throw new IllegalArgumentException("The patient ID must be positive");
+        }
+        // Create the data object
+        JsonObject data = new JsonObject();
+        data.addProperty("patientID", patientID);
+
+        // Build the common request structure
+        JsonObject request = buildCommonRequestFields(GET_SIGNS_AND_SYMPTOMS_QUESTIONNAIRES, data);
+
+        // Convert the request into a JSON string
+        String jsonRequest = gson.toJson(request);
+        return jsonRequest;
+    }
+
+    /**
+     * Processes from JSON the server's response containing the signs and symptoms questionnaire associated with a
+     * patient's completed monitoring sessions.
+     * @param json JSON-format string containing the server's response
+     * @return the parsed list of signs and symptoms questionnaires
+     */
+    public List<SignsAndSymptoms> fromJsonGetSignsAndSymptomsQuestionnaires(String json){
+        // Convert the JSON string into a JsonObject
+        JsonObject response = gson.fromJson(json, JsonObject.class);
+
+        // Validate the common response fields
+        validateFromJsonResponse(response, GET_SIGNS_AND_SYMPTOMS_QUESTIONNAIRES);
+
+        // Interpret the response status
+        String status = response.get("status").getAsString();
+        if(ERROR.equals(status)){
+            String info = "Unknown server error";
+            if(response.has("info")){
+                info = response.get("info").getAsString();
+            }
+            throw new IllegalStateException(info);
+        }
+
+        // Validate that the structure of the "data" field is a JsonArray
+        if(!response.get("data").isJsonArray()){
+            throw new IllegalArgumentException("The response data must be a JSON array");
+        }
+
+        // Extract the data from the successful response
+        JsonArray signsAndSymptomsArray = response.get("data").getAsJsonArray();
+
+        // Create a list containing the parsed questionnaires
+        List<SignsAndSymptoms> parsedSignsAndSymptomsList = new ArrayList<>();
+        for(JsonElement element : signsAndSymptomsArray){ // we iterate over the JSON array and parse
+            //each questionnaire individually
+
+            // Validate the JSON representation of a SignsAndSymptoms int attributes (represented as Number in JSON)
+            JsonObject questionnaire = element.getAsJsonObject();
+            validateIntegerFieldWithinDataField(questionnaire, "signsAndSymptomsID", 1, Integer.MAX_VALUE);
+            validateIntegerFieldWithinDataField(questionnaire, "patientID", 1, Integer.MAX_VALUE);
+            validateIntegerFieldWithinDataField(questionnaire, "ticSeverityLevel", 1, 5);
+            validateIntegerFieldWithinDataField(questionnaire, "stressLevel", 1, 5);
+            validateIntegerFieldWithinDataField(questionnaire, "fatigueLevel", 1, 5);
+            validateIntegerFieldWithinDataField(questionnaire, "dailyLifeInterferenceLevel", 1, 5);
+
+            // Validate the JSON representation of a SignsAndSymptoms boolean attributes (represented as boolean in JSON)
+            validateBooleanFieldWithinDataField(questionnaire, "hasMotorTics");
+            validateBooleanFieldWithinDataField(questionnaire, "hasVocalTics");
+            validateBooleanFieldWithinDataField(questionnaire, "hasMuscleTension");
+            validateBooleanFieldWithinDataField(questionnaire, "hasPremonitoryUrge");
+
+            SignsAndSymptoms parsedSignsAndSymptoms = gson.fromJson(element, SignsAndSymptoms.class);
+            parsedSignsAndSymptomsList.add(parsedSignsAndSymptoms); // add the parsed questionnaire to the list
+        }
+
+        return parsedSignsAndSymptomsList;
     }
 
     // TODO FIND OUT WHERE DO WE STORE THE RECORDING IN FLIES? SHOULD THERE BE A REFERENCE TO THEM IN THE DB?
-
 
 
     // Private helper methods
@@ -656,106 +889,165 @@ public class PatientProtocol {
      * @param data data to be transmitted to the server
      * @return the common JSON request structure
      */
-    private String toJsonRequest(String action, JsonElement data){
+    private JsonObject buildCommonRequestFields(String action, JsonElement data){
         JsonObject request = new JsonObject();
         request.addProperty("type", REQUEST);
         request.addProperty("action", action);
         request.add("data", data);
-
-        // Serialize the request to JSON
-        return gson.toJson(request);
+        // NOTE: the actual conversion into a JSON-format string will take place within each corresponding public method
+        return request;
     }
 
     /**
-     * Validates the server's response according to the common structure, including the type, action, status, data and info fields.
-     * @param response parsed string containing the server's response
+     * Validates the common fields present in every server's response: "type", "action" and "status".
+     * This method also determines whether the "data" field is required based on the "action" and "status" field.
+     * @param response response JSON object containing the server's response
      * @param expectedAction action associated with the server's response
-     * @return true if the response is valid or throws the appropriate exception otherwise
      * @throws IllegalArgumentException if the required fields are missing or contain unexpected values
      */
-    private boolean isFromJsonResponseValid(JsonObject response, String expectedAction){
-        // Guard clauses
+    private void validateFromJsonResponse(JsonObject response, String expectedAction){
+        // Guard clause
         Objects.requireNonNull(response, "The server response cannot be null");
 
-        // Check required fields exist and are not null
-        if (!response.has("type") || response.get("type").isJsonNull()
-                || !response.has("action") || response.get("action").isJsonNull()
-                || !response.has("status") || response.get("status").isJsonNull()) {
-            throw new IllegalArgumentException("Malformed server response: missing required fields");
+        // Check that the required fields exist and are not null
+        String[] requiredFields = {"type", "action", "status"};
+        for(String field : requiredFields){
+            if(!response.has(field) || !response.get(field).isJsonPrimitive() || !response.get(field).getAsJsonPrimitive().isString()){
+                throw new IllegalArgumentException("Malformed server response: invalid or missing field " + field);
+            }
         }
 
         // Reject any extra/unexpected fields
         for (String key : response.keySet()) {
             if (!"type".equals(key) && !"action".equals(key) && !"status".equals(key) && !"data".equals(key) && !"info".equals(key)) {
-                throw new IllegalArgumentException("Malformed server response: unexpected field '" + key + "'");
+                throw new IllegalArgumentException("Malformed server response: unexpected field " + key);
             }
         }
 
-        // Validate field values
+        // Extract the common fields for validation
         String type = response.get("type").getAsString();
         String action = response.get("action").getAsString();
         String status = response.get("status").getAsString();
 
-        if (!RESPONSE.equals(type)) {
+        if (!RESPONSE.equals(type)) { // Validate the response type
             throw new IllegalArgumentException("Invalid response type: " + type);
         }
-        if (!expectedAction.equals(action)) {
+        if (!expectedAction.equals(action)) { // Validate the response action
             throw new IllegalArgumentException("Unexpected response action: " + action);
         }
-        if (!OK.equals(status) && !ERROR.equals(status)) {
-            // NOTE: A server "ERROR" status indicates an error during action execution, not a malformed envelope
+        if (!OK.equals(status) && !ERROR.equals(status)) { // Validate the response status
+            // NOTE: A server "ERROR" status indicates an unsuccessful operation, not necessarily a malformed response
             throw new IllegalArgumentException("Unknown response status: " + status);
         }
 
-        return true;
-    }
-
-    /**
-     * Deserializes the successful server's response with its associated data.
-     * @param response parsed string containing the server's response
-     * @param expectedAction string containing the action linked to the server response
-     * @return the deserialize response or throws an exception if the server reports an error
-     */
-    private JsonElement fromJsonResponseData(JsonObject response, String expectedAction){
-        boolean isValid = isFromJsonResponseValid(response, expectedAction);
-        if(isValid) {
-            String status = response.get("status").getAsString();
-            // Guard clauses
-            if (ERROR.equals(status)) {
-                String info;
-                if (response.has("info") && !response.get("info").isJsonNull()) {
-                    info = response.get("info").getAsString();
-                } else {
-                    info = "Unknown server error"; // we establish a default message
-                }
-                throw new IllegalStateException(info);
-            }
-            if (!response.has("data") || response.get("data").isJsonNull()) {
+        // Validate the presence of the "data" field when required
+        if(isDataFieldRequired(expectedAction, status)){ // Checks whether the "data" field is required
+            if(!response.has("data") || response.get("data").isJsonNull()){
                 throw new IllegalArgumentException("The response does not contain data");
             }
-            return response.get("data");
-        } else{
-            throw new IllegalArgumentException("Malformed server response");
+        }
+
+        // Validate the optional "info" field
+        if(response.has("info")){
+            JsonElement info = response.get("info");
+            if(!info.isJsonPrimitive() || !info.getAsJsonPrimitive().isString()){
+                throw new IllegalArgumentException("The info field must contain a string");
+                // NOTE: we don't explicitly check if the "info" field isJsonNull() because a JsonNull is not a JsonPrimitive
+            }
         }
     }
 
     /**
-     * Deserializes a confirmation-only response from the server.
-     * @param response parsed string containing the server's response
-     * @param expectedAction string containing the action linked to the server response
-     * @return true for a confirmation response, false if there was an error
+     * Determines whether the "data" field is required according to the action and status of the server's response.
+     * @param expectedAction action associated with the server's response
+     * @param status previously validated response status
+     * @return true if the "data" filed is required, or false otherwise
+     * @throws IllegalArgumentException if the action is unexpected
      */
-    private boolean fromJsonConfirmationResponse(JsonObject response, String expectedAction){
-        boolean isValid = isFromJsonResponseValid(response, expectedAction);
+    private boolean isDataFieldRequired(String expectedAction, String status){
+        switch (expectedAction){
+            // Actions that require the "data" field on successful responses
+            case USER_REGISTRATION: // this action returns the userId in the "data" field
+            case LOGIN: // this action returns a Patient object in the "data" field
+            case SUBMIT_SIGNS_AND_SYMPTOMS: // this action returns in the "data" field the signsAndSymptomsID generated by the database
+            case SUBMIT_MONITORING_SESSION: // this action returns in the "data" field the monitoringSessionID generated by the database
+            case GET_MONITORING_SESSIONS: // this action returns the List<MonitoringSession> in the "data" field
+            case GET_DOCTORS: // this action returns the List<Doctor> in the "data" field
+            case GET_SIGNS_AND_SYMPTOMS_QUESTIONNAIRES: // this action returns the List<SignsAndSymptoms> in the "data" field
+                return OK.equals(status);
 
-        if(isValid) {
-            if (OK.equals(response.get("status").getAsString())) {
-                return true;
-            } else {
+            // Actions that DOES NOT require the "data" field, since they are confirmation-only actions
+            case CLIENT_REGISTRATION: // this action returns just a confirmation or error string (OK/ERROR) in the "status" field
+            case CHOOSE_DOCTOR: // this action returns just a confirmation or error string (OK/ERROR) in the "status" field
+            case UPDATE_PATIENT_INFO: // this action returns just a confirmation or error string (OK/ERROR) in the "status" field
                 return false;
+
+            // Special case: monitoring requires data only on unsuccessful responses
+            case SUBMIT_MONITORING:
+                return ERROR.equals(status); // this action returns just a confirmation string (OK) in the "status" field when the monitoring was successful
+                            // Otherwise, the blockIndex which cannot be submitted
             }
-        }else{
-            throw new IllegalArgumentException("Malformed server response");
+
+        throw new IllegalArgumentException("Unexpected action");
+    }
+
+    /**
+     * Validates the presence, type and allowed range of an integer field from the server's response.
+     * @param data JSON data object received from the server's response
+     * @param fieldName JSON-format string field received from the server
+     * @param minValue minimum value allowed
+     * @param maxValue maximum value allowed
+     */
+    private void validateIntegerFieldWithinDataField(JsonObject data, String fieldName, int minValue, int maxValue){
+        // Validate the presence and type of the field
+        if(!data.has(fieldName) || !data.get(fieldName).isJsonPrimitive() || !data.get(fieldName).getAsJsonPrimitive().isNumber()){
+            throw new IllegalArgumentException("Missing or invalid integer field: " + fieldName);
+        }
+
+        // Validate that the number is an integer
+        int value;
+        try{
+            value = data.get(fieldName).getAsBigDecimal().intValueExact();
+        } catch (ArithmeticException | NumberFormatException e){
+            throw new IllegalArgumentException("The field " + fieldName + " must contain a valid integer", e);
+        }
+
+        // Validate the allowed range
+        if(value < minValue || value > maxValue){
+            throw new IllegalArgumentException("The field " + fieldName + " is outside the allowed range");
         }
     }
+
+    /**
+     * Validates the presence, type and nonblank content of a string from the server's response.
+     * @param data JSON data object received from the server's response
+     * @param fieldName JSON-format string field received from the server
+     */
+    private void validateStringFieldWithinDataField(JsonObject data, String fieldName){
+        // Validate the presence and type of the field
+        if(!data.has(fieldName) || !data.get(fieldName).isJsonPrimitive() || !data.get(fieldName).getAsJsonPrimitive().isString()){
+            throw new IllegalArgumentException("Missing or invalid string field: " + fieldName);
+        }
+
+        // Validate the content of the field
+        if(data.get(fieldName).getAsString().isBlank()){
+            throw new IllegalArgumentException("The field " + fieldName + " cannot be blank");
+        }
+    }
+
+    /**
+     * Validates the presence and type of a boolean field from the server's response.
+     * @param data JSON data object received from the server's response
+     * @param fieldName JSON-format string field received from the server
+     */
+    private void validateBooleanFieldWithinDataField(JsonObject data, String fieldName){
+        // Validate the presence and type of the field
+        if(!data.has(fieldName) || !data.get(fieldName).isJsonPrimitive() || !data.get(fieldName).getAsJsonPrimitive().isBoolean()){
+            throw new IllegalArgumentException("Missing or invalid boolean field: " + fieldName);
+        }
+    }
+    // TODO CREATE DEDICATED PROTOCOL EXCEPTIONS FOR THE VALIDATE METHODS -> AN EXCEPTION OCCURS WHEN THE PROTOCOL IS NOT
+    //FULFILLED, WHICH IS AN UNEXPECTED EVENT!
+
+
 }

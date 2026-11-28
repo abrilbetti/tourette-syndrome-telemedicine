@@ -61,7 +61,7 @@ public class SignsAndSymptoms {
                             int ticSeverityLevel, boolean hasMuscleTension, boolean hasPremonitoryUrge, int stressLevel,
                             int fatigueLevel, int dailyLifeInterferenceLevel) {
         // Guard clauses
-        if(signsAndSymptomsID == null || signsAndSymptomsID <= 0){ // Technically, this could never happen since the ID
+        if(signsAndSymptomsID != null && signsAndSymptomsID <= 0){ // Technically, this could never happen since the ID
             //is automatically assigned by the database However, we include this sanity check as it is a good practice
             //if we decide to change our DB provider in the future
             throw new IllegalArgumentException("The signs and symptoms questionnaire has an invalid ID");
