@@ -12,6 +12,7 @@ REM each other. Same steps as generate-tls-keys.sh.
 REM ---------------------------------------------------------------------------
 setlocal
 
+
 REM Go to the project root (the folder that contains this "tls" folder)
 cd /d "%~dp0.."
 
