@@ -1,5 +1,6 @@
 package patient.model;
 
+import patient.exceptions.InvalidInputException;
 import patient.model.enums.AccountStatus;
 import patient.model.enums.DoctorSpecialty;
 import patient.model.enums.Gender;
@@ -26,7 +27,13 @@ public class Doctor {
      * @param gender Gender variable.
      * @param status AccountStatus variable.
      */
-    public Doctor(int doctorID, String name, String surname, String email, DoctorSpecialty doctorSpecialty, Gender gender, AccountStatus status) {
+    public Doctor(int doctorID, String name, String surname, String email, DoctorSpecialty doctorSpecialty,
+                  Gender gender, AccountStatus status) throws InvalidInputException{
+        // Guard clause
+        if(doctorID <= 0){ // Technically, this could never happen since the ID is automatically assigned by the database
+            //However, we include this sanity check as it is a good practice if we decide to change our DB provider in the future
+            throw new InvalidInputException("Invalid doctor ID", "The doctor ID must be positive");
+        }
         this.doctorID = doctorID;
         this.name = name;
         this.surname = surname;
@@ -47,7 +54,8 @@ public class Doctor {
      * @param doctorSpecialty DoctorSpecialty variable.
      * @param gender Gender variable.
      */
-    public Doctor(int doctorID, String name, String surname, String email, DoctorSpecialty doctorSpecialty, Gender gender) {
+    public Doctor(int doctorID, String name, String surname, String email, DoctorSpecialty doctorSpecialty, Gender gender)
+            throws InvalidInputException{
         this(doctorID, name, surname, email, doctorSpecialty, gender, AccountStatus.PENDING_APPROVAL);
     }
 

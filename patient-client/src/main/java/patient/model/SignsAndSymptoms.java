@@ -57,8 +57,15 @@ public class SignsAndSymptoms {
      * @param fatigueLevel level of fatigue from 1 (low) to 5 (high) after tics
      * @param dailyLifeInterferenceLevel level of daily life interference from 1 (low) to 5 (high) due to tics
      */
-    public SignsAndSymptoms(Integer signsAndSymptomsID, int patientID, boolean hasMotorTics, boolean hasVocalTics, int ticSeverityLevel, boolean hasMuscleTension,
-                            boolean hasPremonitoryUrge, int stressLevel, int fatigueLevel, int dailyLifeInterferenceLevel) {
+    public SignsAndSymptoms(Integer signsAndSymptomsID, int patientID, boolean hasMotorTics, boolean hasVocalTics,
+                            int ticSeverityLevel, boolean hasMuscleTension, boolean hasPremonitoryUrge, int stressLevel,
+                            int fatigueLevel, int dailyLifeInterferenceLevel) {
+        // Guard clauses
+        if(signsAndSymptomsID == null || signsAndSymptomsID <= 0){ // Technically, this could never happen since the ID
+            //is automatically assigned by the database However, we include this sanity check as it is a good practice
+            //if we decide to change our DB provider in the future
+            throw new IllegalArgumentException("The signs and symptoms questionnaire has an invalid ID");
+        }
         this.signsAndSymptomsID = signsAndSymptomsID;
         this.patientID = patientID;
         this.hasMotorTics = hasMotorTics;

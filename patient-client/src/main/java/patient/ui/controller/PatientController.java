@@ -36,7 +36,8 @@ public class PatientController implements PatientActions {
     private static final String BITALINO_MAC_ADDRESS = "98:D3:41:FD:4E:E8";
 
     private final PatientServerConnection patientServerConnection;
-    private final NetworkService networkService;
+    private final NetworkService networkService; // final because the reference to the object does not change. However,
+    //its internal attributes can change each time a new network operation has been started
     private final PatientProtocol patientProtocol;
 
     /**
@@ -46,8 +47,8 @@ public class PatientController implements PatientActions {
      */
     public PatientController(PatientServerConnection patientServerConnection) {
         this.patientServerConnection = patientServerConnection;
-        this.networkService = new NetworkService(patientServerConnection);
         this.patientProtocol = new PatientProtocol();
+        this.networkService = new NetworkService(patientServerConnection, patientProtocol);
         //this.monitoringService = new MonitoringService();
         // TODO INITIALIZE MONITORING SERVICE
 
@@ -145,7 +146,7 @@ public class PatientController implements PatientActions {
 
                     // We retrieve a response form the server
                     try {
-                        String response = task.getResponseFromServer();
+                        String response = task.getRawResponseFromServer();
                         // We deserialize the response obtained from the server and store it in a Patient object
                         loggedInPatient = patientProtocol.fromJsonLogin(response);
 
@@ -232,7 +233,7 @@ public class PatientController implements PatientActions {
                     // We retrieve a response form the server
                     try {
                         // Response is the assigned userID
-                        String response = task.getResponseFromServer();
+                        String response = task.getRawResponseFromServer();
                         // We deserialize the response obtained from the server and store it in an int
                         int userID = patientProtocol.fromJsonUserRegistration(response);
                         // NOTE: local variables references from an inner class must be final or effectively final
@@ -351,7 +352,7 @@ public class PatientController implements PatientActions {
                     // We retrieve a response form the server
                     try {
                         // Response is either "OK" or "ERROR"
-                        String response = task.getResponseFromServer();
+                        String response = task.getRawResponseFromServer();
                         // We deserialize the response obtained from the server and store it in a String
 
                         boolean successfulRequest = patientProtocol.fromJsonClientRegistration(response);
@@ -424,7 +425,7 @@ public class PatientController implements PatientActions {
          */
         try {
             // We create the serialize patient's data update JSON request
-            String jsonRequest = patientProtocol.toJsonSetPatientInfo(loggedInPatient);
+            String jsonRequest = patientProtocol.toJsonUpdatePatientInfo(loggedInPatient);
 
             // Start the background network task on NetworkService --> prevents overlapping requests
             NetworkTask task = networkService.submitSingleMessage(jsonRequest);
@@ -454,10 +455,10 @@ public class PatientController implements PatientActions {
                     // We retrieve a response form the server
                     try {
                         // The response is either "OK" or "ERROR"
-                        String response = task.getResponseFromServer();
+                        String response = task.getRawResponseFromServer();
                         // We deserialize the response obtained from the server and store it in a String
 
-                        boolean deserializedResponse = patientProtocol.fromJsonSetPatientInfo(response);
+                        boolean deserializedResponse = patientProtocol.fromJsonUpdatePatientInfo(response);
                         // NOTE: local variables references from an inner class must be final or effectively final
 
                         if (deserializedResponse) {
@@ -551,7 +552,7 @@ public class PatientController implements PatientActions {
 
                     // We retrieve a response form the server
                     try {
-                        String response = task.getResponseFromServer();
+                        String response = task.getRawResponseFromServer();
                         // We deserialize the response obtained from the server and store it in a String
 
                         List<Doctor> availableDoctors = patientProtocol.fromJsonGetDoctors(response);
@@ -649,7 +650,7 @@ public class PatientController implements PatientActions {
                     // We retrieve a response form the server
                     try {
                         // The response is either "OK" or "ERROR"
-                        String response = task.getResponseFromServer();
+                        String response = task.getRawResponseFromServer();
 
                         // We deserialize the response obtained from the server and store it in a String
                         boolean isDoctorChosenAssigned = patientProtocol.fromJsonChooseDoctor(response);
@@ -857,7 +858,7 @@ public class PatientController implements PatientActions {
 
                     // We retrieve a response form the server
                     try {
-                        String response = task.getResponseFromServer();
+                        String response = task.getRawResponseFromServer();
                         // We deserialize the response obtained from the server and store it in a SignsAndSymptoms object
                         int signsAndSymptomsID = patientProtocol.fromJsonSignsAndSymptoms(response);
                         // NOTE: local variables references from an inner class must be final or effectively final
@@ -959,7 +960,7 @@ public class PatientController implements PatientActions {
 
                     // We retrieve a response form the server
                     try {
-                        String response = task.getResponseFromServer();
+                        String response = task.getRawResponseFromServer();
 
                         // We deserialize the response obtained from the server and store it in a list of MonitoringSession objects
                         List<MonitoringSession> monitoringSessionsOfPatient= patientProtocol.fromJsonGetMonitoringSessions(response);
