@@ -142,10 +142,16 @@ public class PatientProtocol {
      * Processes from JSON the User object returned by the server.
      * @param json JSON-format string containing the user's ID received from the server
      * @return the parsed ID of the user
+     * @throws PatientProtocolException if the server's response does not fulfill the established protocol
      */
-    public int fromJsonUserRegistration(String json){
+    public int fromJsonUserRegistration(String json) throws PatientProtocolException {
         // Convert the JSON string into a JsonObject
-        JsonObject response = gson.fromJson(json, JsonObject.class);
+        JsonObject response;
+        try{
+            response = gson.fromJson(json, JsonObject.class);
+        } catch (JsonSyntaxException e) {
+            throw new PatientProtocolException(PatientProtocolErrorTypes.MALFORMED_JSON, e);
+        }
 
         // Validate the common response fields
         validateFromJsonResponse(response, USER_REGISTRATION);
@@ -162,7 +168,8 @@ public class PatientProtocol {
 
         // Validate that the structure of the "data" field is a JsonObject
         if(!response.get("data").isJsonObject()){
-            throw new IllegalArgumentException("The data response must be a JSON object");
+            throw new PatientProtocolException(PatientProtocolErrorTypes.INVALID_DATA_STRUCTURE,
+                    "The response data must be a JSON object");
         }
 
         // Extract the data from the successful response
@@ -200,11 +207,17 @@ public class PatientProtocol {
     /**
      * Processes from JSON the User object returned by the server.
      * @param json JSON-format string containing the client's ID received from the server
-     * @return true if the request was successful or false otherwise.
+     * @return true if the request was successful or false otherwise
+     * @throws PatientProtocolException if the server's response does not fulfill the established protocol
      */
-    public boolean fromJsonClientRegistration(String json){
+    public boolean fromJsonClientRegistration(String json) throws PatientProtocolException {
         // Convert the JSON string into a JsonObject
-        JsonObject response = gson.fromJson(json, JsonObject.class);
+        JsonObject response;
+        try{
+            response = gson.fromJson(json, JsonObject.class);
+        } catch (JsonSyntaxException e) {
+            throw new PatientProtocolException(PatientProtocolErrorTypes.MALFORMED_JSON, e);
+        }
 
         // Validate the common response fields
         validateFromJsonResponse(response, CLIENT_REGISTRATION);
@@ -247,10 +260,16 @@ public class PatientProtocol {
      * Processes from JSON the patient object returned by the server.
      * @param json JSON-format string containing the patient received from the server
      * @return the parsed patient object
+     * @throws PatientProtocolException if the server's response does not fulfill the established protocol
      */
-    public Patient fromJsonLogin(String json){
+    public Patient fromJsonLogin(String json) throws PatientProtocolException {
         // Convert the JSON string into a JsonObject
-        JsonObject response = gson.fromJson(json, JsonObject.class);
+        JsonObject response;
+        try{
+            response = gson.fromJson(json, JsonObject.class);
+        } catch (JsonSyntaxException e) {
+            throw new PatientProtocolException(PatientProtocolErrorTypes.MALFORMED_JSON, e);
+        }
 
         // Validate the common response fields
         validateFromJsonResponse(response, LOGIN);
@@ -268,7 +287,8 @@ public class PatientProtocol {
 
         // Validate that the structure of the "data" field is a JsonObject
         if(!response.get("data").isJsonObject()){
-            throw new IllegalArgumentException("The response data must be a JSON object");
+            throw new PatientProtocolException(PatientProtocolErrorTypes.INVALID_DATA_STRUCTURE,
+                    "The data field must contain a JSON object");
         }
         // Extract the data from the successful response
         JsonObject data = response.get("data").getAsJsonObject();
@@ -278,7 +298,8 @@ public class PatientProtocol {
         validateIntegerFieldWithinDataField(data, "assignedDoctorID", -1, Integer.MAX_VALUE); // -1 is
         //a valid assigned doctor ID since it represents the case in which no doctor has been assigned to the patient yet
         if(data.get("assignedDoctorID").getAsInt() == 0){
-            throw new IllegalArgumentException("Invalid assigned doctor ID");
+            throw new PatientProtocolException(PatientProtocolErrorTypes.INVALID_FIELD_VALUE,
+                    "The assigned doctor ID must be -1 if no doctor has been assigned yet, or a positive integer otherwise");
         }
 
         // Validate JSON representation of a Patient object-type attributes (represented as String in JSON)
@@ -291,11 +312,18 @@ public class PatientProtocol {
 
         // Validate the monitoring session list
         if(!data.has("monitoringSessionList") || !data.get("monitoringSessionList").isJsonArray()){
-            throw new IllegalArgumentException("The monitoring session list must be a JSON array");
+            throw new PatientProtocolException(PatientProtocolErrorTypes.INVALID_DATA_STRUCTURE,
+                    "The monitoring session list must be a JSON array");
         }
 
         // Convert the JSON data into a Patient object
-        Patient parsedPatient = gson.fromJson(data, Patient.class);
+        Patient parsedPatient;
+        try{
+            parsedPatient = gson.fromJson(data, Patient.class);
+        } catch (JsonSyntaxException e) {
+            throw new PatientProtocolException(PatientProtocolErrorTypes.INVALID_DATA_STRUCTURE, e);
+        }
+
         return parsedPatient;
     }
 
@@ -321,16 +349,22 @@ public class PatientProtocol {
         return jsonRequest;
     }
 
-    // TODO STILL NEED TO FIND OUT IF THE DESERIALIZATION SHOULD RETURN THE SIGNS AND SYMPTOMS OBJECT OR ONLY ITS ID --> return only the id!
-
     /**
      * Processes from JSON the ID generated by the database after successfully storing the patient's signs and symptoms.
      * @param json JSON-format string containing the server's response
      * @return the parsed signs and symptoms ID assigned by the database
+     * @throws PatientProtocolException if the server's response does not fulfill the established protocol
+     * @throws IllegalStateException if the server returns ERROR
      */
-    public int fromJsonSignsAndSymptoms(String json){
+    public int fromJsonSignsAndSymptoms(String json) throws PatientProtocolException {
         // Convert the JSON string into a JsonObject
-        JsonObject response = gson.fromJson(json, JsonObject.class);
+        JsonObject response;
+        try{
+            response = gson.fromJson(json, JsonObject.class);
+        } catch (JsonSyntaxException e) {
+            throw new PatientProtocolException(PatientProtocolErrorTypes.MALFORMED_JSON, e);
+        }
+
 
         // Validate the common response fields
         validateFromJsonResponse(response, SUBMIT_SIGNS_AND_SYMPTOMS);
@@ -347,7 +381,8 @@ public class PatientProtocol {
 
         // Validate that the structure of the "data" field is a JsonObject
         if(!response.get("data").isJsonObject()){
-            throw new IllegalArgumentException("The data response must be a JSON object");
+            throw new PatientProtocolException(PatientProtocolErrorTypes.INVALID_DATA_STRUCTURE,
+                    "The data field must contain a JSON object");
         }
 
         // Extract the data from the successful response
@@ -446,10 +481,16 @@ public class PatientProtocol {
      * Processes from JSON the server response after submitting ONE block of physiological monitoring data
      * @param json JSON-format string containing the server's response
      * @return -1 if the block was successfully submitted. Otherwise, the parsed index of the failed block
+     * @throws PatientProtocolException if the server's response does not fulfill the established protocol
      */
-    public int fromJsonMonitoring(String json){
+    public int fromJsonMonitoring(String json) throws PatientProtocolException {
         // Convert the JSON string into a JsonObject
-        JsonObject response = gson.fromJson(json, JsonObject.class);
+        JsonObject response;
+        try{
+            response = gson.fromJson(json, JsonObject.class);
+        } catch (JsonSyntaxException e) {
+            throw new PatientProtocolException(PatientProtocolErrorTypes.MALFORMED_JSON, e);
+        }
 
         // Validate the common response fields
         validateFromJsonResponse(response, SUBMIT_MONITORING);
@@ -463,7 +504,8 @@ public class PatientProtocol {
         } else{ // CASE 2: unsuccessful submission of the monitoring block
             // Validate that the structure of the "data" field is a JsonObject
             if(!response.get("data").isJsonObject()){
-                throw new IllegalArgumentException("The data response must be a JSON object");
+                throw new PatientProtocolException(PatientProtocolErrorTypes.INVALID_DATA_STRUCTURE,
+                        "The data field must contain a JSON object");
             }
 
             // Extract the data from the unsuccessful response
@@ -518,10 +560,17 @@ public class PatientProtocol {
      * Processes from JSON the server's response after successfully storing the monitoring session metadata.
      * @param json JSON-format string containing the server's response
      * @return the parsed monitoring session ID generated by the database
+     * @throws PatientProtocolException if the server's response does not fulfill the established protocol
+     * @throws IllegalStateException if the server returns ERROR
      */
-    public int fromJsonMonitoringSession(String json){
+    public int fromJsonMonitoringSession(String json) throws PatientProtocolException {
         // Convert the JSON string into a JsonObject
-        JsonObject response = gson.fromJson(json, JsonObject.class);
+        JsonObject response;
+        try{
+            response = gson.fromJson(json, JsonObject.class);
+        } catch (JsonSyntaxException e) {
+            throw new PatientProtocolException(PatientProtocolErrorTypes.MALFORMED_JSON, e);
+        }
 
         // Validate the common response fields
         validateFromJsonResponse(response, SUBMIT_MONITORING_SESSION);
@@ -538,7 +587,8 @@ public class PatientProtocol {
 
         // Validate that the structure of the "data" field is a JSON object
         if(!response.get("data").isJsonObject()){
-            throw new IllegalArgumentException("The response data must be a JSON object");
+            throw new PatientProtocolException(PatientProtocolErrorTypes.INVALID_DATA_STRUCTURE,
+                    "The data field must contain a JSON object");
         }
 
         // Extract the data from successful response
@@ -580,10 +630,17 @@ public class PatientProtocol {
      * Processes from JSON the server's response containing the completed monitoring sessions associated with a particular patient.
      * @param json JSON-format string containing the server's response
      * @return the parsed list of the patient's monitoring sessions
+     * @throws PatientProtocolException if the server's response does not fulfill the established protocol
+     * @throws IllegalStateException if the server returns ERROR
      */
-    public List<MonitoringSession> fromJsonGetMonitoringSessions(String json){
+    public List<MonitoringSession> fromJsonGetMonitoringSessions(String json) throws PatientProtocolException {
         // Convert the JSON string into a JsonObject
-        JsonObject response = gson.fromJson(json, JsonObject.class);
+        JsonObject response;
+        try{
+            response = gson.fromJson(json, JsonObject.class);
+        } catch (JsonSyntaxException e) {
+            throw new PatientProtocolException(PatientProtocolErrorTypes.MALFORMED_JSON, e);
+        }
 
         // Validate the common response fields
         validateFromJsonResponse(response, GET_MONITORING_SESSIONS);
@@ -601,7 +658,8 @@ public class PatientProtocol {
 
         // Validate that the structure of the "data" field is a JsonArray
         if(!response.get("data").isJsonArray()){
-            throw new IllegalArgumentException("The response data must be a JSON array");
+            throw new PatientProtocolException(PatientProtocolErrorTypes.INVALID_DATA_STRUCTURE,
+                    "The data field must contain a JSON array");
         }
 
         // Extract the data from the successful response
@@ -611,6 +669,11 @@ public class PatientProtocol {
         List<MonitoringSession> parsedMonitoringSessionsList = new ArrayList<>();
         for(JsonElement element : monitoringSessionsArray){ // we iterate over the JSON array and parse
             //each monitoring session individually
+            // Validate the structure of each array element
+            if(!element.isJsonObject()){
+                throw new PatientProtocolException(PatientProtocolErrorTypes.INVALID_DATA_STRUCTURE,
+                        "Each monitoring session must be a JSON object");
+            }
             // Validate the JSON representation of a MonitoringSession int attributes (represented as Number in JSON)
             JsonObject monitoringSession = element.getAsJsonObject();
             validateIntegerFieldWithinDataField(monitoringSession, "monitoringSessionID", 1, Integer.MAX_VALUE);
@@ -623,7 +686,14 @@ public class PatientProtocol {
             validateStringFieldWithinDataField(monitoringSession, "monitoringState");
             validateStringFieldWithinDataField(monitoringSession, "signalMeasured");
 
-            MonitoringSession parsedMonitoringSession = gson.fromJson(element, MonitoringSession.class);
+            MonitoringSession parsedMonitoringSession;
+            try{
+                parsedMonitoringSession = gson.fromJson(element, MonitoringSession.class);
+            } catch (JsonSyntaxException e) {
+                throw new PatientProtocolException(PatientProtocolErrorTypes.INVALID_DATA_STRUCTURE,
+                        "The data field could not be converted into a MonitoringSession object");
+            }
+
             parsedMonitoringSessionsList.add(parsedMonitoringSession); // add each parsed monitoring session to the list
         }
 
@@ -651,10 +721,17 @@ public class PatientProtocol {
      * Processes from JSON the server's response containing the list of doctors whose accounts have been approved by the administrator.
      * @param json JSON-format string containing the server's response
      * @return the parsed list of approved doctors
+     * @throws PatientProtocolException if the server's response does not fulfill the established protocol
+     * @throws IllegalStateException if the server returns ERROR
      */
-    public List<Doctor> fromJsonGetDoctors(String json){
+    public List<Doctor> fromJsonGetDoctors(String json) throws PatientProtocolException {
         // Convert the JSON string into a JsonObject
-        JsonObject response = gson.fromJson(json, JsonObject.class);
+        JsonObject response;
+        try{
+            response = gson.fromJson(json, JsonObject.class);
+        } catch (JsonSyntaxException e) {
+            throw new PatientProtocolException(PatientProtocolErrorTypes.MALFORMED_JSON, e);
+        }
 
         // Validate the common response fields
         validateFromJsonResponse(response, GET_DOCTORS);
@@ -671,7 +748,8 @@ public class PatientProtocol {
 
         // Validate that the structure of the "data" field is a JsonArray
         if(!response.get("data").isJsonArray()){
-            throw new IllegalArgumentException("The response data must be a JSON array");
+            throw new PatientProtocolException(PatientProtocolErrorTypes.INVALID_DATA_STRUCTURE,
+                    "The data field must contain a JSON array");
         }
 
         // Extract the data from the successful response
@@ -681,6 +759,11 @@ public class PatientProtocol {
         List<Doctor> parsedDoctorsList = new ArrayList<>();
         for(JsonElement element : doctorsArray){ // we iterate over the JSON array and parse
             //each doctor individually
+            // Validate the structure of each array element
+            if(!element.isJsonObject()){
+                throw new PatientProtocolException(PatientProtocolErrorTypes.INVALID_DATA_STRUCTURE,
+                        "Each doctor must be a JSON object");
+            }
             // Validate the JSON representation of a Doctor int attributes (represented as Number in JSON)
             JsonObject doctor = element.getAsJsonObject();
             validateIntegerFieldWithinDataField(doctor, "doctorID", 1, Integer.MAX_VALUE);
@@ -693,11 +776,18 @@ public class PatientProtocol {
             validateStringFieldWithinDataField(doctor, "gender");
             validateStringFieldWithinDataField(doctor, "status");
 
-            Doctor parsedDoctor = gson.fromJson(element, Doctor.class);
+            Doctor parsedDoctor;
+            try{
+                parsedDoctor = gson.fromJson(element, Doctor.class);
+            } catch (JsonSyntaxException e) {
+                throw new PatientProtocolException(PatientProtocolErrorTypes.INVALID_DATA_STRUCTURE,
+                        "The data field could not be converted into a Doctor object");
+            }
 
             if(parsedDoctor.getStatus() != AccountStatus.APPROVED){ // If the server accidentally returns an unapproved doctor,
                 //we detect that the server has not fulfilled the agreed JSON contract
-                throw new IllegalArgumentException("The response contains a doctor without an approved account");
+                throw new PatientProtocolException(PatientProtocolErrorTypes.INVALID_FIELD_VALUE,
+                        "The response contains a doctor without an approved account");
             }
             parsedDoctorsList.add(parsedDoctor); // add the doctor to the list
         }
@@ -738,10 +828,16 @@ public class PatientProtocol {
      * Processes from JSON the server's response after assigning the selected doctor to the patient.
      * @param json JSON-format string containing the server's response
      * @return true if the doctor was assigned successfully. Otherwise, false
+     * @throws PatientProtocolException if the server's response does not fulfill the established protocol
      */
-    public boolean fromJsonChooseDoctor(String json){
+    public boolean fromJsonChooseDoctor(String json) throws PatientProtocolException {
         // Convert the JSON string into a JsonObject
-        JsonObject response = gson.fromJson(json, JsonObject.class);
+        JsonObject response;
+        try{
+            response = gson.fromJson(json, JsonObject.class);
+        } catch (JsonSyntaxException e) {
+            throw new PatientProtocolException(PatientProtocolErrorTypes.MALFORMED_JSON, e);
+        }
 
         // Validate the common response fields
         validateFromJsonResponse(response, CHOOSE_DOCTOR);
@@ -782,10 +878,16 @@ public class PatientProtocol {
      * Processes from JSON the server's response after updating a patient's personal information.
      * @param json JSON-format string containing the server's response
      * @return true if the patient's information was successfully updated. Otherwise, false
+     * @throws PatientProtocolException if the server's response does not fulfill the established protocol
      */
-    public boolean fromJsonUpdatePatientInfo(String json){
+    public boolean fromJsonUpdatePatientInfo(String json) throws PatientProtocolException {
         // Convert the JSON string into a JsonObject
-        JsonObject response = gson.fromJson(json, JsonObject.class);
+        JsonObject response;
+        try{
+            response = gson.fromJson(json, JsonObject.class);
+        } catch (JsonSyntaxException e) {
+            throw new PatientProtocolException(PatientProtocolErrorTypes.MALFORMED_JSON, e);
+        }
 
         // Validate the common response fields
         validateFromJsonResponse(response, UPDATE_PATIENT_INFO);
@@ -825,10 +927,16 @@ public class PatientProtocol {
      * patient's completed monitoring sessions.
      * @param json JSON-format string containing the server's response
      * @return the parsed list of signs and symptoms questionnaires
-     */
-    public List<SignsAndSymptoms> fromJsonGetSignsAndSymptomsQuestionnaires(String json){
+     * @throws PatientProtocolException if the server's response does not fulfill the established protocol
+     * @throws IllegalStateException if the server returns ERROR     */
+    public List<SignsAndSymptoms> fromJsonGetSignsAndSymptomsQuestionnaires(String json) throws PatientProtocolException {
         // Convert the JSON string into a JsonObject
-        JsonObject response = gson.fromJson(json, JsonObject.class);
+        JsonObject response;
+        try{
+            response = gson.fromJson(json, JsonObject.class);
+        } catch (JsonSyntaxException e) {
+            throw new PatientProtocolException(PatientProtocolErrorTypes.MALFORMED_JSON, e);
+        }
 
         // Validate the common response fields
         validateFromJsonResponse(response, GET_SIGNS_AND_SYMPTOMS_QUESTIONNAIRES);
@@ -845,7 +953,8 @@ public class PatientProtocol {
 
         // Validate that the structure of the "data" field is a JsonArray
         if(!response.get("data").isJsonArray()){
-            throw new IllegalArgumentException("The response data must be a JSON array");
+            throw new PatientProtocolException(PatientProtocolErrorTypes.INVALID_DATA_STRUCTURE,
+                    "The data field must contain a JSON array");
         }
 
         // Extract the data from the successful response
@@ -855,6 +964,11 @@ public class PatientProtocol {
         List<SignsAndSymptoms> parsedSignsAndSymptomsList = new ArrayList<>();
         for(JsonElement element : signsAndSymptomsArray){ // we iterate over the JSON array and parse
             //each questionnaire individually
+            // Validate the structure of each array element
+            if(!element.isJsonObject()){
+                throw new PatientProtocolException(PatientProtocolErrorTypes.INVALID_DATA_STRUCTURE,
+                        "Each signs and symptoms questionnaire must be a JSON object");
+            }
 
             // Validate the JSON representation of a SignsAndSymptoms int attributes (represented as Number in JSON)
             JsonObject questionnaire = element.getAsJsonObject();
@@ -871,7 +985,13 @@ public class PatientProtocol {
             validateBooleanFieldWithinDataField(questionnaire, "hasMuscleTension");
             validateBooleanFieldWithinDataField(questionnaire, "hasPremonitoryUrge");
 
-            SignsAndSymptoms parsedSignsAndSymptoms = gson.fromJson(element, SignsAndSymptoms.class);
+            SignsAndSymptoms parsedSignsAndSymptoms;
+            try{
+                parsedSignsAndSymptoms = gson.fromJson(element, SignsAndSymptoms.class);
+            } catch (JsonSyntaxException e) {
+                throw new PatientProtocolException(PatientProtocolErrorTypes.INVALID_DATA_STRUCTURE,
+                        "The data field could not be converted into a SignsAndSymptoms object");
+            }
             parsedSignsAndSymptomsList.add(parsedSignsAndSymptoms); // add the parsed questionnaire to the list
         }
 
@@ -903,24 +1023,25 @@ public class PatientProtocol {
      * This method also determines whether the "data" field is required based on the "action" and "status" field.
      * @param response response JSON object containing the server's response
      * @param expectedAction action associated with the server's response
-     * @throws IllegalArgumentException if the required fields are missing or contain unexpected values
+     * @throws PatientProtocolException if the server's response does not fulfill the established protocol
      */
-    private void validateFromJsonResponse(JsonObject response, String expectedAction){
-        // Guard clause
-        Objects.requireNonNull(response, "The server response cannot be null");
-
+    private void validateFromJsonResponse(JsonObject response, String expectedAction) throws PatientProtocolException{
+        // Validate that the server's response is not null
+        if(response == null){
+            throw new PatientProtocolException(PatientProtocolErrorTypes.NULL_RESPONSE);
+        }
         // Check that the required fields exist and are not null
         String[] requiredFields = {"type", "action", "status"};
         for(String field : requiredFields){
             if(!response.has(field) || !response.get(field).isJsonPrimitive() || !response.get(field).getAsJsonPrimitive().isString()){
-                throw new IllegalArgumentException("Malformed server response: invalid or missing field " + field);
+                throw new PatientProtocolException(PatientProtocolErrorTypes.INVALID_COMMON_FIELD);
             }
         }
 
         // Reject any extra/unexpected fields
         for (String key : response.keySet()) {
             if (!"type".equals(key) && !"action".equals(key) && !"status".equals(key) && !"data".equals(key) && !"info".equals(key)) {
-                throw new IllegalArgumentException("Malformed server response: unexpected field " + key);
+                throw new PatientProtocolException(PatientProtocolErrorTypes.UNEXPECTED_FIELD);
             }
         }
 
@@ -930,20 +1051,20 @@ public class PatientProtocol {
         String status = response.get("status").getAsString();
 
         if (!RESPONSE.equals(type)) { // Validate the response type
-            throw new IllegalArgumentException("Invalid response type: " + type);
+            throw new PatientProtocolException(PatientProtocolErrorTypes.INVALID_RESPONSE_TYPE);
         }
         if (!expectedAction.equals(action)) { // Validate the response action
-            throw new IllegalArgumentException("Unexpected response action: " + action);
+            throw new PatientProtocolException(PatientProtocolErrorTypes.UNEXPECTED_ACTION);
         }
         if (!OK.equals(status) && !ERROR.equals(status)) { // Validate the response status
             // NOTE: A server "ERROR" status indicates an unsuccessful operation, not necessarily a malformed response
-            throw new IllegalArgumentException("Unknown response status: " + status);
+            throw new PatientProtocolException(PatientProtocolErrorTypes.INVALID_RESPONSE_STATUS);
         }
 
         // Validate the presence of the "data" field when required
         if(isDataFieldRequired(expectedAction, status)){ // Checks whether the "data" field is required
             if(!response.has("data") || response.get("data").isJsonNull()){
-                throw new IllegalArgumentException("The response does not contain data");
+                throw new PatientProtocolException(PatientProtocolErrorTypes.MISSING_DATA);
             }
         }
 
@@ -951,7 +1072,7 @@ public class PatientProtocol {
         if(response.has("info")){
             JsonElement info = response.get("info");
             if(!info.isJsonPrimitive() || !info.getAsJsonPrimitive().isString()){
-                throw new IllegalArgumentException("The info field must contain a string");
+                throw new PatientProtocolException(PatientProtocolErrorTypes.INVALID_INFO_FIELD);
                 // NOTE: we don't explicitly check if the "info" field isJsonNull() because a JsonNull is not a JsonPrimitive
             }
         }
@@ -962,7 +1083,7 @@ public class PatientProtocol {
      * @param expectedAction action associated with the server's response
      * @param status previously validated response status
      * @return true if the "data" filed is required, or false otherwise
-     * @throws IllegalArgumentException if the action is unexpected
+     * @throws IllegalArgumentException if the action expected action is not supported
      */
     private boolean isDataFieldRequired(String expectedAction, String status){
         switch (expectedAction){
@@ -989,6 +1110,9 @@ public class PatientProtocol {
             }
 
         throw new IllegalArgumentException("Unexpected action");
+        // NOTE: we don't declare PatientProtocolException(PatientProtocolErrorTypes.UNEXPECTED_ACTION) because we are evaluating
+        //the expected action supplied by our own application, not the action received from the server. So this is not a
+        //protocol exception, it could be that the programmer supplies an unsupported expected action
     }
 
     /**
@@ -997,11 +1121,12 @@ public class PatientProtocol {
      * @param fieldName JSON-format string field received from the server
      * @param minValue minimum value allowed
      * @param maxValue maximum value allowed
+     * @throws PatientProtocolException if the server's response does not fulfill the established protocol
      */
-    private void validateIntegerFieldWithinDataField(JsonObject data, String fieldName, int minValue, int maxValue){
+    private void validateIntegerFieldWithinDataField(JsonObject data, String fieldName, int minValue, int maxValue) throws PatientProtocolException{
         // Validate the presence and type of the field
         if(!data.has(fieldName) || !data.get(fieldName).isJsonPrimitive() || !data.get(fieldName).getAsJsonPrimitive().isNumber()){
-            throw new IllegalArgumentException("Missing or invalid integer field: " + fieldName);
+            throw new PatientProtocolException(PatientProtocolErrorTypes.INVALID_INTEGER_FIELD, fieldName);
         }
 
         // Validate that the number is an integer
@@ -1009,12 +1134,13 @@ public class PatientProtocol {
         try{
             value = data.get(fieldName).getAsBigDecimal().intValueExact();
         } catch (ArithmeticException | NumberFormatException e){
-            throw new IllegalArgumentException("The field " + fieldName + " must contain a valid integer", e);
+            throw new PatientProtocolException(PatientProtocolErrorTypes.INVALID_INTEGER_FIELD, e);
         }
 
         // Validate the allowed range
         if(value < minValue || value > maxValue){
-            throw new IllegalArgumentException("The field " + fieldName + " is outside the allowed range");
+            throw new PatientProtocolException(PatientProtocolErrorTypes.INVALID_INTEGER_FIELD,
+                    "The field " + fieldName + " is outside the allowed range");
         }
     }
 
@@ -1022,16 +1148,17 @@ public class PatientProtocol {
      * Validates the presence, type and nonblank content of a string from the server's response.
      * @param data JSON data object received from the server's response
      * @param fieldName JSON-format string field received from the server
+     * @throws PatientProtocolException if the server's response does not fulfill the established protocol
      */
-    private void validateStringFieldWithinDataField(JsonObject data, String fieldName){
+    private void validateStringFieldWithinDataField(JsonObject data, String fieldName) throws PatientProtocolException{
         // Validate the presence and type of the field
         if(!data.has(fieldName) || !data.get(fieldName).isJsonPrimitive() || !data.get(fieldName).getAsJsonPrimitive().isString()){
-            throw new IllegalArgumentException("Missing or invalid string field: " + fieldName);
+            throw new PatientProtocolException(PatientProtocolErrorTypes.INVALID_STRING_FIELD, fieldName);
         }
 
         // Validate the content of the field
         if(data.get(fieldName).getAsString().isBlank()){
-            throw new IllegalArgumentException("The field " + fieldName + " cannot be blank");
+            throw new PatientProtocolException(PatientProtocolErrorTypes.INVALID_STRING_FIELD,fieldName);
         }
     }
 
@@ -1039,15 +1166,14 @@ public class PatientProtocol {
      * Validates the presence and type of a boolean field from the server's response.
      * @param data JSON data object received from the server's response
      * @param fieldName JSON-format string field received from the server
+     * @throws PatientProtocolException if the server's response does not fulfill the established protocol
      */
-    private void validateBooleanFieldWithinDataField(JsonObject data, String fieldName){
+    private void validateBooleanFieldWithinDataField(JsonObject data, String fieldName) throws PatientProtocolException{
         // Validate the presence and type of the field
         if(!data.has(fieldName) || !data.get(fieldName).isJsonPrimitive() || !data.get(fieldName).getAsJsonPrimitive().isBoolean()){
-            throw new IllegalArgumentException("Missing or invalid boolean field: " + fieldName);
+            throw new PatientProtocolException(PatientProtocolErrorTypes.INVALID_BOOLEAN_FIELD, fieldName);
         }
     }
     // TODO CREATE DEDICATED PROTOCOL EXCEPTIONS FOR THE VALIDATE METHODS -> AN EXCEPTION OCCURS WHEN THE PROTOCOL IS NOT
     //FULFILLED, WHICH IS AN UNEXPECTED EVENT!
-
-
 }

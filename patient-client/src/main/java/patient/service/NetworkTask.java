@@ -2,6 +2,7 @@ package patient.service;
 
 import patient.infrastructure.network.PatientServerConnection;
 import patient.infrastructure.protocol.PatientProtocol;
+import patient.infrastructure.protocol.PatientProtocolException;
 
 import java.io.IOException;
 import java.util.List;
@@ -68,7 +69,7 @@ public class NetworkTask implements Runnable{
                     connection.sendTextMessage(message);
                     rawResponseFromServer = connection.receiveTextMessage();
 
-                    int parsedResponseFromServer = patientProtocol.fromJsonMonitoring(rawResponseFromServer);
+                    int parsedResponseFromServer = patientProtocol.fromJsonMonitoring(rawResponseFromServer); // throws PatientProtocolException
 
                     if(parsedResponseFromServer != PatientProtocol.SUCCESSFUL_SUBMISSION){
                         return;
@@ -81,7 +82,7 @@ public class NetworkTask implements Runnable{
                 connection.sendTextMessage(jsonMessage);
                 rawResponseFromServer = connection.receiveTextMessage();
             }
-        } catch (IOException | RuntimeException e) { // the connection may have failed. Therefore, we close it
+        } catch (IOException | RuntimeException | PatientProtocolException e) { // the connection may have failed. Therefore, we close it
             error = e;
             try{
                 connection.close();
