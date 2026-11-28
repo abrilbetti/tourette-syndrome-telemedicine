@@ -12,6 +12,8 @@ import static org.junit.jupiter.api.Assertions.*;
 
 /**
  * Tests for validating the transport layer using TCP protocol.
+ * NOTE: the tests that connect use plain TCP (Socket::new) on purpose: they test the message framing, not the
+ * encryption. TLS is tested in PatientServerConnectionTlsTest and in security/TlsClientSocketFactoryTest.
  */
 public class PatientServerConnectionTest {
     // -------------> GUARD CLAUSES TESTS
@@ -65,7 +67,7 @@ public class PatientServerConnectionTest {
     public void shouldConnectSuccessfully(){
         // Create a temporary TCP server on an available port
         try(ServerSocket serverSocket = new ServerSocket(9000);
-            PatientServerConnection connection = new PatientServerConnection("localhost", 9000)){ // throws IOException
+            PatientServerConnection connection = new PatientServerConnection("localhost", 9000, Socket::new)){ // throws IOException
 
             // Connect the patient to the server
             connection.connect(); // initializes the patient-side socket
@@ -92,7 +94,7 @@ public class PatientServerConnectionTest {
     @Test
     public void connectShouldRejectDuplicateConnections(){
         try(ServerSocket serverSocket = new ServerSocket(9000); // throws IOException
-            PatientServerConnection connection = new PatientServerConnection("localhost", 9000)) { // throws IOException
+            PatientServerConnection connection = new PatientServerConnection("localhost", 9000, Socket::new)) { // throws IOException
 
             connection.connect();
 
@@ -120,7 +122,7 @@ public class PatientServerConnectionTest {
     @Test
     public void shouldSendTextMessageSuccessfully(){
         try(ServerSocket serverSocket = new ServerSocket(9000); // throws IOException
-            PatientServerConnection connection = new PatientServerConnection("localhost", 9000)) { // throws IOException
+            PatientServerConnection connection = new PatientServerConnection("localhost", 9000, Socket::new)) { // throws IOException
 
             // Connect the patient to the server
             connection.connect();
@@ -152,7 +154,7 @@ public class PatientServerConnectionTest {
     @Test
     public void sendTextMessageShouldRejectInvalidMessageFormats(){
         try(ServerSocket serverSocket = new ServerSocket(9000); // throws IOException
-            PatientServerConnection connection = new PatientServerConnection("localhost", 9000)){
+            PatientServerConnection connection = new PatientServerConnection("localhost", 9000, Socket::new)){
 
             // Connect the patient to the server
             connection.connect();
@@ -210,7 +212,7 @@ public class PatientServerConnectionTest {
     @Test
     public void shouldReceiveTextMessageSuccessfully(){
         try(ServerSocket serverSocket = new ServerSocket(9000); // throws IOException
-            PatientServerConnection connection = new PatientServerConnection("localhost", 9000)) {
+            PatientServerConnection connection = new PatientServerConnection("localhost", 9000, Socket::new)) {
 
             // Connect the patient to the server
             connection.connect();
@@ -248,7 +250,7 @@ public class PatientServerConnectionTest {
     @Test
     public void receiveTextMessageShouldDetectServerDisconnection(){
         try(ServerSocket serverSocket = new ServerSocket(9000); // throws IOException
-            PatientServerConnection connection = new PatientServerConnection("localhost", 9000)) {
+            PatientServerConnection connection = new PatientServerConnection("localhost", 9000, Socket::new)) {
 
             // Connect the patient to the server
             connection.connect();
@@ -274,7 +276,7 @@ public class PatientServerConnectionTest {
     @Test
     public void shouldReconnectAfterClosing(){
         try(ServerSocket serverSocket = new ServerSocket(9000); // throws IOException
-            PatientServerConnection connection = new PatientServerConnection("localhost", 9000)) {
+            PatientServerConnection connection = new PatientServerConnection("localhost", 9000, Socket::new)) {
 
             // Connect the patient to the server for the first time
             connection.connect(); // creates the first patient-side socket (see implementation)
