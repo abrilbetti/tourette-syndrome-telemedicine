@@ -31,7 +31,7 @@ public class MonitoringSessionManagerJDBC {
         }
 
         // Insert the information that we have until now
-        String sql = "INSERT INTO monitoring_sessions (patient_id, signs_and_symptoms_id, start_time, state, signal_measured) VALUES (?, ?, ?, ?, ?)";
+        String sql = "INSERT INTO monitoring_sessions (patient_id, signs_and_symptoms_id, start_time, end_time, state, signal_measured) VALUES (?, ?, ?, ?, ?, ?)";
         // TODO SHOULD WE INSERT ALSO THE ENDTIME--> if yes, add: pstmt.setString(4, monitoringSession.getEndTime() != null ? monitoringSession.getEndTime().toString() : LocalDateTime.now().toString());
         // and lower the numbers of the next lines from 4 to 5 and 6 to 5 --> of the MonitoringState and SignalMeasures attributes.
 
@@ -42,8 +42,10 @@ public class MonitoringSessionManagerJDBC {
             pstmt.setInt(1, monitoringSession.getPatientID());
             pstmt.setObject(2, monitoringSession.getSignsAndSymptomsID());
             pstmt.setString(3, monitoringSession.getStartTime() != null ? monitoringSession.getStartTime().toString() : LocalDateTime.now().toString());
-            pstmt.setString(4, monitoringSession.getMonitoringState() != null ? monitoringSession.getMonitoringState().name() : null);
-            pstmt.setString(5, monitoringSession.getSignalMeasured() != null ? monitoringSession.getSignalMeasured().name() : null);
+            // The patient app records first and submits afterwards, so the end time is already known here
+            pstmt.setString(4, monitoringSession.getEndTime() != null ? monitoringSession.getEndTime().toString() : null);
+            pstmt.setString(5, monitoringSession.getMonitoringState() != null ? monitoringSession.getMonitoringState().name() : null);
+            pstmt.setString(6, monitoringSession.getSignalMeasured() != null ? monitoringSession.getSignalMeasured().name() : null);
 
             // We execute the INSERT operation making use of the method "executeUpdate" and obtain the amount of rows that were changed when executing the query
             int affectedRows = pstmt.executeUpdate();

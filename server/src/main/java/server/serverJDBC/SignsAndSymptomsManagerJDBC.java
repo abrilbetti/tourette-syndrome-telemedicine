@@ -10,6 +10,7 @@ import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
+import java.time.LocalDateTime;
 
 public class SignsAndSymptomsManagerJDBC {
     private final ConnectionManagerJDBC connection;
@@ -32,8 +33,8 @@ public class SignsAndSymptomsManagerJDBC {
 
         // Insert the information that we have until now
         String sql = "INSERT INTO signs_and_symptoms (patient_id, has_motor_tics, has_vocal_tics, tic_severity_level, " +
-                "has_muscle_tension, has_premonitory_urge, stress_level, fatigue_level, daily_life_interference_level) " +
-                "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)";
+                "has_muscle_tension, has_premonitory_urge, stress_level, fatigue_level, daily_life_interference_level, reported_at) " +
+                "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)";
 
 
         // We create the monitoring session record (row) and retrieve from the database the automatically-generated id
@@ -48,6 +49,8 @@ public class SignsAndSymptomsManagerJDBC {
             pstmt.setBoolean(6, signsAndSymptoms.getHasPremonitoryUrge());
             pstmt.setInt(7, signsAndSymptoms.getStressLevel());
             pstmt.setInt(8, signsAndSymptoms.getFatigueLevel());
+            // to store the signs and symptoms "together with the date": the server clock sets it
+            pstmt.setString(10, LocalDateTime.now().withNano(0).toString());
             pstmt.setInt(9, signsAndSymptoms.getDailyLifeInterferenceLevel());
 
             // We execute the INSERT operation making use of the method "executeUpdate" and obtain the amount of rows that were changed when executing the query
@@ -143,7 +146,7 @@ public class SignsAndSymptomsManagerJDBC {
      */
     private SignsAndSymptoms mapResultSetToSignsAndSymptoms(ResultSet rs) throws SQLException {
         int signsAndSymptomsID = rs.getInt("symptom_id");
-
+        int patientID = rs.getInt("patient_id");
         boolean hasMotorTics = rs.getInt("has_motor_tics") == 1;
         boolean hasVocalTics = rs.getInt("has_vocal_tics") == 1;
         int ticSeverityLevel = rs.getInt("tic_severity_level");
@@ -153,7 +156,7 @@ public class SignsAndSymptomsManagerJDBC {
         int fatigueLevel = rs.getInt("fatigue_level");
         int dailyLifeInterferenceLevel = rs.getInt("daily_life_interference_level");
 
-        return new SignsAndSymptoms(signsAndSymptomsID, hasMotorTics, hasVocalTics, ticSeverityLevel, hasMuscleTension, hasPremonitoryUrge,
+        return new SignsAndSymptoms(signsAndSymptomsID, patientID, hasMotorTics, hasVocalTics, ticSeverityLevel, hasMuscleTension, hasPremonitoryUrge,
                 stressLevel, fatigueLevel,dailyLifeInterferenceLevel);
     }
 }

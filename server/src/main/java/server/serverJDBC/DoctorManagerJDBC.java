@@ -75,8 +75,7 @@ public class DoctorManagerJDBC {
             pstmt.setInt(1, userID);
             try (ResultSet rs = pstmt.executeQuery()) {
                 if (rs.next()) {
-                    int id = rs.getInt("id");
-                    String name = rs.getString("name");
+                    int id = rs.getInt("user_id"); // the doctors table has no "id" column,its key is user_id                    String name = rs.getString("name");
                     String surname = rs.getString("surname");
                     String email = rs.getString("email");
                     DoctorSpecialty specialty = DoctorSpecialty.valueOf(rs.getString("specialty"));
@@ -104,8 +103,7 @@ public class DoctorManagerJDBC {
              ResultSet rs = pstmt.executeQuery()) {
 
             while (rs.next()) {
-                int id = rs.getInt("id");
-                String name = rs.getString("name");
+                int id = rs.getInt("user_id"); // the doctors table has no "id" column. its key is user_id                String name = rs.getString("name");
                 String surname = rs.getString("surname");
                 String email = rs.getString("email");
                 DoctorSpecialty specialty = DoctorSpecialty.valueOf(rs.getString("specialty"));
@@ -127,31 +125,28 @@ public class DoctorManagerJDBC {
     public List<Doctor> getListOfDoctorsByStatus(AccountStatus status) throws StorageException {
         List<Doctor> doctors = new ArrayList<>();
 
-        // We join the doctors table with the users table to check account_status
-        String sql = """
-            SELECT d.user_id, d.name, d.surname, d.email, d.specialty, d.gender 
-            FROM doctors d 
-            JOIN users u ON d.user_id = u.id 
-            WHERE u.account_status = ?
-            """;
+        // account_status is a column of the doctors table itself, so no JOIN with users is needed
+        String sql = "SELECT user_id, name, surname, email, specialty, gender, account_status "
+                + "FROM doctors WHERE account_status = ? ORDER BY surname, name";
 
         try (Connection conn = connection.getConnection();
-             PreparedStatement pstmt = conn.prepareStatement(sql);
-             ResultSet rs = pstmt.executeQuery()) {
+             PreparedStatement pstmt = conn.prepareStatement(sql)) {
 
-            pstmt.setString(1, status.toString());
+            // The parameter must be set BEFORE executeQuery(), so the ResultSet goes in its own try block
+            pstmt.setString(1, status.name());
 
-            while (rs.next()) {
-                int id = rs.getInt("id");
-                String name = rs.getString("name");
-                String surname = rs.getString("surname");
-                String email = rs.getString("email");
-                DoctorSpecialty specialty = DoctorSpecialty.valueOf(rs.getString("specialty"));
-                Gender gender = Gender.valueOf(rs.getString("gender"));
-                AccountStatus accountStatus = AccountStatus.valueOf(rs.getString("account_status"));
+            try (ResultSet rs = pstmt.executeQuery()) {
+                while (rs.next()) {
+                    int id = rs.getInt("user_id");
+                    String name = rs.getString("name");
+                    String surname = rs.getString("surname");
+                    String email = rs.getString("email");
+                    DoctorSpecialty specialty = DoctorSpecialty.valueOf(rs.getString("specialty"));
+                    Gender gender = Gender.valueOf(rs.getString("gender"));
+                    AccountStatus accountStatus = AccountStatus.valueOf(rs.getString("account_status"));
 
-                Doctor doctor =  new Doctor(id, name, surname, email, specialty, gender, accountStatus);
-                doctors.add(doctor);
+                    doctors.add(new Doctor(id, name, surname, email, specialty, gender, accountStatus));
+                }
             }
         } catch (SQLException e) {
             throw new StorageException("Error retrieving list of doctors", e);
@@ -190,8 +185,7 @@ public class DoctorManagerJDBC {
      */
     public boolean updateAccountStatusOfDoctor(int userID) throws StorageException {
         String sql = "UPDATE doctors SET account_status = 'APPROVED' "
-                + "WHERE userID = ? AND account_status = 'PENDING_APPROVAL'";
-
+                + "WHERE user_id = ? AND account_status = 'PENDING_APPROVAL'"; // the column is user_id, not userID
         try (Connection conn = connection.getConnection();
              PreparedStatement statement = conn.prepareStatement(sql)) {
 

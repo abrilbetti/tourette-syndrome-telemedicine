@@ -120,15 +120,15 @@ public class PatientManagerJDBC {
             throw new IllegalArgumentException("Valid patient with userID is required");
         }
 
-        String sql = "UPDATE patients SET name = ?, surname = ?, dob = ?, email = ?, phone = ? WHERE user_id = ?";
+        String sql = "UPDATE patients SET name = ?, surname = ?, date_of_birth = ?, email = ?, phone = ? WHERE user_id = ?";
 
         try (Connection conn = connection.getConnection();
              PreparedStatement pstmt = conn.prepareStatement(sql)) {
 
             pstmt.setString(1, patient.getName());
             pstmt.setString(2, patient.getSurname());
-            pstmt.setDate(3, patient.getDateOfBirth() != null ? java.sql.Date.valueOf(patient.getDateOfBirth()) : null);
-            pstmt.setString(4, patient.getEmail());
+            // Stored as text "yyyy-MM-dd", the same format used by insertPatient and read by mapResultSetToPatient
+            pstmt.setString(3, patient.getDateOfBirth() != null ? patient.getDateOfBirth().toString() : null);            pstmt.setString(4, patient.getEmail());
             pstmt.setString(5, patient.getPhoneNumber());
             pstmt.setInt(6, patient.getPatientID());
 
@@ -216,7 +216,9 @@ public class PatientManagerJDBC {
         String phone = rs.getString("phone");
         Gender gender = Gender.valueOf(rs.getString("gender"));
         int doctor_id = rs.getInt("assigned_doctor_id");
-
+        if (rs.wasNull()) {
+            doctor_id = -1; // SQL NULL = no doctor chosen yet; the patient app expects -1 for that, never 0
+        }
         MonitoringSessionManagerJDBC msmJDBC = new MonitoringSessionManagerJDBC(connection);
 
         List<MonitoringSession> sessionsOfPatient = new ArrayList<>();
