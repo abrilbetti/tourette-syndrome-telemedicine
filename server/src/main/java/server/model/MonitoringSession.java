@@ -29,6 +29,13 @@ public class MonitoringSession {
     private MonitoringState monitoringState;
     private SignalMeasured signalMeasured;
 
+    // Information for the doctor application. The server fills it when it reads the session from the database.
+    // NOTE: the patient application does not have these fields and Gson simply ignores them when it reads a session
+    private boolean ecgSignalReceived;   // true when the server has the complete ECG file of this session
+    private boolean emgSignalReceived;   // true when the server has the complete EMG file of this session
+    private String doctorFeedback;       // comment of the doctor about this monitoring, or null
+    private LocalDateTime feedbackTime;  // when the doctor wrote (or last changed) the comment, or null
+
     /**
      * Constructor for a new monitoring session that has not yet been inserted into the database.
      * The database will generate its primary key (its monitoring session id).
@@ -99,6 +106,22 @@ public class MonitoringSession {
         return signalMeasured;
     }
 
+    public boolean isEcgSignalReceived() {
+        return ecgSignalReceived;
+    }
+
+    public boolean isEmgSignalReceived() {
+        return emgSignalReceived;
+    }
+
+    public String getDoctorFeedback() {
+        return doctorFeedback;
+    }
+
+    public LocalDateTime getFeedbackTime() {
+        return feedbackTime;
+    }
+
 
     // NOTE: Java setters update the object in memory, not the database. We need the corresponding JDBC update operations
     //to make these changes on the database
@@ -151,5 +174,25 @@ public class MonitoringSession {
 
     public void setSignalMeasured(SignalMeasured signalMeasured) {
         this.signalMeasured = signalMeasured;
+    }
+
+    /**
+     * Says which signal files of this session the server has already received (columns ecg_file and emg_file).
+     * @param ecgSignalReceived true if the ECG file is complete
+     * @param emgSignalReceived true if the EMG file is complete
+     */
+    public void setSignalsReceived(boolean ecgSignalReceived, boolean emgSignalReceived) {
+        this.ecgSignalReceived = ecgSignalReceived;
+        this.emgSignalReceived = emgSignalReceived;
+    }
+
+    /**
+     * Sets the comment of the doctor (columns doctor_feedback and feedback_time).
+     * @param doctorFeedback text written by the doctor, or null if there is no comment yet
+     * @param feedbackTime   when the comment was written, or null
+     */
+    public void setDoctorFeedback(String doctorFeedback, LocalDateTime feedbackTime) {
+        this.doctorFeedback = doctorFeedback;
+        this.feedbackTime = feedbackTime;
     }
 }

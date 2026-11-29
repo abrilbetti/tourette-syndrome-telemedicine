@@ -5,6 +5,8 @@ import server.model.Doctor;
 import server.model.Patient;
 import server.model.User;
 import server.model.enums.AccountStatus;
+import server.model.enums.DoctorSpecialty;
+import server.model.enums.Gender;
 import server.model.enums.Role;
 import server.serverJDBC.DoctorManagerJDBC;
 import server.serverJDBC.PatientManagerJDBC;
@@ -218,6 +220,100 @@ public class AuthenticationService {
         }
     }
     // TODO ADD PASSWORD HASHERS HELPERS HERE
+
+    // Doctor application
+
+    /**
+     * Method that registers a new doctor from the doctor application (DOCTOR_REGISTRATION). It creates the account
+     * (username + hashed password, role DOCTOR) and the doctor profile in one step. The profile is PENDING_APPROVAL:
+     * the doctor cannot log in until the administrator approves it in the server window, so nobody can become a
+     * doctor of the hospital only by registering.
+     * If the profile cannot be saved, the account is deleted again, so the username is not blocked.
+     * @param user User object with role DOCTOR, the username and the typed password.
+     * @param name name of the doctor.
+     * @param surname surname of the doctor.
+     * @param email email of the doctor.
+     * @param doctorSpecialty specialty of the doctor.
+     * @param gender gender of the doctor.
+     * @return the generated doctor ID (the same as its user ID).
+     */
+    public int registerDoctor(User user, String name, String surname, String email, DoctorSpecialty doctorSpecialty, Gender gender){
+        if(user == null || user.getRole() != Role.DOCTOR){
+            throw new IllegalArgumentException("Only DOCTOR accounts can be registered as doctors");
+        }
+        validateNotBlank(name, "Name is required");
+        validateNotBlank(surname, "Surname is required");
+        validateNotBlank(email, "Email is required");
+        if(doctorSpecialty == null || gender == null){
+            throw new IllegalArgumentException("Specialty and gender are required");
+        }
+
+        int doctorID = RegisterUser(user); // step 1: the account (checks the username and hashes the password)
+        try {
+            // step 2: the doctor profile, waiting for the administrator
+            doctorManager.insertDoctor(new Doctor(doctorID, name, surname, email, doctorSpecialty, gender,
+                    AccountStatus.PENDING_APPROVAL));
+            return doctorID;
+        } catch(StorageException e){
+            // Undo step 1, so the doctor can try again with the same username
+            try {
+                userManager.deleteUser(doctorID);
+            } catch(StorageException deleteError){
+                e.addSuppressed(deleteError);
+            }
+            throw new IllegalStateException("The doctor could not be registered. Please try again later", e);
+        }
+    }
+
+    /**
+     * Method that logs in a doctor (DOCTOR_LOGIN). Only accounts with role DOCTOR whose profile was approved by the
+     * administrator can enter.
+     * @param username username of the doctor.
+     * @param password typed password (it is compared with the PBKDF2 hash, never stored).
+     * @return the Doctor object.
+     */
+    public Doctor loginDoctor(String username, String password){
+        validateNotBlank(username, "Username is required");
+        validateNotBlank(password, "Password is required");
+
+        try{
+            User user = userManager.getUserByUsernameAndPassword(username, password);
+            //the same message for an unknown username and a wrong password (nobody can find out which usernames exist)
+            if (user == null) {
+                throw new IllegalArgumentException("Wrong username or password");
+            }
+            //a patient or the administrator cannot enter through the doctor application
+            if (user.getRole() != Role.DOCTOR) {
+                throw new IllegalArgumentException("This account is not a doctor account");
+            }
+            Doctor doctor = doctorManager.getDoctorByUserId(user.getUserID());
+            if (doctor == null) {
+                throw new IllegalStateException("The registration of this account is not complete");
+            }
+            if (doctor.getStatus() != AccountStatus.APPROVED) {
+                throw new IllegalStateException("Your account is waiting for the approval of the administrator");
+            }
+            return doctor;
+        } catch(StorageException e){
+            throw new IllegalStateException("Error finding user ", e);
+        }
+    }
+
+    /**
+     * Method that returns the patients that chose this doctor (GET_ASSIGNED_PATIENTS).
+     * @param doctorID ID of the logged-in doctor.
+     * @return the patients of the doctor, each one with its monitoring sessions.
+     */
+    public List<Patient> getPatientsOfDoctor(int doctorID){
+        if(doctorID <= 0){
+            throw new IllegalArgumentException("Invalid doctor ID");
+        }
+        try {
+            return patientManager.getPatientsByDoctorId(doctorID);
+        } catch(StorageException e){
+            throw new IllegalStateException("Error finding the patients of the doctor ", e);
+        }
+    }
 
     /**
      * Private method used for checking that parameters are not null, so we can proceed with the desired operation.

@@ -1,9 +1,8 @@
 package org.tourette.doctor.ui.view;
 
-import org.tourette.common.model.Doctor;
-import org.tourette.common.model.enums.Gender;
-import org.tourette.common.model.enums.DoctorSpecialty;
-import org.tourette.common.ui.CommonActions;
+import org.tourette.doctor.model.enums.Gender;
+import org.tourette.doctor.model.enums.DoctorSpecialty;
+import org.tourette.doctor.ui.DoctorActions;
 
 import javax.swing.*;
 import java.awt.*;
@@ -21,15 +20,15 @@ public class DoctorRegistrationPersonalInfoPanel extends JPanel {
     private JButton backButton;
 
     private int row = 0;
-    private CommonActions commonActions;
+    private DoctorActions doctorActions;
 
     // Color scheme matching the TicTrack logo
     private final Color PRIMARY_BLUE = new Color(11, 60, 93);   // Deep navy
     private final Color ACCENT_BLUE = new Color(29, 138, 201);  // Bright teal-blue
     private final Color BG_COLOR = new Color(245, 247, 250);    // Soft gray-blue
 
-    public DoctorRegistrationPersonalInfoPanel(CommonActions commonActions) {
-        this.commonActions = commonActions;
+    public DoctorRegistrationPersonalInfoPanel(DoctorActions doctorActions) {
+        this.doctorActions = doctorActions;
 
         setLayout(new GridBagLayout());
         setBackground(BG_COLOR);
@@ -199,7 +198,7 @@ public class DoctorRegistrationPersonalInfoPanel extends JPanel {
         backButton.setBorderPainted(false);
         backButton.setFocusPainted(false);
 
-        nextButton = new JButton("Next");
+        nextButton = new JButton("Create account");
         nextButton.setBackground(ACCENT_BLUE);
         nextButton.setForeground(Color.WHITE);
         nextButton.setOpaque(true);
@@ -234,15 +233,14 @@ public class DoctorRegistrationPersonalInfoPanel extends JPanel {
                         return;
                     }
 
-                    // TODO: Save personal data temporarily and navigate to Account panel
-                    JOptionPane.showMessageDialog(DoctorRegistrationPersonalInfoPanel.this,
-                            "Personal info saved! Registering account...");
-                    commonActions.registerDoctor(name, surname, email, specialty.toString(), gender.toString());
-                    commonActions.showLoginScreen(); // makes the doctor login after registering
+                    // The controller sends the account (step 1) and these data to the server. It shows the result
+                    // and goes to the login screen only if the server accepts the registration
+                    doctorActions.registerDoctor(name, surname, email, specialty.toString(), gender.toString());
+                    return; // the fields are kept, so the doctor can correct them if the server rejects one
 
                 } else if (source == backButton) {
-                    // Navigate back to the Login panel via the Navigator
-                    commonActions.showRegistrationAccountScreen();
+                    // Navigate back to step 1 (username and password) via the Navigator
+                    doctorActions.showRegistrationAccountScreen();
                 }
                 // We reset the fields after interaction with a button
                 nameField.setText("");

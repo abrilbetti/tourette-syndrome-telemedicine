@@ -146,7 +146,9 @@ public class ConnectionManagerJDBC {
                 signal_measured TEXT NOT NULL,
                 ecg_file TEXT, -- name of the CSV file with the ECG signal (NULL until the server has received it)
                 emg_file TEXT, -- name of the CSV file with the EMG signal (NULL until the server has received it)
-       
+                doctor_feedback TEXT, -- comment of the doctor about this monitoring (NULL until the doctor writes one)
+                feedback_time TEXT, -- date and time of the last change of the comment (yyyy-MM-ddTHH:mm:ss)
+                       
                 -- Foreign Key constraints linking to their respective parent tables
                 FOREIGN KEY (patient_id) REFERENCES patients(user_id) ON DELETE CASCADE,
                 FOREIGN KEY (signs_and_symptoms_id) REFERENCES signs_and_symptoms(symptom_id) ON DELETE CASCADE
@@ -163,6 +165,9 @@ public class ConnectionManagerJDBC {
                 // Databases created before have no signal file columns: we add them without losing any data
                 addColumnIfMissing(connection, "monitoring_sessions", "ecg_file", "TEXT");
                 addColumnIfMissing(connection, "monitoring_sessions", "emg_file", "TEXT");
+                // The same for the comment of the doctor (columns added for the doctor application)
+                addColumnIfMissing(connection, "monitoring_sessions", "doctor_feedback", "TEXT");
+                addColumnIfMissing(connection, "monitoring_sessions", "feedback_time", "TEXT");
                 connection.commit();
                 System.out.println("Database tables initialized at: " + url);
             } catch (SQLException e) {

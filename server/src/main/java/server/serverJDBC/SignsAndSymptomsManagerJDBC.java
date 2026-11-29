@@ -156,7 +156,12 @@ public class SignsAndSymptomsManagerJDBC {
         int fatigueLevel = rs.getInt("fatigue_level");
         int dailyLifeInterferenceLevel = rs.getInt("daily_life_interference_level");
 
-        return new SignsAndSymptoms(signsAndSymptomsID, patientID, hasMotorTics, hasVocalTics, ticSeverityLevel, hasMuscleTension, hasPremonitoryUrge,
-                stressLevel, fatigueLevel,dailyLifeInterferenceLevel);
+        SignsAndSymptoms signsAndSymptoms = new SignsAndSymptoms(signsAndSymptomsID, patientID, hasMotorTics, hasVocalTics,
+                ticSeverityLevel, hasMuscleTension, hasPremonitoryUrge, stressLevel, fatigueLevel, dailyLifeInterferenceLevel);
+
+        // Date and time when the server received the questionnaire (the doctor sees it next to the answers)
+        String reportedAtString = rs.getString("reported_at");
+        signsAndSymptoms.setReportedAt((reportedAtString != null && !reportedAtString.isEmpty()) ? LocalDateTime.parse(reportedAtString) : null);
+        return signsAndSymptoms;
     }
 }

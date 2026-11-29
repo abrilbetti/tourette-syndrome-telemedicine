@@ -5,7 +5,7 @@ import server.model.MonitoringSession;
 import server.model.SignsAndSymptoms;
 import server.serverJDBC.MonitoringSessionManagerJDBC;
 import server.serverJDBC.SignsAndSymptomsManagerJDBC;
-
+import java.time.LocalDateTime;
 import java.util.List;
 
 /**
@@ -135,6 +135,41 @@ public class ClinicalService {
             return signsAndSymptomsManager.getSignsAndSymptomsByID(signsAndSymptomsID);
         } catch(StorageException e){
             throw new IllegalStateException("Error retrieving the signs and symptoms questionnaire ", e);
+        }
+    }
+
+    /**
+     * Method that returns one monitoring session. The server uses it to check that a doctor only reads the signals
+     * of his/her own patients and only comments on their sessions.
+     * @param monitoringSessionID ID of the monitoring session.
+     * @return the monitoring session, or null if it does not exist.
+     */
+    public MonitoringSession getMonitoringSessionById(int monitoringSessionID){
+        if(monitoringSessionID <= 0){
+            throw new IllegalArgumentException("Invalid monitoring session ID");
+        }
+        try{
+            return monitoringSessionManager.getMonitoringSessionById(monitoringSessionID);
+        } catch(StorageException e){
+            throw new IllegalStateException("Error retrieving the monitoring session ", e);
+        }
+    }
+
+    /**
+     * Method that saves the comment of the doctor about a monitoring session (SUBMIT_FEEDBACK), together with the
+     * date and time of the server. A new comment replaces the previous one.
+     * @param monitoringSessionID ID of the monitoring session.
+     * @param feedback text written by the doctor.
+     */
+    public void saveDoctorFeedback(int monitoringSessionID, String feedback){
+        if(monitoringSessionID <= 0){
+            throw new IllegalArgumentException("Invalid monitoring session ID");
+        }
+        validateNotBlank(feedback, "The feedback cannot be empty");
+        try{
+            monitoringSessionManager.saveDoctorFeedback(monitoringSessionID, feedback, LocalDateTime.now());
+        } catch(StorageException e){
+            throw new IllegalStateException("Error saving the feedback ", e);
         }
     }
 

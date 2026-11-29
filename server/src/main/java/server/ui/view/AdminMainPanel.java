@@ -319,8 +319,10 @@ public class AdminMainPanel extends JPanel {
         clientsTableModel.setRowCount(0); // empty the table and fill it again
         for (ClientHandler client : clients) {
             Integer patientID = client.getLoggedInPatientID();
-            clientsTableModel.addRow(new Object[]{client.getClientName(), client.getRemoteAddress(),
-                    patientID == null ? "not logged in" : "patient " + patientID});
+            Integer doctorID = client.getLoggedInDoctorID(); // the doctor application uses the same server
+            String user = (patientID != null) ? "patient " + patientID
+                    : (doctorID != null) ? "doctor " + doctorID : "not logged in";
+            clientsTableModel.addRow(new Object[]{client.getClientName(), client.getRemoteAddress(), user});
         }
     }
 

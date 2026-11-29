@@ -218,6 +218,27 @@ public class UserManagerJDBC {
     }
 
     /**
+     * Deletes a user account. It is used to undo the first half of a doctor registration when the doctor data could
+     * not be saved, so the username is not blocked by an account without a doctor. The doctors and patients rows of
+     * this user are deleted too (ON DELETE CASCADE).
+     * @param userID ID of the user.
+     * @return true if the user existed and was deleted.
+     * @throws StorageException if the database fails.
+     */
+    public boolean deleteUser(int userID) throws StorageException {
+        String sql = "DELETE FROM users WHERE id = ?";
+        try (Connection conn = connection.getConnection();
+             PreparedStatement statement = conn.prepareStatement(sql)) {
+
+            statement.setInt(1, userID);
+            return statement.executeUpdate() == 1;
+
+        } catch (SQLException e) {
+            throw new StorageException("Error deleting the user with user ID: " + userID, e);
+        }
+    }
+
+    /**
      * @return true if a user with that username exists
      * @throws StorageException if the database fails
      */

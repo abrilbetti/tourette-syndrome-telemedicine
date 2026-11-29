@@ -9,10 +9,12 @@ import server.protocol.MonitoringBlock;
 import server.serverJDBC.MonitoringSessionManagerJDBC;
 import server.serverJDBC.PatientManagerJDBC;
 
+import java.io.BufferedReader;
 import java.io.BufferedWriter;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.text.Normalizer;
@@ -28,6 +30,7 @@ import static server.protocol.ServerProtocol.EMG_CHANNEL;
 import static server.protocol.ServerProtocol.FRAMES_PER_BLOCK;
 import static server.protocol.ServerProtocol.SAMPLING_FREQUENCY;
 import static server.protocol.ServerProtocol.TOTAL_BLOCKS;
+import static server.protocol.ServerProtocol.TOTAL_FRAMES;
 
 /**
  * This class is responsible for storing the received physiological parameter blocks in files named with the patient's
@@ -175,6 +178,63 @@ public class MonitoringStorageService {
         return recordingsFolder;
     }
 
+
+    /**
+     * Reads one signal of a monitoring session from its CSV file, for the doctor application (GET_MONITORING_SIGNAL).
+     * The database gives the name of the file (column ecg_file or emg_file). In the file, the "#" description lines
+     * are skipped and the CSV header ("sample,time_s,ECG" or "sample,time_s,EMG,ECG") says in which column the
+     * signal is, so files with one or with two channels can be read.
+     *
+     * @param monitoringSessionID ID of the session
+     * @param signal              ECG or EMG
+     * @return the raw values (0-1023) of the signal, one per sample (60,000 for a complete recording of 10 minutes)
+     * @throws IllegalStateException if the server has not received that signal of the session
+     * @throws StorageException      if the file is missing or damaged
+     */
+    public int[] readSignal(int monitoringSessionID, SignalMeasured signal) throws StorageException {
+        if (signal != SignalMeasured.ECG && signal != SignalMeasured.EMG) {
+            throw new IllegalArgumentException("Only an ECG or an EMG signal can be read");
+        }
+        String fileName = monitoringSessionManager.getSignalFileName(monitoringSessionID, signal);
+        if (fileName == null) {
+            throw new IllegalStateException("The " + signal + " signal of this monitoring session has not been received");
+        }
+        // The name comes from our own database, but we still check that the file is inside the recordings folder
+        Path file = recordingsFolder.resolve(fileName).normalize();
+        if (!file.startsWith(recordingsFolder.normalize())) {
+            throw new StorageException("Invalid signal file name: " + fileName);
+        }
+
+        int[] values = new int[TOTAL_FRAMES];
+        int count = 0;
+        int column = -1; // position of the signal in each row; -1 until the header has been read
+        try (BufferedReader reader = Files.newBufferedReader(file, StandardCharsets.UTF_8)) {
+            String line;
+            while ((line = reader.readLine()) != null) {
+                if (line.isBlank() || line.startsWith("#")) {
+                    continue; // description lines of the file
+                }
+                String[] cells = line.split(",");
+                if (column < 0) {
+                    //the first line that is not a comment is the CSV header
+                    column = Arrays.asList(cells).indexOf(signal.name());
+                    if (column < 0) {
+                        throw new StorageException("The file " + fileName + " has no " + signal + " column");
+                    }
+                    continue;
+                }
+                if (count == values.length) {
+                    throw new StorageException("The file " + fileName + " has more than " + TOTAL_FRAMES + " samples");
+                }
+                values[count++] = Integer.parseInt(cells[column].trim());
+            }
+        } catch (NoSuchFileException e) {
+            throw new StorageException("The signal file " + fileName + " is not in the recordings folder", e);
+        } catch (IOException | NumberFormatException | ArrayIndexOutOfBoundsException e) {
+            throw new StorageException("The signal file " + fileName + " could not be read", e);
+        }
+        return Arrays.copyOf(values, count); // a complete file has exactly TOTAL_FRAMES values
+    }
     // Private methods
 
     /** Checks the session and creates the ".part" file with its description and the CSV header (only for block 0) */

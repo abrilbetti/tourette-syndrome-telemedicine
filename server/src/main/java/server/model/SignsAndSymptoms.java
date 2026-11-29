@@ -1,5 +1,6 @@
 package server.model;
 
+import java.time.LocalDateTime;
 /**
  * Represents the signs and symptoms reported by a patient before starting a physiological monitoring session.
  */
@@ -22,6 +23,11 @@ public class SignsAndSymptoms {
     private int stressLevel;
     private int fatigueLevel;
     private int dailyLifeInterferenceLevel;
+
+    // Date and time when the server received the questionnaire (column reported_at). The server sets it, the patient
+    // never sends it.
+    // NOTE: the patient application does not have this field and Gson simply ignores it
+    private LocalDateTime reportedAt;
 
     /**
      * Constructor that receives parameters to initialise all the attributes of the class except for the ID, which is set to null
@@ -113,6 +119,10 @@ public class SignsAndSymptoms {
         return dailyLifeInterferenceLevel;
     }
 
+    public LocalDateTime getReportedAt() {
+        return reportedAt;
+    }
+
     // Setters
 
     /**
@@ -130,5 +140,13 @@ public class SignsAndSymptoms {
             throw new IllegalArgumentException("The signs and symptoms ID must be positive");
         }
         this.signsAndSymptomsID = signsAndSymptomsID;
+    }
+
+    /**
+     * Sets the date and time when the server received the questionnaire (read from the database).
+     * @param reportedAt date and time of the questionnaire, or null if it is not known
+     */
+    public void setReportedAt(LocalDateTime reportedAt) {
+        this.reportedAt = reportedAt;
     }
 }

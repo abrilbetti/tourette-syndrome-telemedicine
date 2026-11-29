@@ -201,6 +201,35 @@ public class MonitoringSessionManagerJDBC {
             throw new StorageException("Error reading the signal file of monitoring session ID: " + monitoringSessionID, e);
         }
     }
+
+    /**
+     * Saves the comment of the doctor about a monitoring session, with the date and time when it was written.
+     * Writing a new comment replaces the old one (the doctor can correct it).
+     * @param monitoringSessionID ID of the monitoring session.
+     * @param feedback text written by the doctor (already checked by ServerProtocol).
+     * @param feedbackTime date and time of the comment.
+     * @throws StorageException if the session does not exist or the update fails.
+     */
+    public void saveDoctorFeedback(int monitoringSessionID, String feedback, LocalDateTime feedbackTime) throws StorageException {
+        Objects.requireNonNull(feedback, "The feedback cannot be null");
+        Objects.requireNonNull(feedbackTime, "The feedback time cannot be null");
+        String sql = "UPDATE monitoring_sessions SET doctor_feedback = ?, feedback_time = ? WHERE monitoring_session_id = ?";
+
+        try (Connection conn = connection.getConnection();
+             PreparedStatement pstmt = conn.prepareStatement(sql)) {
+
+            pstmt.setString(1, feedback);
+            pstmt.setString(2, feedbackTime.withNano(0).toString()); // the same text format as the other dates
+            pstmt.setInt(3, monitoringSessionID);
+
+            if (pstmt.executeUpdate() == 0) {
+                throw new StorageException("Monitoring session " + monitoringSessionID + " does not exist");
+            }
+        } catch (SQLException e) {
+            throw new StorageException("Error saving the feedback of monitoring session ID: " + monitoringSessionID, e);
+        }
+    }
+
     /**
      * Deletes a specific monitoring session using its unique primary key.
      */
@@ -238,6 +267,14 @@ public class MonitoringSessionManagerJDBC {
 
         SignalMeasured signalMeasured = SignalMeasured.valueOf(rs.getString("signal_measured"));
 
-        return new MonitoringSession(monitoringSessionID, patientID, signsAndSymptomsID, startTime, endTime, monitoringState, signalMeasured);
+        MonitoringSession session = new MonitoringSession(monitoringSessionID, patientID, signsAndSymptomsID, startTime,
+                endTime, monitoringState, signalMeasured);
+
+        // Information for the doctor: which signal files exist and the comment of the doctor
+        session.setSignalsReceived(rs.getString("ecg_file") != null, rs.getString("emg_file") != null);
+        String feedbackTimeString = rs.getString("feedback_time");
+        LocalDateTime feedbackTime = (feedbackTimeString != null && !feedbackTimeString.isEmpty()) ? LocalDateTime.parse(feedbackTimeString) : null;
+        session.setDoctorFeedback(rs.getString("doctor_feedback"), feedbackTime);
+        return session;
     }
 }

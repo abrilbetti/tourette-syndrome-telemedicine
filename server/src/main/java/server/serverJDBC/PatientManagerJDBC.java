@@ -113,6 +113,34 @@ public class PatientManagerJDBC {
     }
 
     /**
+     * Retrieves the patients that chose a doctor (assigned_doctor_id), ordered by surname and name.
+     * The doctor application only shows these patients.
+     * @param doctorID ID of the doctor (the same as its user ID).
+     * @return the patients of the doctor (an empty list if nobody chose this doctor yet).
+     * @throws StorageException if the query fails.
+     */
+    public List<Patient> getPatientsByDoctorId(int doctorID) throws StorageException {
+        List<Patient> patients = new ArrayList<>();
+        String sql = "SELECT * FROM patients WHERE assigned_doctor_id = ? ORDER BY surname, name";
+
+        try (Connection conn = connection.getConnection();
+             PreparedStatement pstmt = conn.prepareStatement(sql)) {
+
+            pstmt.setInt(1, doctorID);
+            try (ResultSet rs = pstmt.executeQuery()) {
+                while (rs.next()) {
+                    patients.add(mapResultSetToPatient(rs));
+                }
+            } catch (InvalidInputException e) {
+                throw new StorageException("A patient of doctor " + doctorID + " has invalid data in the database", e);
+            }
+        } catch (SQLException e) {
+            throw new StorageException("Error retrieving the patients of doctor ID: " + doctorID, e);
+        }
+        return patients;
+    }
+
+    /**
      * Updates a patient's phone number.
      */
     public boolean updatePatientsData(Patient patient) throws StorageException {

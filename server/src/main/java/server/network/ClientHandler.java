@@ -121,4 +121,11 @@ public class ClientHandler implements Runnable{
     public Integer getLoggedInPatientID(){
         return controller.getLoggedInPatientID();
     }
+
+    /**
+     * @return the ID of the doctor logged in on this connection (doctor application), or null
+     */
+    public Integer getLoggedInDoctorID(){
+        return controller.getLoggedInDoctorID();
+    }
 }
