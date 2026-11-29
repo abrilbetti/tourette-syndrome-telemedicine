@@ -1,6 +1,7 @@
 package patient.ui.controller;
 
 import patient.exceptions.InvalidInputException;
+import patient.infrastructure.protocol.PatientProtocolException;
 import patient.model.*;
 import patient.model.enums.Gender;
 import patient.model.enums.SignalMeasured;
@@ -95,6 +96,18 @@ public class PatientController implements PatientActions {
         return true;
     }
 
+    /**
+     * Method that handles an unexpected violation of the communication protocol by informing the patient and reporting
+     * the exception information for debugging purposes.
+     * @param exception detected protocol exception
+     */
+    private void handleProtocolException(PatientProtocolException exception){
+        JOptionPane.showMessageDialog(appFrame,"An invalid response was received from the server",
+                "Protocol Error", JOptionPane.ERROR_MESSAGE);
+        System.err.println("Protocol error type: " + exception.getErrorType());
+        exception.printStackTrace();
+    }
+
 
     public void setAppFrame(AppFrame appFrame) {
         this.appFrame = appFrame;
@@ -152,13 +165,11 @@ public class PatientController implements PatientActions {
 
                         // We display the patient's dashboard after successful login
                         showMainPanelPatient();
-                    } catch (IllegalArgumentException | IllegalStateException | com.google.gson.JsonParseException ex) {
-                        JOptionPane.showMessageDialog(
-                                appFrame,
-                                "Login failed: " + ex.getMessage(),
-                                "Login Error",
-                                JOptionPane.ERROR_MESSAGE
-                        );
+                    } catch (PatientProtocolException ex) {
+                        handleProtocolException(ex);
+                    } catch (IllegalArgumentException | IllegalStateException ex) {
+                        JOptionPane.showMessageDialog(appFrame, "Login failed: " + ex.getMessage(),
+                                "Login Error", JOptionPane.ERROR_MESSAGE);
                     }
                 }
             });
@@ -249,13 +260,12 @@ public class PatientController implements PatientActions {
                             showRegisterPersonalInfoPatient(); // we redirect to the personal information registration panel
                         }
 
-                    } catch (IllegalArgumentException | IllegalStateException | com.google.gson.JsonParseException ex) {
-                        JOptionPane.showMessageDialog(
-                                appFrame,
-                                "User's registration data failed: " + ex.getMessage(),
-                                "User's Registration Error",
-                                JOptionPane.ERROR_MESSAGE
-                        );
+                    } catch (PatientProtocolException ex) {
+                        handleProtocolException(ex);
+                    }
+                    catch (IllegalArgumentException | IllegalStateException ex) {
+                        JOptionPane.showMessageDialog(appFrame, "User's registration data failed: " + ex.getMessage(),
+                                "User's Registration Error", JOptionPane.ERROR_MESSAGE);
                     }
                 }
             });
@@ -376,13 +386,11 @@ public class PatientController implements PatientActions {
                                     JOptionPane.ERROR_MESSAGE
                             );
                         }
-                    } catch (IllegalArgumentException | IllegalStateException | com.google.gson.JsonParseException ex) {
-                        JOptionPane.showMessageDialog(
-                                appFrame,
-                                "Patient's registration data failed: " + ex.getMessage(),
-                                "Patient's Registration Error",
-                                JOptionPane.ERROR_MESSAGE
-                        );
+                    } catch (PatientProtocolException ex) {
+                        handleProtocolException(ex);
+                    } catch (IllegalArgumentException | IllegalStateException ex) {
+                        JOptionPane.showMessageDialog(appFrame, "Patient's registration data failed: " + ex.getMessage(),
+                                "Patient's Registration Error", JOptionPane.ERROR_MESSAGE);
                     }
                 }
             });
@@ -479,13 +487,11 @@ public class PatientController implements PatientActions {
                             );
                         }
 
-                    } catch (IllegalArgumentException | IllegalStateException | com.google.gson.JsonParseException ex) {
-                        JOptionPane.showMessageDialog(
-                                appFrame,
-                                "Update of patient's data failed: " + ex.getMessage(),
-                                "Update Patient's Data Error",
-                                JOptionPane.ERROR_MESSAGE
-                        );
+                    } catch (PatientProtocolException ex) {
+                        handleProtocolException(ex);
+                    } catch (IllegalArgumentException | IllegalStateException ex) {
+                        JOptionPane.showMessageDialog(appFrame, "Update of patient's data failed: " + ex.getMessage(),
+                                "Update Patient's Data Error", JOptionPane.ERROR_MESSAGE);
                     }
                 }
             });
@@ -561,13 +567,12 @@ public class PatientController implements PatientActions {
                         // We call the method that shows the panel that lists all the available doctors
                         showDoctorSearchPanel(availableDoctors);
 
-                    } catch (IllegalArgumentException | IllegalStateException | com.google.gson.JsonParseException ex) {
-                        JOptionPane.showMessageDialog(
-                                appFrame,
+                    } catch (PatientProtocolException ex) {
+                        handleProtocolException(ex);
+                    } catch (IllegalArgumentException | IllegalStateException ex) {
+                        JOptionPane.showMessageDialog(appFrame,
                                 "Retrieval of available doctors failed: " + ex.getMessage(),
-                                "Retrieve Available Doctors Error",
-                                JOptionPane.ERROR_MESSAGE
-                        );
+                                "Retrieve Available Doctors Error", JOptionPane.ERROR_MESSAGE);
                     }
                 }
             });
@@ -674,13 +679,12 @@ public class PatientController implements PatientActions {
                         }
                         showMainPanelPatient();
 
-                    } catch (IllegalArgumentException | IllegalStateException | com.google.gson.JsonParseException ex) {
-                        JOptionPane.showMessageDialog(
-                                appFrame,
-                                "Retrieval of assigned doctor failed: " + ex.getMessage(),
-                                "Retrieve Assigned Doctor Error",
-                                JOptionPane.ERROR_MESSAGE
-                        );
+                    } catch (PatientProtocolException ex) {
+                        handleProtocolException(ex);
+                    }
+                    catch (IllegalArgumentException | IllegalStateException ex) {
+                        JOptionPane.showMessageDialog(appFrame, "Retrieval of assigned doctor failed: " + ex.getMessage(),
+                                "Retrieve Assigned Doctor Error", JOptionPane.ERROR_MESSAGE);
                     }
                 }
             });
@@ -867,13 +871,11 @@ public class PatientController implements PatientActions {
                         // We call the method that shows the choose signal to monitor panel
                         showChooseSignalToMonitorScreen(signsAndSymptomsQuestionnaire);
 
-                    } catch (IllegalArgumentException | IllegalStateException | com.google.gson.JsonParseException ex) {
-                        JOptionPane.showMessageDialog(
-                                appFrame,
-                                "Submit signs and symptoms failed: " + ex.getMessage(),
-                                "Submit Signs and Symptoms Error",
-                                JOptionPane.ERROR_MESSAGE
-                        );
+                    } catch (PatientProtocolException ex) {
+                        handleProtocolException(ex);
+                    } catch (IllegalArgumentException | IllegalStateException ex) {
+                        JOptionPane.showMessageDialog(appFrame, "Submit signs and symptoms failed: " + ex.getMessage(),
+                                "Submit Signs and Symptoms Error", JOptionPane.ERROR_MESSAGE);
                     }
                 }
             });
@@ -969,13 +971,12 @@ public class PatientController implements PatientActions {
                         // We call the method that shows the panel that lists all the monitoring sessions associated to the logged-in patient
                         showMedicalReportsPanel(monitoringSessionsOfPatient);
 
-                    } catch (IllegalArgumentException | IllegalStateException | com.google.gson.JsonParseException ex) {
-                        JOptionPane.showMessageDialog(
-                                appFrame,
-                                "Retrieval of monitoring sessions failed: " + ex.getMessage(),
-                                "Retrieve Monitoring Sessions Error",
-                                JOptionPane.ERROR_MESSAGE
-                        );
+                    } catch (PatientProtocolException ex) {
+                        handleProtocolException(ex);
+                    }
+                    catch (IllegalArgumentException | IllegalStateException ex) {
+                        JOptionPane.showMessageDialog(appFrame, "Retrieval of monitoring sessions failed: " + ex.getMessage(),
+                                "Retrieve Monitoring Sessions Error", JOptionPane.ERROR_MESSAGE);
                     }
                 }
             });
@@ -1267,4 +1268,6 @@ public class PatientController implements PatientActions {
 //    public void handleCancelledMonitoring(){
 //        // TODO SET THE STATE OF THE MONITORING TO CANCELLED
 //    }
+
+
 }

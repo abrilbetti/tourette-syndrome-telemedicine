@@ -43,7 +43,7 @@ public class PatientProtocolException extends Exception {
      * @param cause original exception that caused the protocol error
      */
     public PatientProtocolException(PatientProtocolErrorTypes errorType, Throwable cause) {
-        super(errorType.getMessage()); // getMessage() already rejects a null error type
+        super(errorType.getMessage(), cause); // getMessage() already rejects a null error type
         this.errorType = errorType;
     }
 

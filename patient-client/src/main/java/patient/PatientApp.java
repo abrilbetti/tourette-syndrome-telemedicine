@@ -1,5 +1,6 @@
 package patient;
 
+import patient.infrastructure.network.PatientServerConnection;
 import patient.ui.view.AppFrame;
 import patient.ui.controller.PatientController;
 
@@ -19,11 +20,11 @@ public class PatientApp {
                 e.printStackTrace();
             }
 
-            // TODO CREATE THE PATIENT SERVER CONNECTION OBJECT !!!
-            //PatientServerConnection psConnection = new PatientServerConnection();
 
+            // Create the connection TODO THIS MUST BE FIXED, WE NEED TO ESTABLISH CONNECTION WITH THE SERVER IN ORDER TO RUN THIS CLASS
+            PatientServerConnection patientServerConnection = new PatientServerConnection("localhost", 9000);
             // Create the controller
-            PatientController controller = new PatientController();
+            PatientController controller = new PatientController(patientServerConnection);
 
             // Create the main window frame passing the actions
             AppFrame frame = new AppFrame(controller);
