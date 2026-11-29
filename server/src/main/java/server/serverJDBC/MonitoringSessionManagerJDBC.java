@@ -142,6 +142,66 @@ public class MonitoringSessionManagerJDBC {
     }
 
     /**
+     * Saves in the monitoring session the name of the CSV file where the server stored one of its signals.
+     * Only the file name is saved (not the full path): the file is always in the recordings folder of the server,
+     * so the database and that folder can be moved together to another computer.
+     * @param monitoringSessionID ID of the monitoring session.
+     * @param signal ECG or EMG: it decides the column (ecg_file or emg_file).
+     * @param fileName name of the CSV file, for example Ana_Garcia_2026-11-29_10-15-30_session7_ECG.csv.
+     * @throws StorageException if the session does not exist or the update fails.
+     */
+    public void saveSignalFileName(int monitoringSessionID, SignalMeasured signal, String fileName) throws StorageException {
+        Objects.requireNonNull(fileName, "The file name cannot be null");
+        // The column name comes from this switch, never from the client, so it is safe to put it in the SQL text
+        String column = switch (signal) {
+            case ECG -> "ecg_file";
+            case EMG -> "emg_file";
+            default -> throw new IllegalArgumentException("Only an ECG or an EMG file can be saved, not " + signal);
+        };
+        String sql = "UPDATE monitoring_sessions SET " + column + " = ? WHERE monitoring_session_id = ?";
+
+        try (Connection conn = connection.getConnection();
+             PreparedStatement pstmt = conn.prepareStatement(sql)) {
+
+            pstmt.setString(1, fileName);
+            pstmt.setInt(2, monitoringSessionID);
+
+            if (pstmt.executeUpdate() == 0) {
+                throw new StorageException("Monitoring session " + monitoringSessionID + " does not exist");
+            }
+        } catch (SQLException e) {
+            throw new StorageException("Error saving the signal file of monitoring session ID: " + monitoringSessionID, e);
+        }
+    }
+
+    /**
+     * Returns the name of the CSV file with one signal of a monitoring session (the doctor application will use it
+     * to show the signal).
+     * @param monitoringSessionID ID of the monitoring session.
+     * @param signal ECG or EMG.
+     * @return the file name, or null if the server has not received that signal (or the session does not exist).
+     * @throws StorageException if the query fails.
+     */
+    public String getSignalFileName(int monitoringSessionID, SignalMeasured signal) throws StorageException {
+        String column = switch (signal) {
+            case ECG -> "ecg_file";
+            case EMG -> "emg_file";
+            default -> throw new IllegalArgumentException("Only ECG or EMG files exist, not " + signal);
+        };
+        String sql = "SELECT " + column + " FROM monitoring_sessions WHERE monitoring_session_id = ?";
+
+        try (Connection conn = connection.getConnection();
+             PreparedStatement pstmt = conn.prepareStatement(sql)) {
+
+            pstmt.setInt(1, monitoringSessionID);
+            try (ResultSet rs = pstmt.executeQuery()) {
+                return rs.next() ? rs.getString(1) : null;
+            }
+        } catch (SQLException e) {
+            throw new StorageException("Error reading the signal file of monitoring session ID: " + monitoringSessionID, e);
+        }
+    }
+    /**
      * Deletes a specific monitoring session using its unique primary key.
      */
     public boolean deleteMonitoringSession(int monitoringSessionID) throws StorageException {

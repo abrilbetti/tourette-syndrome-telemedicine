@@ -9,6 +9,7 @@ import java.sql.Connection;
 import java.sql.DriverManager;
 import java.sql.SQLException;
 import java.sql.Statement;
+import java.sql.ResultSet;
 
 
 public class ConnectionManagerJDBC {
@@ -143,6 +144,8 @@ public class ConnectionManagerJDBC {
                 end_time TEXT,
                 state TEXT NOT NULL,
                 signal_measured TEXT NOT NULL,
+                ecg_file TEXT, -- name of the CSV file with the ECG signal (NULL until the server has received it)
+                emg_file TEXT, -- name of the CSV file with the EMG signal (NULL until the server has received it)
        
                 -- Foreign Key constraints linking to their respective parent tables
                 FOREIGN KEY (patient_id) REFERENCES patients(user_id) ON DELETE CASCADE,
@@ -157,6 +160,9 @@ public class ConnectionManagerJDBC {
                 for (String sql : tableStatements) {
                     stmt.executeUpdate(sql);
                 }
+                // Databases created before have no signal file columns: we add them without losing any data
+                addColumnIfMissing(connection, "monitoring_sessions", "ecg_file", "TEXT");
+                addColumnIfMissing(connection, "monitoring_sessions", "emg_file", "TEXT");
                 connection.commit();
                 System.out.println("Database tables initialized at: " + url);
             } catch (SQLException e) {
@@ -168,6 +174,30 @@ public class ConnectionManagerJDBC {
         }
     }
 
+    /**
+     * Method that adds a column to a table that already exists, only if the column is not there yet.
+     * "CREATE TABLE IF NOT EXISTS" never changes a table that already exists, so a database created before a new
+     * column was added would not have it. SQLite can add a nullable column with ALTER TABLE without losing data.
+     * The table and column names are written in our code (never received from a client), so they are safe in the SQL text.
+     * @param connection open connection (inside the transaction of createTables).
+     * @param table name of the table.
+     * @param column name of the new column.
+     * @param type SQL type of the new column, for example TEXT.
+     * @throws SQLException if the table cannot be read or changed.
+     */
+    private void addColumnIfMissing(Connection connection, String table, String column, String type) throws SQLException {
+        try (Statement statement = connection.createStatement();
+             ResultSet columns = statement.executeQuery("PRAGMA table_info(" + table + ")")) {
+            while (columns.next()) {
+                if (column.equals(columns.getString("name"))) {
+                    return; // the column already exists: nothing to do
+                }
+            }
+        }
+        try (Statement statement = connection.createStatement()) {
+            statement.executeUpdate("ALTER TABLE " + table + " ADD COLUMN " + column + " " + type);
+        }
+    }
     /**
      * Method that initialises the attributes of managers' instances calling their respective
      * constructors and passing the connectionManagerJDBC as parameter.

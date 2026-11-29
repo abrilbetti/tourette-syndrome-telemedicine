@@ -37,14 +37,16 @@ import static server.protocol.ServerProtocol.TOTAL_BLOCKS;
  * <ol>
  *     <li>Block 0 arrives: we check the monitoring session (it exists, it belongs to the logged-in patient, it is
  *     waiting for its signal and the channels match the signal measured) and we create a temporary file ending in
- *     ".part" with the CSV header.</li>
+ *     ".part" with a short description (lines starting with "#") and the CSV header.</li>
  *     <li>Blocks 1 to 59: each block must be the next one; its 1000 frames are added to the file at once.</li>
- *     <li>Block 59: the ".part" file is renamed to ".csv" (so a ".csv" file is always complete) and, when all the
- *     signals of the session are stored, the session becomes COMPLETED_MONITORING in the database.</li>
+ *     <li>Block 59: the ".part" file is renamed to ".csv" (so a ".csv" file is always complete), the file name is
+ *     saved in the monitoring session (column ecg_file or emg_file) and, when all the signals of the session are
+ *     stored, the session becomes COMPLETED_MONITORING.</li>
  * </ol>
  * File name: {@code Name_Surname_yyyy-MM-dd_HH-mm-ss_session<ID>_<SIGNAL>.csv}, where the date and time are the
- * start of the monitoring and SIGNAL is EMG, ECG or EMG-ECG. The session ID makes the name unique and lets the
- * doctor application find the file of a session without an extra database column.
+ * start of the monitoring and SIGNAL is EMG, ECG or EMG-ECG. The file also says inside whose signal it is.
+ * The samples are stored in files  and the database only keeps the file name, so one
+ * recording of 60,000 samples never becomes 60,000 rows of the database.
  * <p>
  * Thread safety: one MonitoringStorageService object is shared by all the client threads.
  * <ul>
@@ -57,6 +59,7 @@ import static server.protocol.ServerProtocol.TOTAL_BLOCKS;
 public class MonitoringStorageService {
 
     private static final DateTimeFormatter FILE_DATE_TIME = DateTimeFormatter.ofPattern("yyyy-MM-dd_HH-mm-ss");
+    private static final DateTimeFormatter HEADER_DATE_TIME = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
     private static final String PARTIAL_SUFFIX = ".part";
 
     private final Path recordingsFolder;
@@ -68,7 +71,7 @@ public class MonitoringStorageService {
 
     /**
      * @param recordingsFolder         folder of the CSV files (it is created if it does not exist)
-     * @param monitoringSessionManager to read the session and to mark it as completed or failed
+     * @param monitoringSessionManager to read the session, save the file names and mark it as completed or failed
      * @param patientManager           to read the name and surname of the patient for the file name
      * @throws StorageException if the folder cannot be created
      */
@@ -174,7 +177,7 @@ public class MonitoringStorageService {
 
     // Private methods
 
-    /** Checks the session and creates the ".part" file with the CSV header (only for block 0) */
+    /** Checks the session and creates the ".part" file with its description and the CSV header (only for block 0) */
     private synchronized RecordingInProgress startRecording(int patientID, MonitoringBlock block, String key)
             throws StorageException {
         MonitoringSession session = monitoringSessionManager.getMonitoringSessionById(block.monitoringSessionID());
@@ -201,15 +204,16 @@ public class MonitoringStorageService {
             oldAttempt.closeAndDelete();
         }
 
-        String baseName = buildBaseFileName(patient, session);
-        Path finalFile = recordingsFolder.resolve(baseName + "_" + signalLabel(block.channels()) + ".csv");
+        Path finalFile = recordingsFolder.resolve(buildBaseFileName(patient, session) + "_" + signalLabel(block.channels()) + ".csv");
         Path partialFile = recordingsFolder.resolve(finalFile.getFileName() + PARTIAL_SUFFIX);
         try {
             // newBufferedWriter creates the file, or empties it if it already exists
             BufferedWriter writer = Files.newBufferedWriter(partialFile, StandardCharsets.UTF_8);
+            writer.write(fileDescription(patient, session, block.channels()));
             writer.write(csvHeader(block.channels()));
             writer.write('\n');
-            RecordingInProgress recording = new RecordingInProgress(session, patientID, baseName, partialFile, finalFile, writer);
+            RecordingInProgress recording = new RecordingInProgress(session, patientID, block.channels(), partialFile,
+                    finalFile, writer);
             recordingsInProgress.put(key, recording);
             return recording;
         } catch (IOException e) {
@@ -217,7 +221,10 @@ public class MonitoringStorageService {
         }
     }
 
-    /** Closes the file, renames ".part" to ".csv" and updates the session state when all its signals are stored */
+    /**
+     * Closes the file, renames ".part" to ".csv", saves the file name in the database and updates the session state
+     * when all its signals are stored
+     */
     private Path finishRecording(String key, RecordingInProgress recording) throws StorageException {
         try {
             recording.writer.close();
@@ -229,6 +236,14 @@ public class MonitoringStorageService {
             recordingsInProgress.remove(key);
         }
 
+        // The database keeps the name of the file of each signal (column ecg_file or emg_file of the session).
+        // A file with both channels ([0, 1]) is saved in both columns.
+        String fileName = recording.finalFile.getFileName().toString();
+        for (int channel : recording.channels) {
+            SignalMeasured signal = (channel == EMG_CHANNEL) ? SignalMeasured.EMG : SignalMeasured.ECG;
+            monitoringSessionManager.saveSignalFileName(recording.monitoringSessionID, signal, fileName);
+        }
+
         if (allSignalsStored(recording)) {
             monitoringSessionManager.concludeMonitoringSession(recording.monitoringSessionID, recording.sessionEndTime,
                     MonitoringState.COMPLETED_MONITORING);
@@ -238,6 +253,7 @@ public class MonitoringStorageService {
 
     /**
      * Removes one recording in progress and deletes its ".part" file
+     *
      * @return the cancelled recording, or null if there was no recording with that key
      */
     private RecordingInProgress cancelRecording(String key) {
@@ -251,17 +267,20 @@ public class MonitoringStorageService {
     }
 
     /**
-     * ECG and EMG sessions are complete with their one file. A BOTH session is complete with one file of the two
-     * channels together, or with one EMG file and one ECG file (the patient app records them one after the other).
+     * ECG and EMG sessions are complete with their one file. A BOTH session needs the two signals: the patient
+     * application records the ECG first and the EMG after it, so they arrive as two recordings (two files).
+     * The database says which files of the session have already been received.
      */
-    private boolean allSignalsStored(RecordingInProgress recording) {
-        if (recording.signalMeasured != SignalMeasured.BOTH) {
-            return true;
-        }
-        Path bothTogether = recordingsFolder.resolve(recording.baseName + "_EMG-ECG.csv");
-        Path emgOnly = recordingsFolder.resolve(recording.baseName + "_EMG.csv");
-        Path ecgOnly = recordingsFolder.resolve(recording.baseName + "_ECG.csv");
-        return Files.exists(bothTogether) || (Files.exists(emgOnly) && Files.exists(ecgOnly));
+    private boolean allSignalsStored(RecordingInProgress recording) throws StorageException {
+        int sessionID = recording.monitoringSessionID;
+        boolean ecgStored = monitoringSessionManager.getSignalFileName(sessionID, SignalMeasured.ECG) != null;
+        boolean emgStored = monitoringSessionManager.getSignalFileName(sessionID, SignalMeasured.EMG) != null;
+        return switch (recording.signalMeasured) {
+            case ECG -> ecgStored;
+            case EMG -> emgStored;
+            case BOTH -> ecgStored && emgStored;
+            case NONE -> false;
+        };
     }
 
     /** The channels of the blocks must agree with the signal saved in SUBMIT_MONITORING_SESSION */
@@ -283,6 +302,28 @@ public class MonitoringStorageService {
         LocalDateTime start = session.getStartTime() != null ? session.getStartTime() : LocalDateTime.now();
         return cleanForFileName(patient.getName()) + "_" + cleanForFileName(patient.getSurname()) + "_"
                 + start.format(FILE_DATE_TIME) + "_session" + session.getMonitoringSessionID();
+    }
+
+    /**
+     * The first lines of the file, starting with "#", say whose signal it is and when it was recorded, so the file
+     * can be understood without the database. Programs that read CSV files can skip them (for example,
+     * pandas.read_csv(file, comment='#') in Python).
+     */
+    private static String fileDescription(Patient patient, MonitoringSession session, int[] channels) {
+        String start = session.getStartTime() != null ? session.getStartTime().format(HEADER_DATE_TIME) : "unknown";
+        String end = session.getEndTime() != null ? session.getEndTime().format(HEADER_DATE_TIME) : "unknown";
+        StringBuilder channelNames = new StringBuilder();
+        for (int channel : channels) {
+            if (!channelNames.isEmpty()) {
+                channelNames.append(", ");
+            }
+            channelNames.append(channel == EMG_CHANNEL ? "EMG on BITalino A1" : "ECG on BITalino A2");
+        }
+        return "# TicTrack physiological signal recording\n"
+                + "# Patient: " + patient.getName() + " " + patient.getSurname() + " (patient ID " + patient.getPatientID() + ")\n"
+                + "# Monitoring: " + start + " to " + end + " (session " + session.getMonitoringSessionID()
+                + ", signals of the session: " + session.getSignalMeasured() + ")\n"
+                + "# This file: " + channelNames + ", " + SAMPLING_FREQUENCY + " Hz, raw values 0-1023\n";
     }
 
     /**
@@ -325,20 +366,20 @@ public class MonitoringStorageService {
         private final LocalDateTime sessionEndTime;
         private final SignalMeasured signalMeasured;
         private final int patientID;
-        private final String baseName;
+        private final int[] channels;
         private final Path partialFile;
         private final Path finalFile;
         private final BufferedWriter writer;
         private int nextBlockIndex = 0;
         private boolean closed = false;
 
-        private RecordingInProgress(MonitoringSession session, int patientID, String baseName, Path partialFile,
+        private RecordingInProgress(MonitoringSession session, int patientID, int[] channels, Path partialFile,
                                     Path finalFile, BufferedWriter writer) {
             this.monitoringSessionID = session.getMonitoringSessionID();
             this.sessionEndTime = session.getEndTime();
             this.signalMeasured = session.getSignalMeasured();
             this.patientID = patientID;
-            this.baseName = baseName;
+            this.channels = channels.clone();
             this.partialFile = partialFile;
             this.finalFile = finalFile;
             this.writer = writer;

@@ -15,7 +15,7 @@
     <modules>
         <module>server</module>
         <module>patient-client</module>
-        <module>doctor-client</module>
+        <!-- <module>doctor-client</module> -->
     </modules>
 
     <properties>

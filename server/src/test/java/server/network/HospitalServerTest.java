@@ -136,10 +136,47 @@ class HospitalServerTest {
             Path csv = recordingsFolder.resolve("Ana_Garcia-Fandino_2026-11-29_10-15-30_session" + sessionID + "_ECG.csv");
             assertTrue(Files.exists(csv), "The file name must contain the patient name and the date and time");
             List<String> lines = Files.readAllLines(csv);
-            assertEquals(ServerProtocol.TOTAL_FRAMES + 1, lines.size(), "header + 60000 samples");
-            assertEquals("sample,time_s,ECG", lines.get(0));
-            assertEquals("250,2.50,250", lines.get(251));
+            // 4 description lines: the file itself says whose signal it is and when it was recorded
+            assertEquals("# TicTrack physiological signal recording", lines.get(0));
+            assertTrue(lines.get(1).contains("Ana García Fandiño"), "The file must contain the patient name");
+            assertTrue(lines.get(2).contains("2026-11-29 10:15:30"), "The file must contain the date and time");
+            int headerLine = lines.indexOf("sample,time_s,ECG");
+            assertEquals(4, headerLine, "4 description lines, then the CSV header");
+            assertEquals(headerLine + 1 + ServerProtocol.TOTAL_FRAMES, lines.size(), "header + 60000 samples");
+            assertEquals("250,2.50,250", lines.get(headerLine + 1 + 250));
+
             assertEquals("COMPLETED_MONITORING", sessionState(sessionID));
+            assertEquals(csv.getFileName().toString(), sessionColumn(sessionID, "ecg_file"),
+                    "The monitoring session must keep the name of its file");
+            assertNull(sessionColumn(sessionID, "emg_file"));
+        }
+    }
+
+    @Test
+    void bothSignalsRecordedOneAfterTheOtherCompleteTheSession() throws Exception {
+        try (TestClient client = new TestClient()) {
+            int patientID = registerAndLogin(client, "ana.garcia");
+            int sessionID = createSession(client, patientID, "BOTH");
+
+            // The patient app records the ECG first (channel 1)
+            for (int blockIndex = 0; blockIndex < ServerProtocol.TOTAL_BLOCKS; blockIndex++) {
+                assertEquals("OK", client.request(ServerProtocol.SUBMIT_MONITORING, block(sessionID, 1, blockIndex))
+                        .get("status").getAsString());
+            }
+            assertEquals("PENDING_SUBMISSION", sessionState(sessionID), "The EMG is still missing");
+            assertNotNull(sessionColumn(sessionID, "ecg_file"));
+            assertNull(sessionColumn(sessionID, "emg_file"));
+
+            // and then the EMG (channel 0)
+            for (int blockIndex = 0; blockIndex < ServerProtocol.TOTAL_BLOCKS; blockIndex++) {
+                assertEquals("OK", client.request(ServerProtocol.SUBMIT_MONITORING, block(sessionID, 0, blockIndex))
+                        .get("status").getAsString());
+            }
+            assertEquals("COMPLETED_MONITORING", sessionState(sessionID));
+            String ecgFile = sessionColumn(sessionID, "ecg_file");
+            String emgFile = sessionColumn(sessionID, "emg_file");
+            assertTrue(ecgFile.endsWith("_ECG.csv") && emgFile.endsWith("_EMG.csv"));
+            assertTrue(Files.exists(recordingsFolder.resolve(ecgFile)) && Files.exists(recordingsFolder.resolve(emgFile)));
         }
     }
 
@@ -352,9 +389,14 @@ class HospitalServerTest {
     }
 
     private String sessionState(int sessionID) throws Exception {
+        return sessionColumn(sessionID, "state");
+    }
+
+    /** Reads one column of a monitoring session directly from the database (the column name is written by the test) */
+    private String sessionColumn(int sessionID, String column) throws Exception {
         try (Connection connection = database.getConnection();
              PreparedStatement statement = connection.prepareStatement(
-                     "SELECT state FROM monitoring_sessions WHERE monitoring_session_id = ?")) {
+                     "SELECT " + column + " FROM monitoring_sessions WHERE monitoring_session_id = ?")) {
             statement.setInt(1, sessionID);
             try (ResultSet result = statement.executeQuery()) {
                 assertTrue(result.next());
