@@ -128,7 +128,9 @@ public class PatientManagerJDBC {
             pstmt.setString(1, patient.getName());
             pstmt.setString(2, patient.getSurname());
             // Stored as text "yyyy-MM-dd", the same format used by insertPatient and read by mapResultSetToPatient
-            pstmt.setString(3, patient.getDateOfBirth() != null ? patient.getDateOfBirth().toString() : null);            pstmt.setString(4, patient.getEmail());
+            pstmt.setString(3, patient.getDateOfBirth() != null ? patient.getDateOfBirth().toString() : null);
+            pstmt.setString(4, patient.getEmail());
+
             pstmt.setString(5, patient.getPhoneNumber());
             pstmt.setInt(6, patient.getPatientID());
 

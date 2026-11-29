@@ -128,7 +128,8 @@ public class ConnectionManagerJDBC {
                 stress_level INTEGER NOT NULL CHECK (stress_level BETWEEN 1 AND 5),
                 fatigue_level INTEGER NOT NULL CHECK (fatigue_level BETWEEN 1 AND 5),
                 daily_life_interference_level INTEGER NOT NULL CHECK (daily_life_interference_level BETWEEN 1 AND 5),
-                                                               reported_at TEXT NOT NULL -- date and time when the server received the questionnaire (yyyy-MM-ddTHH:mm:ss)            );
+                reported_at TEXT NOT NULL -- date and time when the server received the questionnaire (yyyy-MM-ddTHH:mm:ss)
+            );
             """,
                 // Monitoring Sessions Table
                 """

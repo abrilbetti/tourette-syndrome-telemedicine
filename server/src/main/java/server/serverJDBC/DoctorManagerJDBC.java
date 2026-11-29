@@ -75,7 +75,8 @@ public class DoctorManagerJDBC {
             pstmt.setInt(1, userID);
             try (ResultSet rs = pstmt.executeQuery()) {
                 if (rs.next()) {
-                    int id = rs.getInt("user_id"); // the doctors table has no "id" column,its key is user_id                    String name = rs.getString("name");
+                    int id = rs.getInt("user_id"); // the doctors table has no "id" column, its key is user_id
+                    String name = rs.getString("name");
                     String surname = rs.getString("surname");
                     String email = rs.getString("email");
                     DoctorSpecialty specialty = DoctorSpecialty.valueOf(rs.getString("specialty"));
@@ -103,7 +104,8 @@ public class DoctorManagerJDBC {
              ResultSet rs = pstmt.executeQuery()) {
 
             while (rs.next()) {
-                int id = rs.getInt("user_id"); // the doctors table has no "id" column. its key is user_id                String name = rs.getString("name");
+                int id = rs.getInt("user_id"); // the doctors table has no "id" column, its key is user_id
+                String name = rs.getString("name");
                 String surname = rs.getString("surname");
                 String email = rs.getString("email");
                 DoctorSpecialty specialty = DoctorSpecialty.valueOf(rs.getString("specialty"));

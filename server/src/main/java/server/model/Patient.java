@@ -100,7 +100,8 @@ public class Patient {
     private boolean isPhoneNumberValid(String phoneNumber){
         int digitLimit = 15;
         //If the phone number is larger than 15 digits or if introduced digits are not all numbers.
-        if (phoneNumber.length() > 15 || !phoneNumber.chars().allMatch(Character::isDigit)){ // "!" = some character is not a digit            return false;
+        if (phoneNumber.length() > 15 || !phoneNumber.chars().allMatch(Character::isDigit)){ // "!" = some character is not a digit
+            return false;
         }
         return true;
     }
