@@ -1,6 +1,5 @@
 package server.service.security;
 
-import org.tourette.common.exceptions.InvalidInputException;
 
 import java.time.LocalDate;
 import java.time.format.DateTimeParseException;
