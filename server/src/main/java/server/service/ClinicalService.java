@@ -105,6 +105,38 @@ public class ClinicalService {
         }
     }
 
+    /**
+     * Method that returns all the signs and symptoms questionnaires of a patient (GET_SIGNS_AND_SYMPTOMS_QUESTIONNAIRES).
+     * @param patientID ID of the patient.
+     * @return list of questionnaires (empty if the patient has not sent any).
+     */
+    public List<SignsAndSymptoms> getSignsAndSymptomsQuestionnaires(int patientID){
+        if(patientID <= 0){
+            throw new IllegalArgumentException("Invalid patient ID");
+        }
+        try{
+            return signsAndSymptomsManager.getSignsAndSymptomsByPatientId(patientID);
+        } catch(StorageException e){
+            throw new IllegalStateException("Error retrieving the signs and symptoms questionnaires ", e);
+        }
+    }
+
+    /**
+     * Method that returns one questionnaire. The server uses it to check that a new monitoring session is linked to
+     * a questionnaire of the same patient.
+     * @param signsAndSymptomsID ID of the questionnaire.
+     * @return the questionnaire, or null if it does not exist.
+     */
+    public SignsAndSymptoms getSignsAndSymptomsById(int signsAndSymptomsID){
+        if(signsAndSymptomsID <= 0){
+            throw new IllegalArgumentException("Invalid signs and symptoms ID");
+        }
+        try{
+            return signsAndSymptomsManager.getSignsAndSymptomsByID(signsAndSymptomsID);
+        } catch(StorageException e){
+            throw new IllegalStateException("Error retrieving the signs and symptoms questionnaire ", e);
+        }
+    }
 
     /**
      * Private method used for checking that parameters are not null, so we can proceed with the desired operation.

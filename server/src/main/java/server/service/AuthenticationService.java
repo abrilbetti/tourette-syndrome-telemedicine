@@ -186,6 +186,37 @@ public class AuthenticationService {
         }
     }
 
+    /**
+     * Method that returns the data of one patient (used by UPDATE_PATIENT_INFO to keep the fields that do not change).
+     * @param patientID ID of the patient (the same as its user ID).
+     * @return the patient, or null if it does not exist.
+     */
+    public Patient getPatientById(int patientID){
+        if(patientID <= 0){
+            throw new IllegalArgumentException("Invalid patient ID");
+        }
+        try {
+            return patientManager.getPatientByUserId(patientID);
+        } catch(StorageException e){
+            throw new IllegalStateException("Error finding the patient ", e);
+        }
+    }
+
+    /**
+     * Method that returns the data of one doctor (used by CHOOSE_DOCTOR to check that the doctor is approved).
+     * @param doctorID ID of the doctor (the same as its user ID).
+     * @return the doctor, or null if it does not exist.
+     */
+    public Doctor getDoctorById(int doctorID){
+        if(doctorID <= 0){
+            throw new IllegalArgumentException("Invalid doctor ID");
+        }
+        try {
+            return doctorManager.getDoctorByUserId(doctorID);
+        } catch(StorageException e){
+            throw new IllegalStateException("Error finding the doctor ", e);
+        }
+    }
     // TODO ADD PASSWORD HASHERS HELPERS HERE
 
     /**
