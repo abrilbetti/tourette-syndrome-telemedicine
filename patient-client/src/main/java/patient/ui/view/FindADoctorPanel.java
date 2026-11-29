@@ -188,7 +188,7 @@ public class FindADoctorPanel extends JPanel {
                                 "Success",
                                 JOptionPane.INFORMATION_MESSAGE
                         );
-                        patientActions.showMainPanelPatient();
+                        patientActions.showPatientMainPanel();
                     } else{
                         // If the patient has not chosen any doctor and tries to click "Save doctor", a warning message pops up
                         JOptionPane.showMessageDialog(
@@ -200,7 +200,7 @@ public class FindADoctorPanel extends JPanel {
                     }
                 } else if (source == back) {
                     // Redirect to disconnect method
-                    patientActions.showMainPanelPatient();
+                    patientActions.showPatientMainPanel();
                 }
             }
         };

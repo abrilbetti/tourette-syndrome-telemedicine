@@ -228,13 +228,13 @@ public class PasswordUpdatePanel extends JPanel{
                     } else{
                         JOptionPane.showMessageDialog(PasswordUpdatePanel.this,
                                 "Password successfully updated!");
-                        patientActions.showPasswordUpdateScreen(username.toString(), password.toString());
+                        patientActions.showPasswordUpdatePanel(username.toString(), password.toString());
                         // I am making the user log in after changing the password, but I should also call an update method of the JDBC to update the password in the DB
-                        patientActions.showLoginScreen();
+                        patientActions.showLoginPanel();
                     }
                 } else if(source == backButton){
 
-                    patientActions.showLoginScreen();
+                    patientActions.showLoginPanel();
                     JOptionPane.showMessageDialog(PasswordUpdatePanel.this, "Returning to login...");
                 }
 

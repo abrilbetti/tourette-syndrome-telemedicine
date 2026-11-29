@@ -8,6 +8,8 @@ import javax.swing.*;
 import java.awt.*;
 import java.awt.event.ActionEvent;
 import java.awt.event.ActionListener;
+import java.time.LocalDate;
+import java.time.format.DateTimeParseException;
 
 public class PatientRegistrationPersonalInfoPanel extends JPanel {
     private JTextField nameField;
@@ -233,6 +235,7 @@ public class PatientRegistrationPersonalInfoPanel extends JPanel {
                 Object source = e.getSource();
 
                 if (source == nextButton) {
+                    // Retrieve the personal information
                     String name = nameField.getText().trim();
                     String surname = surnameField.getText().trim();
                     Gender gender = (Gender) genderComboBox.getSelectedItem();
@@ -240,34 +243,68 @@ public class PatientRegistrationPersonalInfoPanel extends JPanel {
                     String phone = phoneField.getText().trim();
                     String dob = dateOfBirthField.getText().trim();
 
-                    if (name.isEmpty() || surname.isEmpty() || email.isEmpty() || gender.toString().isEmpty() ||
-                    email.isEmpty() || phone.isEmpty() || dob.isEmpty()) {
+                    // Validate that all required fields have been completed
+                    if (name.isBlank() || surname.isBlank()  || gender == null || email.isBlank() ||
+                    phone.isBlank() || dob.isBlank()) {
                         JOptionPane.showMessageDialog(PatientRegistrationPersonalInfoPanel.this,
                                 "Please fill in all fields.",
                                 "Validation Error",
                                 JOptionPane.WARNING_MESSAGE);
                         return;
                     }
-                    // Call patient actions interface to complete registration
-                    JOptionPane.showMessageDialog(PatientRegistrationPersonalInfoPanel.this,
-                            "Personal info saved! Registering account...");
+
+                    // Validate the email format
+                    if (!email.matches("^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$")) { // NOTE: this expression defines a
+                        //pattern that a string must satisfy
+                        JOptionPane.showMessageDialog(PatientRegistrationPersonalInfoPanel.this,
+                                "Please enter a valid email address.",
+                                "Validation Error",
+                                JOptionPane.WARNING_MESSAGE);
+                        return;
+                    }
+
+                    // Validate the phone number format
+                    if (!phone.matches("[0-9]{9,15}")) {
+                        JOptionPane.showMessageDialog(PatientRegistrationPersonalInfoPanel.this,
+                                "The phone number must contain between 9 and 15 digits.",
+                                "Validation Error",
+                                JOptionPane.WARNING_MESSAGE
+                        );
+                        return;
+                    }
+
+                    // Validate the date of birth
+                    try {
+                        LocalDate dateOfBirth = LocalDate.parse(dob);
+
+                        if (dateOfBirth.isAfter(LocalDate.now())) {
+                            JOptionPane.showMessageDialog(PatientRegistrationPersonalInfoPanel.this,
+                                    "The date of birth cannot be in the future.",
+                                    "Validation Error",
+                                    JOptionPane.WARNING_MESSAGE);
+                            return;
+                        }
+                    } catch (DateTimeParseException ex) {
+                        JOptionPane.showMessageDialog(PatientRegistrationPersonalInfoPanel.this,
+                                "Please enter a valid date of birth (YYYY-MM-DD).",
+                                "Validation Error",
+                                JOptionPane.WARNING_MESSAGE);
+                        return;
+                    }
+
+                    // Delegate the registration operation to the controller
                     try {
                         patientActions.registerPatient(name, surname, gender.name(), email, phone, dob);
                     } catch (InvalidInputException ex) {
-                        throw new RuntimeException(ex);
+                        JOptionPane.showMessageDialog(PatientRegistrationPersonalInfoPanel.this,
+                                ex.getMessage(),
+                                "Validation Error",
+                                JOptionPane.WARNING_MESSAGE);
                     }
-                    patientActions.showLoginScreen(); // makes the doctor login after registering
                 } else if (source == backButton) {
-                    // Navigate back to the Login panel via the Navigator
-                    patientActions.showRegistrationAccountScreen();
+                    // Navigate back to the Login panel though the PatientController
+                    patientActions.showRegistrationAccountPanel();
                 }
-
-                // We reset the fields after interaction with a button
-                nameField.setText("");
-                surnameField.setText("");
-                emailField.setText("");
-                phoneField.setText("");
-                dateOfBirthField.setText("");
             }
         };
 

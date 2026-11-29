@@ -175,6 +175,10 @@ public class RegistrationAccountPanel extends JPanel {
         add(buttonPanel, constraints);
     }
 
+    /**
+     * Configures the listeners of the registration account panel.
+     * Validates the credentials locally and delegates the registration request to PatientController through PatientActions.
+     */
     private void setUpListeners() {
         ActionListener listener = new ActionListener() {
             @Override
@@ -182,43 +186,44 @@ public class RegistrationAccountPanel extends JPanel {
                 Object source = e.getSource();
 
                 if (source == nextButton) {
+                    // Retrieve the personal information introduced by the user
                     String username = usernameField.getText().trim();
-                    String password = passwordField.getText().trim();
-                    String confirmPassword = confirmPasswordField.getText().trim();
+                    String password = String.valueOf(passwordField.getPassword());
+                    String confirmPassword = String.valueOf(confirmPasswordField.getPassword());
 
-                    if (username.isEmpty() || password.isEmpty() || confirmPassword.isEmpty()) {
+                    // Validate the credentials locally
+                    if (username.isBlank() || password.isBlank() || confirmPassword.isBlank()) {
                         JOptionPane.showMessageDialog(RegistrationAccountPanel.this,
                                 "Username and password fields cannot be empty.",
                                 "Validation Error",
                                 JOptionPane.WARNING_MESSAGE);
                         return;
-                    } else if(!password.equals(confirmPassword)) {
+                    }
+                    if(!password.equals(confirmPassword)) {
                         JOptionPane.showMessageDialog(RegistrationAccountPanel.this,
                                 "Passwords do not match!",
                                 "Validation Error",
                                 JOptionPane.WARNING_MESSAGE);
                         return;
-                    } else{
-                        // We create a user object with null ID since the userID is assigned by the DB once the user is introduced in the DB
-                        User user = new User(null, username, password, Role.PATIENT);
-                        // We manually set the role as PATIENT because the PatientApp is running
-
-                        // We set the application's flow to continue through the personal information registration
-                        patientActions.registerUser(user);
                     }
-                    // TODO so we leave this here??
-                    JOptionPane.showMessageDialog(RegistrationAccountPanel.this,
-                            "Username and password saved!");
+
+                    // Create the User object without an assigned ID (therefore, it is null since the user ID
+                    //is assigned by the DB once the user is introduced in the DB
+                    User user = new User(null, username, password, Role.PATIENT);// we manually set the role as
+                    //PATIENT because the PatientApp is running
+
+                    // Delegate the registration operation to the PatientController
+                    patientActions.registerUser(user);
 
                 } else if (source == backButton) {
-                    // Navigate back to the Login panel via the Navigator
-                    patientActions.showLoginScreen();
-                }
+                    // Clear the credentials before leaving the panel
+                    usernameField.setText("");
+                    passwordField.setText("");
+                    confirmPasswordField.setText("");
 
-                // We reset the fields after interaction with a button
-                usernameField.setText("");
-                passwordField.setText("");
-                confirmPasswordField.setText("");
+                    // Navigate back to the Login panel through the PatientController
+                    patientActions.showLoginPanel();
+                }
             }
         };
 

@@ -9,6 +9,9 @@ import patient.model.MonitoringSession;
 
 import java.util.List;
 
+/**
+ * Defines the action that the patient's GUI can perform.
+ */
 public interface PatientActions {
 
     // BUSINESS LOGIC METHODS
@@ -44,19 +47,19 @@ public interface PatientActions {
 
     // METHODS USED TO SHOW A PANEL
 
-    void showLoginScreen();
+    void showLoginPanel();
 
-    void showPasswordUpdateScreen(String username, String password);
+    void showPasswordUpdatePanel(String username, String password);
 
-    void showRegistrationAccountScreen();
+    void showRegistrationAccountPanel();
 
-    void showRegisterPersonalInfoPatient();
+    void showRegisterPersonalInfoPatientPanel();
 
     // Method used for showing the patient's principal panel
-    void showMainPanelPatient();
+    void showPatientMainPanel();
 
     // Method used for showing the patient the settings panel (where they can change their personal data)
-    void showAccountSettingsScreen();
+    void showAccountSettingsPanel();
 
     void showDoctorSearchPanel(List<Doctor> availableDoctors);
 
@@ -68,7 +71,7 @@ public interface PatientActions {
 
     void showNotificationCenter();
 
-    void showChooseSignalToMonitorScreen(SignsAndSymptoms questionnaire);
+    void showChooseSignalToMonitorPanel(SignsAndSymptoms questionnaire);
 
     void showStartCancelMonitoringPanel(SignalMeasured signalMeasured, SignsAndSymptoms questionnaire);
 }

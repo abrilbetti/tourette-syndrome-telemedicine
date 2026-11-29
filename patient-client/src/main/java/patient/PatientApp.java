@@ -29,7 +29,7 @@ public class PatientApp {
             // Create the main window frame passing the actions
             AppFrame frame = new AppFrame(controller);
             controller.setAppFrame(frame);
-            controller.showLoginScreen(); // we show the log in panel first
+            controller.showLoginPanel(); // we show the log in panel first
 
             // Make the window visible
             frame.setVisible(true);

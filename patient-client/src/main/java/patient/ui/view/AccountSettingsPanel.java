@@ -180,7 +180,7 @@ public class AccountSettingsPanel extends JPanel {
                    patientActions.updatePatientData(updatedName, updatedSurname, updatedEmail, updatedPhone, updatedDob);
                 } else if (source == backButton) {
                     // Redirect to disconnect method
-                   patientActions.showMainPanelPatient();
+                   patientActions.showPatientMainPanel();
                 }
             }
         };

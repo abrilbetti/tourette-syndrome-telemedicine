@@ -11,7 +11,7 @@ import java.awt.event.ActionListener;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
 
-public class MainPanelPatient extends JPanel {
+public class PatientMainPanel extends JPanel {
     // Define the colors
     private final Color PRIMARY_BLUE = new Color(11, 60, 93);   // Deep navy
     private final Color ACCENT_BLUE = new Color(29, 138, 201);  // Bright teal-blue
@@ -42,7 +42,7 @@ public class MainPanelPatient extends JPanel {
 
    // private List<Notification> notifications;
 
-    public MainPanelPatient(Patient patient, PatientActions patientActions) {
+    public PatientMainPanel(Patient patient, PatientActions patientActions) {
         this.patient = patient;
         this.patientActions = patientActions;
 
@@ -294,7 +294,7 @@ public class MainPanelPatient extends JPanel {
 
                 if (source == settingsButton) {
                     // redirect to AccountSettingsPanel
-                    patientActions.showAccountSettingsScreen();
+                    patientActions.showAccountSettingsPanel();
                 } else if (source == logOutButton) {
                     // Redirect to disconnect method
                     patientActions.disconnect();

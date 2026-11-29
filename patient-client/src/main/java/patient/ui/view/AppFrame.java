@@ -5,6 +5,9 @@ import patient.ui.PatientActions;
 import javax.swing.*;
 import java.awt.*;
 
+/**
+ * Contains and displays the different Swing panels using a card layout.
+ */
 public class AppFrame extends JFrame{
     private CardLayout layout;
     private JPanel containerPanel;

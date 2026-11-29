@@ -317,7 +317,7 @@ public class StartCancelMonitoringPanel extends JPanel {
 
         // TODO: Send/store completed session data (using loggedInPatient, questionnaire, signalMeasured)
         if (patientActions != null) {
-            patientActions.showMainPanelPatient();
+            patientActions.showPatientMainPanel();
         }    }
 
     /**
@@ -341,7 +341,7 @@ public class StartCancelMonitoringPanel extends JPanel {
         //patientActions.handleCancelledMonitoring(); --> idk if this is PatientController's responsibility or not
 
         if (patientActions != null) {
-            patientActions.showMainPanelPatient();
+            patientActions.showPatientMainPanel();
         }
     }
 

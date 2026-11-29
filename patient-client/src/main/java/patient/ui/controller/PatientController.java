@@ -16,19 +16,26 @@ import patient.ui.view.AppFrame;
 import patient.ui.view.*;
 
 import javax.swing.*;
+import java.awt.event.ActionEvent;
+import java.awt.event.ActionListener;
 import java.io.File;
 import java.io.IOException;
 import java.time.LocalDate;
+import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 
+/**
+ * Implements all the actions that a patient can perform, coordinates services and controls navigation.
+ */
 public class PatientController implements PatientActions {
     private AppFrame appFrame;
 
     private Patient loggedInPatient;
     private User registeredUser;
 
-    private MainPanelPatient mainPanelPatient;
+    private PatientMainPanel patientMainPanel;
 
     private List<SignsAndSymptoms> questionnaires = new ArrayList<>(); // TODO delete this since it is only used for the mocking trial
     private MonitoringService monitoringService; // TODO SEE HOW DO I INITIALISE MONITORING SERVICE AND WHERE
@@ -47,17 +54,17 @@ public class PatientController implements PatientActions {
      * @param patientServerConnection object of PatientServerConnection.
      */
     public PatientController(PatientServerConnection patientServerConnection) {
-        this.patientServerConnection = patientServerConnection;
+        this.patientServerConnection = Objects.requireNonNull(patientServerConnection, "The server connection cannot be null");
         this.patientProtocol = new PatientProtocol();
         this.networkService = new NetworkService(patientServerConnection, patientProtocol);
         //this.monitoringService = new MonitoringService();
         // TODO INITIALIZE MONITORING SERVICE
 
-        try {
-            patientServerConnection.connect();
-        } catch (IOException e) {
-            throw new RuntimeException(e);
-        }
+//        try {
+//            patientServerConnection.connect();
+//        } catch (IOException e) {
+//            throw new RuntimeException(e);
+//        }
     }
 
 
@@ -70,30 +77,20 @@ public class PatientController implements PatientActions {
      * @return true if there is connection or false otherwise.
      */
     private boolean ensureConnected(){
-        if (patientServerConnection == null) {
-            JOptionPane.showMessageDialog(
-                    appFrame,
-                    "Server connection is not configured.",
+        if(patientServerConnection.isConnected()){
+            return true;
+        }
+        try{
+            patientServerConnection.connect();
+            return true;
+        } catch (IOException e) {
+            JOptionPane.showMessageDialog(appFrame,
+                    "Unable to connect to the hospital server. Please verify that the server is running.",
                     "Connection Error",
-                    JOptionPane.ERROR_MESSAGE
-            );
+                    JOptionPane.ERROR_MESSAGE);
+            e.printStackTrace();
             return false;
         }
-
-        if (!patientServerConnection.isConnected()) {
-            try {
-                patientServerConnection.connect();
-            } catch (IOException e) {
-                JOptionPane.showMessageDialog(
-                        appFrame,
-                        "Unable to connect to the hospital server. Please verify that the server is running.",
-                        "Connection Error",
-                        JOptionPane.ERROR_MESSAGE
-                );
-                return false;
-            }
-        }
-        return true;
     }
 
     /**
@@ -164,7 +161,7 @@ public class PatientController implements PatientActions {
                         loggedInPatient = patientProtocol.fromJsonLogin(response);
 
                         // We display the patient's dashboard after successful login
-                        showMainPanelPatient();
+                        showPatientMainPanel();
                     } catch (PatientProtocolException ex) {
                         handleProtocolException(ex);
                     } catch (IllegalArgumentException | IllegalStateException ex) {
@@ -192,19 +189,20 @@ public class PatientController implements PatientActions {
     }
 
     /**
-     * Method that receives a user and sends the request to the served so the patient is stored in the DB. Then, the
-     * assigned userID is retrieved and set to the local user object and used to create the Doctor or Patient object.
-     * Then, the method shows (redirects) the user to the appropriate registration step 2 panel (where the user introduces their personal information).
+     * Method that registers a new user account in the hospital server.
+     * Once the server confirms the registration, the assigned user ID is stored locally and the patient is redirected to the
+     * personal information registration panel.
+     * @param user user account to be registered
      */
     @Override
     public void registerUser(User user) {
-        // First, we check if there is an existent connection between the patient and the server
+        // Guard clauses
+        Objects.requireNonNull(user, "The user cannot be null");
+
+        // Ensure there is an existent connection between the patient and the server
         if(!ensureConnected()){
             return;
         }
-
-        // Initialise the registeredUser field of PatientController to the user object of this method
-        this.registeredUser = user;
 
         /*
         Try-catch block that generates a message (jsonRequest), which is used to implement the appropriate method of
@@ -214,16 +212,17 @@ public class PatientController implements PatientActions {
         registering the user, is finished or not and acts based on this.
          */
         try {
-            // We create the serialize register user JSON request
+            // Create the registration request
             String jsonRequest = patientProtocol.toJsonUserRegistration(user);
-            // Start the background network task on NetworkService --> prevents overlapping requests
+
+            // Start the background network operation on NetworkService --> prevents overlapping requests
             NetworkTask task = networkService.submitSingleMessage(jsonRequest);
 
             // We create a Timer object that will check task completion every 50 ms
             Timer timer = new Timer(50, new java.awt.event.ActionListener() {
                 @Override
                 public void actionPerformed(java.awt.event.ActionEvent e) {
-                    // If the task is finished, we exit the method
+                    // Continue polling while the task is running
                     if (!task.isFinished()) {
                         return;
                     }
@@ -241,24 +240,29 @@ public class PatientController implements PatientActions {
                         return;
                     }
 
-                    // We retrieve a response form the server
+
                     try {
-                        // Response is the assigned userID
+                        // Retrieve and validate the server's response (the assigned user ID)
                         String response = task.getRawResponseFromServer();
-                        // We deserialize the response obtained from the server and store it in an int
                         int userID = patientProtocol.fromJsonUserRegistration(response);
                         // NOTE: local variables references from an inner class must be final or effectively final
 
-                        // I set the userID locally to the one the DB assigned for the user received as parameter
+                        // Assign the ID generated by the database
                         user.setUserID(userID);
 
-                        // Initialise the registeredUser's ID  to the retrieved userID
-                        registeredUser.setUserID(userID);
+                        // Store the successfully registered user
+                        registeredUser = user;
 
-                        // I redirect the user to the dashboard that applies according to their role
-                        if(appFrame != null) {
-                            showRegisterPersonalInfoPatient(); // we redirect to the personal information registration panel
-                        }
+                        // Inform the user of the successful operation
+                        JOptionPane.showMessageDialog(
+                                appFrame,
+                                "User account created successfully. "
+                                        + "Please complete your personal information.",
+                                "Registration Step 1 Complete",
+                                JOptionPane.INFORMATION_MESSAGE);
+
+                        // Continue to the second registration step
+                        showRegisterPersonalInfoPatientPanel();
 
                     } catch (PatientProtocolException ex) {
                         handleProtocolException(ex);
@@ -278,133 +282,113 @@ public class PatientController implements PatientActions {
                     JOptionPane.ERROR_MESSAGE
             );
         }
-        // If the registration was unsuccessful, we redirect the user to the login screen
-        showLoginScreen();
+        // If the registration was unsuccessful, the patient remains in the account registration panel so that
+        // he/she can correct their credentials and try again
     }
 
     /**
-     * Method that receives the fields of a Patient object, creates the Patient object and sends a request
-     * message to the server so that the user is stored in the DB.
+     * Method that registers the personal information of a previously registered user.
+     * The patient profile is associated with the user ID generated during the first registration step.
+     * Once the server confirms the registration, the application navigates back to the login panel.
+     * @param name patient's name
+     * @param surname patient's surname
+     * @param gender patient's gender
+     * @param email patient's email address
+     * @param phone patient's phone number
+     * @param dob patient's date of birth in YYYY-MM-DD format
+     * @throws InvalidInputException if the patient information is invalid
      */
     @Override
     public void registerPatient(String name, String surname, String gender, String email, String phone, String dob) throws InvalidInputException {
-        // First, we check if there is an existent connection between the patient and the server
-        if(!ensureConnected()){
-            return;
-        }
-
-        // Guard clauses
+        // Ensure that the first registration step has been completed
         if (registeredUser == null || registeredUser.getUserID() == null || registeredUser.getUserID() <=0) {
-            JOptionPane.showMessageDialog(
-                    appFrame,
-                    "Missing registered user ID. Please complete Step 1 again.",
+            JOptionPane.showMessageDialog(appFrame,
+                    "You must complete the first registration step.",
                     "Registration Error",
-                    JOptionPane.ERROR_MESSAGE
-            );
-            showRegistrationAccountScreen();
+                    JOptionPane.ERROR_MESSAGE);
             return;
         }
-        if (name == null || name.isBlank()) {
-            throw new IllegalArgumentException("The patient's name is required");
-        }
-        if (surname == null || surname.isBlank()) {
-            throw new IllegalArgumentException("The patient's surname is required");
-        }
-        if (email == null || email.isBlank()) {
-            throw new IllegalArgumentException("The patient's email is required");
-        }
-        if (dob == null) {
-            throw new IllegalArgumentException("The patient's date of birth is required");
-        }
-        if (gender == null) {
-            throw new IllegalArgumentException("The patient's gender is required");
-        }
 
-        Patient patient = new Patient((int)registeredUser.getUserID(), name, surname, email, LocalDate.parse(dob), phone, Gender.valueOf(gender));
-
-        // TODO send request message to the server
-        /*
-        Try-catch block that generates a message (jsonRequest), which is used to implement the appropriate method of
-        NetworkService that returns an object of NetworkTask. This NetworkTask object is further used to check task
-        completion.
-        This block also instantiates Timer, in order to check every 50 milliseconds whether the task of, in this case,
-        registering the patient, is finished or not and acts based on this.
-         */
+        // Ensure that the server connection is available
+        if (!ensureConnected()) {
+            return;
+        }
         try {
-            // We create the serialize register patient JSON request
+            // Create the patient using the previously assigned user ID
+            Patient patient = new Patient(registeredUser.getUserID(), name, surname, email, LocalDate.parse(dob), phone, Gender.valueOf(gender));
+
+            // Generate the registration request
             String jsonRequest = patientProtocol.toJsonClientRegistration(patient);
 
-            // Start the background network task on NetworkService --> prevents overlapping requests
+            // Start the background network operation
             NetworkTask task = networkService.submitSingleMessage(jsonRequest);
 
-            // We create a Timer object that will check task completion every 50 ms
-            Timer timer = new Timer(50, new java.awt.event.ActionListener() {
+            // Check the completion of the network task
+            Timer timer = new Timer(50, new ActionListener() {
                 @Override
-                public void actionPerformed(java.awt.event.ActionEvent e) {
-                    // If the task is finished, we exit the method
+                public void actionPerformed(ActionEvent e) {
+
                     if (!task.isFinished()) {
                         return;
                     }
-                    // Stop polling (counting) once the task is done
+
                     ((Timer) e.getSource()).stop();
 
-                    // If the task failed (transport / socket-level errors), we show a message and exit the method
+                    // Check for network errors
                     if (task.getError() != null) {
-                        JOptionPane.showMessageDialog(
-                                appFrame,
+                        JOptionPane.showMessageDialog(appFrame,
                                 "Error communicating with server: " + task.getError().getMessage(),
-                                "Network Error",
-                                JOptionPane.ERROR_MESSAGE
-                        );
+                                "Network Error", JOptionPane.ERROR_MESSAGE);
                         return;
                     }
 
-                    // We retrieve a response form the server
                     try {
-                        // Response is either "OK" or "ERROR"
+                        // Retrieve and validate the server response
                         String response = task.getRawResponseFromServer();
-                        // We deserialize the response obtained from the server and store it in a String
-
                         boolean successfulRequest = patientProtocol.fromJsonClientRegistration(response);
-                        // NOTE: local variables references from an inner class must be final or effectively final
 
                         if (successfulRequest) {
-                            System.out.println("Registering Patient: " + patient.getName() + " " + patient.getSurname());
-                            JOptionPane.showMessageDialog(
-                                    appFrame,
-                                    "Patient account created successfully!",
+                            // Registration has been completed successfully
+                            registeredUser = null;
+
+                            JOptionPane.showMessageDialog(appFrame,
+                                    "Registration completed successfully. You can now log in.",
                                     "Registration Complete",
-                                    JOptionPane.INFORMATION_MESSAGE
-                            );
-                            registeredUser = null; // clear step-1 state (the User object) once registration completes
-                            showLoginScreen();
+                                    JOptionPane.INFORMATION_MESSAGE);
+
+                            // Navigate to the login panel
+                            showLoginPanel();
                         } else {
-                            JOptionPane.showMessageDialog(
-                                    appFrame,
-                                    "Could not complete patient registration. Please check your details and try again.",
-                                    "Patient's Registration Error",
-                                    JOptionPane.ERROR_MESSAGE
-                            );
+                            JOptionPane.showMessageDialog(appFrame, "Unable to register your personal information. Please try again.",
+                                    "Registration Error",
+                                    JOptionPane.ERROR_MESSAGE);
                         }
+
                     } catch (PatientProtocolException ex) {
                         handleProtocolException(ex);
+
                     } catch (IllegalArgumentException | IllegalStateException ex) {
-                        JOptionPane.showMessageDialog(appFrame, "Patient's registration data failed: " + ex.getMessage(),
-                                "Patient's Registration Error", JOptionPane.ERROR_MESSAGE);
+                        JOptionPane.showMessageDialog(appFrame,
+                                "Registration failed: " + ex.getMessage(),
+                                "Registration Error",
+                                JOptionPane.ERROR_MESSAGE);
                     }
                 }
             });
-            timer.start();
-        } catch (IllegalArgumentException | IllegalStateException ex) {
-            JOptionPane.showMessageDialog(
-                    appFrame,
-                    ex.getMessage(),
-                    "Patient's Registration Error",
-                    JOptionPane.ERROR_MESSAGE
-            );
-        }
 
-        showLoginScreen();
+            timer.start();
+
+        } catch (DateTimeParseException ex) {
+            JOptionPane.showMessageDialog(appFrame,
+                    "Invalid date of birth. Please use YYYY-MM-DD.",
+                    "Validation Error",
+                    JOptionPane.WARNING_MESSAGE);
+
+        } catch (IllegalArgumentException | IllegalStateException ex) {
+            JOptionPane.showMessageDialog(appFrame, ex.getMessage(),
+                    "Registration Error",
+                    JOptionPane.ERROR_MESSAGE);
+        }
     }
 
 
@@ -477,7 +461,7 @@ public class PatientController implements PatientActions {
                                     JOptionPane.INFORMATION_MESSAGE
                             );
                             registeredUser = null; // clear step-1 state (the User object) once registration completes
-                            showLoginScreen();
+                            showLoginPanel();
                         } else {
                             JOptionPane.showMessageDialog(
                                     appFrame,
@@ -508,7 +492,7 @@ public class PatientController implements PatientActions {
         JOptionPane.showMessageDialog(appFrame, "Account settings updated successfully!"); // success message
 
         // We call the method that shows the main panel
-        showMainPanelPatient();
+        showPatientMainPanel();
     }
 
     /**
@@ -668,7 +652,7 @@ public class PatientController implements PatientActions {
                                     JOptionPane.INFORMATION_MESSAGE
                             );
                             registeredUser = null; // clear step-1 state (the User object) once registration completes
-                            showLoginScreen();
+                            showLoginPanel();
                         } else {
                             JOptionPane.showMessageDialog(
                                     appFrame,
@@ -677,7 +661,7 @@ public class PatientController implements PatientActions {
                                     JOptionPane.ERROR_MESSAGE
                             );
                         }
-                        showMainPanelPatient();
+                        showPatientMainPanel();
 
                     } catch (PatientProtocolException ex) {
                         handleProtocolException(ex);
@@ -809,8 +793,8 @@ public class PatientController implements PatientActions {
         }
 
         loggedInPatient = null;
-        mainPanelPatient = null; // we reset the main panel patient field so a different patient logging in later does not reuse the previous patient's panel instance
-        showLoginScreen();
+        patientMainPanel = null; // we reset the main panel patient field so a different patient logging in later does not reuse the previous patient's panel instance
+        showLoginPanel();
     }
 
     /**
@@ -869,7 +853,7 @@ public class PatientController implements PatientActions {
 
                         signsAndSymptomsQuestionnaire.setSignsAndSymptomsID(signsAndSymptomsID);
                         // We call the method that shows the choose signal to monitor panel
-                        showChooseSignalToMonitorScreen(signsAndSymptomsQuestionnaire);
+                        showChooseSignalToMonitorPanel(signsAndSymptomsQuestionnaire);
 
                     } catch (PatientProtocolException ex) {
                         handleProtocolException(ex);
@@ -1080,7 +1064,7 @@ public class PatientController implements PatientActions {
      * Method that switches the screen to the login panel.
      */
     @Override
-    public void showLoginScreen(){
+    public void showLoginPanel(){
         LoginPanel loginPanel = new LoginPanel(this);
 
         if (appFrame != null) {
@@ -1093,7 +1077,7 @@ public class PatientController implements PatientActions {
      * Method that switches the screen to the first step of the registration (the account registration step)
      */
     @Override
-    public void showRegistrationAccountScreen(){
+    public void showRegistrationAccountPanel(){
         RegistrationAccountPanel registrationAccountPanel = new RegistrationAccountPanel(this);
 
         if (appFrame != null) {
@@ -1103,7 +1087,7 @@ public class PatientController implements PatientActions {
     }
 
     @Override
-    public void showRegisterPersonalInfoPatient(){
+    public void showRegisterPersonalInfoPatientPanel(){
         PatientRegistrationPersonalInfoPanel registrationPersonalInfoPanel = new PatientRegistrationPersonalInfoPanel(this);
 
         if (appFrame != null) {
@@ -1117,7 +1101,7 @@ public class PatientController implements PatientActions {
      * Method that switches screens to show the one where a user can recover/change their password.
      */
     @Override
-    public void showPasswordUpdateScreen(String username, String newPassword){
+    public void showPasswordUpdatePanel(String username, String newPassword){
         PasswordUpdatePanel passwordUpdatePanel = new PasswordUpdatePanel(this);
 
         if (appFrame != null) {
@@ -1130,16 +1114,16 @@ public class PatientController implements PatientActions {
      * Method that shows the user the main panel of the patient.
      */
     @Override
-    public void showMainPanelPatient(){
-        if(mainPanelPatient == null) {
+    public void showPatientMainPanel(){
+        if(patientMainPanel == null) {
             // We instantiate the MainPanelPatient and pass as parameter the retrieved Patient object and the PatientController
-            mainPanelPatient = new MainPanelPatient(loggedInPatient, PatientController.this);
+            patientMainPanel = new PatientMainPanel(loggedInPatient, PatientController.this);
         } else{
-            mainPanelPatient.refreshPatientData();
+            patientMainPanel.refreshPatientData();
         }
 
         if (appFrame != null) {
-            appFrame.addCard(mainPanelPatient, "PATIENT_MAIN_DASHBOARD");
+            appFrame.addCard(patientMainPanel, "PATIENT_MAIN_DASHBOARD");
             appFrame.showScreen("PATIENT_MAIN_DASHBOARD");
         }
     }
@@ -1148,7 +1132,7 @@ public class PatientController implements PatientActions {
      * Method used for showing the patient the settings panel (where they can change their personal data)
      */
     @Override
-    public void showAccountSettingsScreen(){
+    public void showAccountSettingsPanel(){
         AccountSettingsPanel settingsPanel = new AccountSettingsPanel(loggedInPatient, this);
 
         if (appFrame != null) {
@@ -1238,7 +1222,7 @@ public class PatientController implements PatientActions {
      * @param questionnaire the submitted SignsAndSymptoms questionnaire associated with the patient's current flow.
      */
     @Override
-    public void showChooseSignalToMonitorScreen(SignsAndSymptoms questionnaire) {
+    public void showChooseSignalToMonitorPanel(SignsAndSymptoms questionnaire) {
         ChooseSignalToMonitorPanel chooseSignalPanel = new ChooseSignalToMonitorPanel(this, questionnaire);
 
 

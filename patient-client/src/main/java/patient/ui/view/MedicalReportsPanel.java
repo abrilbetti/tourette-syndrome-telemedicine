@@ -225,7 +225,7 @@ public class MedicalReportsPanel extends JPanel {
                 Object source = e.getSource();
 
                 if (source == backButton) {
-                    patientActions.showMainPanelPatient();
+                    patientActions.showPatientMainPanel();
                 } else if (source == selectAllButton) {
                     for (JCheckBox cb : sessionCheckBoxes) {
                         // We check all the sessions
@@ -279,7 +279,7 @@ public class MedicalReportsPanel extends JPanel {
                                 JOptionPane.INFORMATION_MESSAGE
                         );
                         // We redirect the user to the MainPanel again
-                        patientActions.showMainPanelPatient();
+                        patientActions.showPatientMainPanel();
                     }
                 }
             }

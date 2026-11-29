@@ -235,7 +235,7 @@ public class RegisterSignsAndSymptomsPanel extends JPanel {
         backButton.addActionListener(new ActionListener() {
             @Override
             public void actionPerformed(ActionEvent e) {
-                patientActions.showMainPanelPatient();
+                patientActions.showPatientMainPanel();
             }
         });
 

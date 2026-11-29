@@ -216,8 +216,8 @@ public class LoginPanel extends JPanel {
     }
 
     /**
-     * This private method instantiates the Action Listener class and, depending on the source (button) that was
-     * pressed, triggers a specific response.
+     * Configures the listeners of the login panel.
+     * Collects and validates the login credentials and delegates authentication and navigation operations to PatientController.
      */
     private void setUpLoginButtonListeners() {
         ActionListener buttonListener = new ActionListener() {
@@ -226,30 +226,42 @@ public class LoginPanel extends JPanel {
                 Object source = e.getSource(); // we retrieve the source from the created action event object to differentiate between responses
 
                 if(source == loginButton){ // if the source was a click on the login button
+                    // Retrieve the credentials
                     String username = usernameField.getText();
                     String password = String.valueOf(passwordField.getPassword());
-                    // I check whether the username and/or the password is empty and throw an error message
-                    if(username.isEmpty() || password.isEmpty()){
-                        JOptionPane.showMessageDialog(LoginPanel.this, "Please enter a valid username/password", "Error", JOptionPane.WARNING_MESSAGE);
+
+                    // Validate the credentials locally
+                    if(username.isBlank() || password.isBlank()){
+                        JOptionPane.showMessageDialog(LoginPanel.this,
+                                "Please enter a valid username/password",
+                                " Validation Error",
+                                JOptionPane.WARNING_MESSAGE);
                         return;
                     }
                     try {
+                        // Delegate the authentication to PatientController
                         patientActions.login(username, password);
                     } catch (InvalidInputException ex) {
-                        throw new RuntimeException(ex);
+                        JOptionPane.showMessageDialog(
+                                LoginPanel.this, ex.getMessage(),
+                                "Validation Error",
+                                JOptionPane.WARNING_MESSAGE);
+                    } finally{
+                        // Clear the password for security reasons
+                        passwordField.setText("");
                     }
-                } else if(source == forgotPasswordButton){
-                    JOptionPane.showMessageDialog(LoginPanel.this, "Redirecting to password recovery...");
-                    patientActions.showPasswordUpdateScreen(usernameField.getText(), passwordField.getText());
                 } else if(source == registerButton){
-                    // TODO CHANGE THIS
-                    JOptionPane.showMessageDialog(LoginPanel.this, "Redirecting to registration...");
-                    patientActions.showRegistrationAccountScreen(); // Redirects from login to registration when the Register button is clicked
-                }
+                    // Clear credentials before leaving the login panel
+                    usernameField.setText("");
+                    passwordField.setText("");
 
-                // We reset the fields after interaction with a button
-                usernameField.setText("");
-                passwordField.setText("");
+                    // Navigate to the first registration step
+                    patientActions.showRegistrationAccountPanel();
+                } else if(source == forgotPasswordButton) {
+                    JOptionPane.showMessageDialog(LoginPanel.this,
+                            "Password recovery is not available yet.",
+                            "Password Recovery", JOptionPane.INFORMATION_MESSAGE);
+                }
             }
         };
         loginButton.addActionListener(buttonListener);

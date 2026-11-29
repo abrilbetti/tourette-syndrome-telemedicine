@@ -236,7 +236,7 @@ public class MyDoctorPanel extends JPanel {
                     patientActions.retrieveAvailableDoctorSearch();
                 } else if (source == back) {
                     // Redirect to disconnect method
-                    patientActions.showMainPanelPatient();
+                    patientActions.showPatientMainPanel();
                 } else if (source == sendMessage) {
                     String subject = subjectField.getText().trim();
                     String message = messageTextArea.getText().trim();
@@ -260,7 +260,7 @@ public class MyDoctorPanel extends JPanel {
                         subjectField.setText("");
                         messageTextArea.setText("");
 
-                        patientActions.showMainPanelPatient();
+                        patientActions.showPatientMainPanel();
                     }
                 }
             }
