@@ -7,11 +7,14 @@ import java.nio.charset.StandardCharsets;
 /**
  * This class is responsible for one connected client socket over the lifetime of that connection. This class mirrors the text framing established
  * in PatientServerConnection within the "patient-client" project.
+ * Each ClientHandler runs in its own thread (HospitalServer starts it), so several patients are served at the same time.
  */
 public class ClientHandler implements Runnable{
 
     private final Socket socket;
     private final HospitalServer server;
+    private final ServerController controller; // answers the requests of THIS client (one controller per connection)
+    private final String clientName; // for example "Client 3", used in the console messages
 
     private BufferedReader reader;
     private BufferedWriter writer;
@@ -20,10 +23,15 @@ public class ClientHandler implements Runnable{
      * Constructor of ClientHandler that sets its fields.
      * @param socket Socket object that represents the client's socket.
      * @param server HospitalServer object that is in charge of handling this particular thread (this client connection).
+     * @param controller ServerController object that turns each request of this client into a response.
+     * @param clientName name of the client in the console messages.
      */
-    public ClientHandler(Socket socket, HospitalServer server){
+    public ClientHandler(Socket socket, HospitalServer server, ServerController controller, String clientName){
         this.socket = socket;
         this.server = server;
+        this.controller = controller;
+        this.clientName = clientName;
+        this.controller.setClientName(clientName);
     }
 
     @Override
@@ -32,18 +40,27 @@ public class ClientHandler implements Runnable{
             // We instantiate both BufferedReader and BufferedWriter
             reader = new BufferedReader(new InputStreamReader(socket.getInputStream(), StandardCharsets.UTF_8));
             writer = new BufferedWriter((new OutputStreamWriter(socket.getOutputStream(), StandardCharsets.UTF_8)));
+            ServerLog.info(clientName + " connected from " + socket.getRemoteSocketAddress());
 
             String incomingJson;
-            while((incomingJson = reader.readLine()) != null){
-                // TODO CHANGE THE responseJson set to null and initialise it calling the appropriate method (equivalent to PatientController) --> RequestDispatcher
-                String responseJson = null; // = dispatcher.dispatch(incomingJson) --> call the method that generates the response
+            while((incomingJson = reader.readLine()) != null){ // with TLS, the first readLine() also does the handshake
+                if(incomingJson.isBlank()){
+                    continue; // empty lines are not messages: we ignore them
+                }
+                // The controller never throws: a wrong request becomes an ERROR response and the connection stays open
+                String responseJson = controller.handleRequest(incomingJson);
                 sendMessage(responseJson);
             }
+            // readLine() returned null: the client closed the connection normally
+            ServerLog.info(clientName + " disconnected");
         } catch (IOException e){
-            // TODO CHECK WHAT DO WE WANT TO DO: MAYBE BECAUSE THE CLIENT DISCONNECTED ABRUPTELY?
+            // The client disconnected abruptly, the network failed, the TLS handshake failed or the server is stopping
+            ServerLog.info(clientName + " connection closed: " + e.getMessage());
         } finally{
+            controller.connectionClosed(); // cancels the unfinished recordings of this client
             // We use the reomove client method of HospitalServer and pass the current ClientHandler by parameter
             server.removeClient(this);
+            closeQuietly(); // we always release the socket
         }
     }
 
@@ -81,7 +98,27 @@ public class ClientHandler implements Runnable{
                 socket.close();
             }
         } catch(IOException e){
-            // TODO
-        }
+            // Nothing else can be done: the socket is being discarded anyway
+            }
+    }
+    /**
+     * @return the name of this client in the console, for example "Client 3"
+     */
+    public String getClientName(){
+        return clientName;
+    }
+
+    /**
+     * @return IP address and port of the client, for example "/192.168.1.4:51001"
+     */
+    public String getRemoteAddress(){
+        return String.valueOf(socket.getRemoteSocketAddress());
+    }
+
+    /**
+     * @return the ID of the patient logged in on this connection, or null if nobody has logged in yet
+     */
+    public Integer getLoggedInPatientID(){
+        return controller.getLoggedInPatientID();
     }
 }

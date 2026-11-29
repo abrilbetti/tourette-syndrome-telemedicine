@@ -1,109 +1,121 @@
 package server.protocol;
 
-import com.google.gson.*;
+import com.google.gson.Gson;
+import com.google.gson.GsonBuilder;
+import com.google.gson.JsonArray;
+import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParseException;
+import com.google.gson.JsonParser;
+import com.google.gson.TypeAdapter;
 import com.google.gson.stream.JsonReader;
 import com.google.gson.stream.JsonWriter;
-
-import org.tourette.common.exceptions.StorageException;
-import org.tourette.common.model.enums.AccountStatus;
-import org.tourette.common.model.enums.Role;
-import server.serverJDBC.*;
+import server.exceptions.InvalidInputException;
+import server.exceptions.ServerProtocolException;
+import server.model.MonitoringSession;
+import server.model.Patient;
+import server.model.SignsAndSymptoms;
+import server.model.User;
+import server.model.enums.Gender;
+import server.model.enums.MonitoringState;
+import server.model.enums.Role;
+import server.model.enums.SignalMeasured;
+import server.service.security.InputValidator;
 
 import java.io.IOException;
-import java.time.LocalDateTime;
 import java.time.LocalDate;
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Objects;
-
+import java.time.LocalDateTime;
+import java.time.format.DateTimeParseException;
+import java.util.Set;
 
 /**
- * Defines the server-side application communication protocol.
- * This class is responsible for deserializing incoming JSON requests from the client and serializing outgoing responses
- * into JSON.
+ * Text-based protocol of the TicTrack server: it converts the JSON lines received from the patient application
+ * into Java objects, and the results of the server into JSON response lines.
+ * <p>
+ * Every message is ONE JSON object in ONE line (the line break "\n" marks the end of the message).
+ * <ul>
+ *     <li>Request (client to server): {"type":"REQUEST","action":"LOGIN","data":{...}}</li>
+ *     <li>Response (server to client): {"type":"RESPONSE","action":"LOGIN","status":"OK"|"ERROR","data":...,"info":"..."}</li>
+ * </ul>
+ * This class is the server-side partner of PatientProtocol: the action names, the field names and the monitoring
+ * constants are exactly the same in both classes.
+ * <p>
+ * This class only reads and writes JSON. It never uses the database: that is the job of the ServerController and
+ * the services. It has no state that changes, so one single object can be shared by all the client threads.
+ * <p>
+ * The server never trusts the client: every field is checked here (type and range) before it is used.
  */
 public class ServerProtocol {
-
-    private final Gson gson;
-
-    // One field per manager classes
-    private final UserManagerJDBC userMan;
-    private final PatientManagerJDBC patientMan;
-    private final DoctorManagerJDBC doctorMan;
-    private final MonitoringSessionManagerJDBC sessionMan;
-    private final SignsAndSymptomsManagerJDBC signMan;
 
     // Message types
     public static final String REQUEST = "REQUEST";
     public static final String RESPONSE = "RESPONSE";
 
-    // Request actions
+    // Actions (the same names as in PatientProtocol)
+    public static final String USER_REGISTRATION = "USER_REGISTRATION";
+    public static final String CLIENT_REGISTRATION = "CLIENT_REGISTRATION";
     public static final String LOGIN = "LOGIN";
     public static final String SUBMIT_SIGNS_AND_SYMPTOMS = "SUBMIT_SIGNS_AND_SYMPTOMS";
     public static final String SUBMIT_MONITORING = "SUBMIT_MONITORING";
-    public static final String CREATE_MONITORING_SESSION = "CREATE_MONITORING_SESSION";
-    public static final String UPDATE_MONITORING_SESSION = "UPDATE_MONITORING_SESSION";
+    public static final String SUBMIT_MONITORING_SESSION = "SUBMIT_MONITORING_SESSION";
     public static final String GET_MONITORING_SESSIONS = "GET_MONITORING_SESSIONS";
     public static final String GET_DOCTORS = "GET_DOCTORS";
-    public static final String SET_PATIENT_INFO = "SET_PATIENT_INFO";
-    public static final String GET_SIGNS_AND_SYMPTOMS = "GET_SIGNS_AND_SYMPTOMS";
+    public static final String CHOOSE_DOCTOR = "CHOOSE_DOCTOR";
+    public static final String UPDATE_PATIENT_INFO = "UPDATE_PATIENT_INFO";
+    public static final String GET_SIGNS_AND_SYMPTOMS_QUESTIONNAIRES = "GET_SIGNS_AND_SYMPTOMS_QUESTIONNAIRES";
 
-    // Response statuses from the server
+    /** Used in an ERROR response when the action of the request could not be read at all */
+    public static final String UNKNOWN_ACTION = "UNKNOWN";
+
+    private static final Set<String> KNOWN_ACTIONS = Set.of(USER_REGISTRATION, CLIENT_REGISTRATION, LOGIN,
+            SUBMIT_SIGNS_AND_SYMPTOMS, SUBMIT_MONITORING, SUBMIT_MONITORING_SESSION, GET_MONITORING_SESSIONS,
+            GET_DOCTORS, CHOOSE_DOCTOR, UPDATE_PATIENT_INFO, GET_SIGNS_AND_SYMPTOMS_QUESTIONNAIRES);
+
+    // Status of a response
     public static final String OK = "OK";
     public static final String ERROR = "ERROR";
-    public static final int SUCCESSFUL_SUBMISSION = -1;
 
-    // Monitoring submission configuration
-    private static final int TOTAL_FRAMES = 60000;
-    private static final int FRAMES_PER_BLOCK = 1000;
-    private static final int TOTAL_BLOCKS = TOTAL_FRAMES / FRAMES_PER_BLOCK;
+    // Monitoring constants (they must be the same as in PatientProtocol)
+    public static final int SAMPLING_FREQUENCY = 100; // Hz
+    public static final int MONITORING_DURATION_SECONDS = 10 * 60; // 600 s = 10 minutes
+    public static final int TOTAL_FRAMES = SAMPLING_FREQUENCY * MONITORING_DURATION_SECONDS; // 60000
+    public static final int FRAMES_PER_BLOCK = 1000;
+    public static final int TOTAL_BLOCKS = TOTAL_FRAMES / FRAMES_PER_BLOCK; // 60
+    public static final int EMG_CHANNEL = 0; // BITalino A1 (the same numbers as in StartCancelMonitoringPanel)
+    public static final int ECG_CHANNEL = 1; // BITalino A2
+    private static final int MAX_SAMPLE_VALUE = 1023; // A1-A4 of the BITalino have 10 bits: values from 0 to 1023
 
-    /*
-     * NOTES:
-     * A JSON response containing ERROR is not a communication exception, it is a response from the server that
-     * PatientProtocol interprets.
-     * We followed this logic: one serialization method per request action and one deserialization method per response action.
-     * All serialization methods return String, representing the JSON message sent to the server.
-     * All deserialization methods return the actual information needed: Patient, int, boolean, List<...>.
-     * Server errors are handled consistently: methods returning objects or IDs throw an exception when the server returns "ERROR";
-     * confirmation-only methods return "false" for "ERROR". The PatientController decides which messages to display in the GUI.
-     *
-     * ServerProtocol mirrors PatientProtocol's JSON contract: REQUEST/RESPONSE envelopes, action strings, OK/ERROR statuses, "data" on
-     * success, and "info" on ERROR.
-     * Each action handler validates the incoming REQUEST, extracts the fields/objects needed,
-     * calls the appropriate manager method, and returns a serialized RESPONSE JSON string.
-     * Any validation, parsing, or manager failure is caught and serialized as an ERROR response
-     * so the client can handle it cleanly without dropping the socket connection.
-     * */
+    /** The patient application can never create this username: it is the administrator of the server */
+    private static final String RESERVED_ADMIN_USERNAME = "admin";
 
-    /// Gson: provides methods for converting Java objects to JSON and JSON to Java objects
-    /// JsonElement: the general representation of any JSON value. Allows our helper methods in this class to accept different
-    ///types of request data. Thus applying polymorphism.
-    /// JsonObject: a JSON object containing key-value pairs. It represents the patient's structured requests and server's responses
-
+    private final Gson gson;
 
     /**
-     * Constructor that initializes Gson with support for LocalDateTime and LocalDate.
-     * Since Gson does not provide built-in serialization support for LocalDateTime nor LocalDate.
+     * A request after checking its common fields: the action and its "data" object.
      */
-    public ServerProtocol(UserManagerJDBC userMan, PatientManagerJDBC patientMan, DoctorManagerJDBC doctorMan,
-                          MonitoringSessionManagerJDBC sessionMan, SignsAndSymptomsManagerJDBC signMan) {
+    public record ClientRequest(String action, JsonObject data) {
+    }
 
-        // An illegal argument is thrown if any of the managers is null
-        if(userMan == null || patientMan == null || doctorMan == null || sessionMan == null || signMan == null) {
-            throw new IllegalArgumentException();
-        }
-        // Initialise the managers
-        this.userMan = userMan;
-        this.patientMan = patientMan;
-        this.doctorMan = doctorMan;
-        this.sessionMan = sessionMan;
-        this.signMan = signMan;
+    /** Content of a LOGIN request */
+    public record LoginRequest(String username, String password) {
+    }
 
+    /** Content of a CHOOSE_DOCTOR request */
+    public record ChooseDoctorRequest(int patientID, int doctorID) {
+    }
 
+    /** Content of an UPDATE_PATIENT_INFO request (gender and doctor are not sent, so they do not change) */
+    public record UpdatePatientInfoRequest(int patientID, String name, String surname, String email,
+                                           String phoneNumber, LocalDate dateOfBirth) {
+    }
+
+    /**
+     * Creates the Gson object with the same two type adapters as PatientProtocol, so that dates travel as text:
+     * LocalDate as "2004-03-15" and LocalDateTime as "2026-11-29T10:15:30".
+     */
+    public ServerProtocol() {
         GsonBuilder gsonBuilder = new GsonBuilder();
-
-        gsonBuilder.registerTypeAdapter(LocalDateTime.class, new TypeAdapter<LocalDateTime>() { // <-- Opening brace starts a hidden subclass!
+        gsonBuilder.registerTypeAdapter(LocalDateTime.class, new TypeAdapter<LocalDateTime>() {
             @Override
             public void write(JsonWriter out, LocalDateTime value) throws IOException {
                 out.value(value.toString());
@@ -113,8 +125,7 @@ public class ServerProtocol {
             public LocalDateTime read(JsonReader in) throws IOException {
                 return LocalDateTime.parse(in.nextString());
             }
-        }.nullSafe());
-
+        }.nullSafe()); // nullSafe(): a null date is written as null (and then left out) instead of crashing
         gsonBuilder.registerTypeAdapter(LocalDate.class, new TypeAdapter<LocalDate>() {
             @Override
             public void write(JsonWriter out, LocalDate value) throws IOException {
@@ -126,455 +137,415 @@ public class ServerProtocol {
                 return LocalDate.parse(in.nextString());
             }
         }.nullSafe());
-
+        // NOTE: we do not call setPrettyPrinting(), so every JSON message is written in one single line
         this.gson = gsonBuilder.create();
     }
 
-    /**
-     * Method that reads an incoming JSON request string, validates that it is a properly formed REQUEST envelope, and
-     * returns the "action" name. This method calls parseRequestEnvelope(json) to verify that the receives JSON String is
-     * not null and that it contains a "type", "action" and "type".
-     * @param json JSON string which will be checked in the method.
-     * @return the "action" name associated to the received JSON String.
-     */
-    public String parseAction(String json) {
-        JsonObject request = parseRequestEnvelope(json);
-        return request.get("action").getAsString();
-    }
 
-    // Login Serialization and Deserialization
+    // 1. Reading the common part of a request
 
     /**
-     * Deserializes the incoming LOGIN request, authenticates via the manager, and returns the retrieved Patient
-     * (or throws/handles failure).
+     * Checks the common fields of a request and returns its action and its data.
+     * The request must have exactly the fields type, action and data; type must be REQUEST, the action must be
+     * one of the 11 known actions and data must be a JSON object (it can be empty, as in GET_DOCTORS).
+     *
+     * @param json one line received from the client
+     * @return the action and the data object of the request
+     * @throws ServerProtocolException if the line is not a valid request
      */
-    public JsonObject fromJsonLogin(String json) {
-        JsonObject data = extractRequestDataObject(json, LOGIN);
-
-        if (!data.has("username") || data.get("username").isJsonNull()
-                || !data.has("password") || data.get("password").isJsonNull()) {
-            throw new IllegalArgumentException("Username and password are required");
+    public ClientRequest parseRequest(String json) throws ServerProtocolException {
+        if (json == null || json.isBlank()) {
+            throw new ServerProtocolException("The message is empty");
         }
 
-        String username = data.get("username").getAsString();
-        String password = data.get("password").getAsString();
-
-        if (username.isBlank() || password.isBlank()) {
-            throw new IllegalArgumentException("Username and password cannot be blank");
-        }
-
-        // I call the manager methods to retrieve the registered user
+        JsonObject request;
         try {
-            User user = userMan.getUserByUsername(username);
-            if (user == null || !password.equals(user.getPassword())) {
-                throw new IllegalArgumentException("Invalid username or password");
+            JsonElement element = JsonParser.parseString(json);
+            if (!element.isJsonObject()) {
+                throw new ServerProtocolException("The message must be a JSON object");
             }
-
-            if (user.getRole() == null) {
-                throw new IllegalStateException("User has no assigned role");
-            }
-
-            JsonObject accountJson;
-            if (user.getRole() == Role.DOCTOR) {
-                if (user.getUserID() == null) {
-                    throw new IllegalStateException("Doctor user is missing a userID");
-                }
-                Doctor doctor = doctorMan.getDoctorByUserId(user.getUserID());
-                if (doctor == null) {
-                    throw new IllegalStateException("Doctor profile not found for userID: " + user.getUserID());
-                }
-                accountJson = gson.toJsonTree(doctor).getAsJsonObject();
-            } else if (user.getRole() == Role.PATIENT) {
-                if (user.getUserID() == null) {
-                    throw new IllegalStateException("Patient user is missing a userID");
-                }
-                Patient patient = patientMan.getPatientByUserId(user.getUserID());
-                if (patient == null) {
-                    throw new IllegalStateException("Patient profile not found for userID: " + user.getUserID());
-                }
-                accountJson = gson.toJsonTree(patient).getAsJsonObject();
-            } else {
-                accountJson = gson.toJsonTree(user).getAsJsonObject();
-            }
-
-            accountJson.addProperty("role", user.getRole().name());
-            return accountJson;
-        } catch (StorageException e) {
-            throw new IllegalStateException("Failed to retrieve user during login", e);
+            request = element.getAsJsonObject();
+        } catch (JsonParseException e) { // JsonSyntaxException is a subclass of JsonParseException
+            throw new ServerProtocolException("The message is not valid JSON", e);
         }
+
+        // A request has only these three fields (the same rule as the patient application uses for responses)
+        for (String key : request.keySet()) {
+            if (!"type".equals(key) && !"action".equals(key) && !"data".equals(key)) {
+                throw new ServerProtocolException("Unexpected field in the request: " + key);
+            }
+        }
+
+        String type = requireText(request, "type");
+        if (!REQUEST.equals(type)) {
+            throw new ServerProtocolException("The type of a client message must be " + REQUEST);
+        }
+
+        String action = requireText(request, "action");
+        if (!KNOWN_ACTIONS.contains(action)) {
+            throw new ServerProtocolException("Unknown action: " + action);
+        }
+
+        if (!request.has("data") || !request.get("data").isJsonObject()) {
+            throw new ServerProtocolException("The field data must be a JSON object");
+        }
+        return new ClientRequest(action, request.getAsJsonObject("data"));
     }
 
     /**
-     * Serializes the outgoing LOGIN response containing the authenticated account JsonObject (or an ERROR response if
-     * accountJson is null).
+     * Reads only the action of a message, without throwing exceptions. It is used to build the ERROR response of
+     * a message that could not be parsed, so that the client receives the same action it sent.
+     * @param json one line received from the client
+     * @return the action, or UNKNOWN_ACTION if it cannot be read
      */
-    public String toJsonLogin(JsonObject accountJson) {
-        if (accountJson == null) {
-            return serializeErrorResponse(LOGIN, "Invalid username or password");
-        }
-        return serializeSuccessResponse(LOGIN, accountJson);
-    }
-
-
-    // Submit Signs and Symptoms: Serialization and Deserialization
-
-    /**
-     * Deserializes the incoming SUBMIT_SIGNS_AND_SYMPTOMS request and persists it via the manager, returning the generated signsAndSymptomsID.
-     */
-    public int fromJsonSignsAndSymptoms(String json) {
-        JsonElement data = extractRequestData(json, SUBMIT_SIGNS_AND_SYMPTOMS);
-        SignsAndSymptoms questionnaire = gson.fromJson(data, SignsAndSymptoms.class);
-
-        Objects.requireNonNull(questionnaire, "The questionnaire cannot be null");
-
+    public String readActionOrUnknown(String json) {
         try {
-            boolean inserted = signMan.insertSignsAndSymptoms(questionnaire);
-            if (!inserted) {
-                throw new IllegalStateException("Failed to insert signs and symptoms questionnaire");
+            JsonElement element = JsonParser.parseString(json);
+            if (element.isJsonObject()) {
+                JsonElement action = element.getAsJsonObject().get("action");
+                if (action != null && action.isJsonPrimitive() && action.getAsJsonPrimitive().isString()) {
+                    return action.getAsString();
+                }
             }
-
-            int generatedId = questionnaire.getSignsAndSymptomsID();
-            if (generatedId <= 0) {
-                throw new IllegalStateException("Invalid signs and symptoms ID");
-            }
-            return generatedId;
-        } catch (StorageException e) {
-            throw new IllegalStateException("Failed to save signs and symptoms questionnaire", e);
+        } catch (RuntimeException e) {
+            // The message is not readable JSON: we cannot know its action
         }
+        return UNKNOWN_ACTION;
     }
 
-
     /**
-     * Serializes the outgoing SUBMIT_SIGNS_AND_SYMPTOMS response with the generated ID (or an ERROR).
+     * Reads only data.blockIndex of a SUBMIT_MONITORING message, without throwing exceptions.
+     * PatientProtocol needs a block index between 0 and 59 in every SUBMIT_MONITORING ERROR response.
+     *
+     * @param json one line received from the client
+     * @return the block index, or 0 if it cannot be read or is out of range
      */
-    public String toJsonSignsAndSymptoms(int signsAndSymptomsID) {
-        if (signsAndSymptomsID <= 0) {
-            return serializeErrorResponse(SUBMIT_SIGNS_AND_SYMPTOMS, "Failed to save signs and symptoms");
-        }
-        JsonObject data = new JsonObject();
-        data.addProperty("signsAndSymptomsID", signsAndSymptomsID);
-        return serializeSuccessResponse(SUBMIT_SIGNS_AND_SYMPTOMS, data);
-    }
-
-
-
-    // Submit Monitoring: Serialization and Deserialization methods
-
-    /**
-     * Deserializes one block of SUBMIT_MONITORING frames and persists it via monitoring session manager.
-     * Returns SUCCESSFUL_SUBMISSION (-1) if stored successfully, or the failed blockIndex.
-     */
-    public int fromJsonMonitoring(String json) {
-        int blockIndex = -1;
+    public int readBlockIndexOrZero(String json) {
         try {
-            JsonObject data = extractRequestDataObject(json, SUBMIT_MONITORING);
-
-            if (!data.has("monitoringSessionID") || data.get("monitoringSessionID").isJsonNull()) {
-                throw new IllegalArgumentException("The monitoring session ID is required");
-            }
-            if (!data.has("samplingFrequency") || data.get("samplingFrequency").isJsonNull()) {
-                throw new IllegalArgumentException("The sampling frequency is required");
-            }
-            if (!data.has("channelsToAcquire") || !data.get("channelsToAcquire").isJsonArray()) {
-                throw new IllegalArgumentException("The channelsToAcquire array is required");
-            }
-            if (!data.has("blockIndex") || data.get("blockIndex").isJsonNull()) {
-                throw new IllegalArgumentException("The blockIndex is required");
-            }
-            if (!data.has("totalBlocks") || data.get("totalBlocks").isJsonNull()) {
-                throw new IllegalArgumentException("The totalBlocks count is required");
-            }
-            if (!data.has("frames") || !data.get("frames").isJsonArray()) {
-                throw new IllegalArgumentException("The frames array is required");
-            }
-
-            int monitoringSessionID = data.get("monitoringSessionID").getAsBigDecimal().intValueExact();
-            int samplingFrequency = data.get("samplingFrequency").getAsBigDecimal().intValueExact();
-            int[] channelsToAcquire = gson.fromJson(data.get("channelsToAcquire"), int[].class);
-            blockIndex = data.get("blockIndex").getAsBigDecimal().intValueExact();
-            int totalBlocks = data.get("totalBlocks").getAsBigDecimal().intValueExact();
-
-            if (monitoringSessionID <= 0) {
-                throw new IllegalArgumentException("The monitoring session ID must be positive");
-            }
-            if (samplingFrequency != 100) {
-                throw new IllegalArgumentException("The sampling frequency must be 100 Hz");
-            }
-            if (blockIndex < 0 || blockIndex >= TOTAL_BLOCKS) {
-                throw new IllegalArgumentException("Invalid monitoring block index");
-            }
-            if (totalBlocks != TOTAL_BLOCKS) {
-                throw new IllegalArgumentException("Unexpected totalBlocks count");
-            }
-
-            JsonArray framesArray = data.getAsJsonArray("frames");
-            List<int[]> frames = new ArrayList<>(framesArray.size());
-            for (JsonElement frameElement : framesArray) {
-                int[] samples = gson.fromJson(frameElement, int[].class);
-                frames.add(samples);
-            }
-
-            // TODO: Call file creator class and store this data in the files. NOT IN THE DB
-            // sessionMan.appendSignalBlock(monitoringSessionID, samplingFrequency, channelsToAcquire, blockIndex, frames);
-
-            return SUCCESSFUL_SUBMISSION;
-        } catch (Exception e) {
+            JsonObject data = JsonParser.parseString(json).getAsJsonObject().getAsJsonObject("data");
+            int blockIndex = data.get("blockIndex").getAsBigDecimal().intValueExact();
             if (blockIndex >= 0 && blockIndex < TOTAL_BLOCKS) {
                 return blockIndex;
             }
-            throw new IllegalStateException("Failed to process monitoring block: " + e.getMessage(), e);
+        } catch (RuntimeException e) {
+            // Not readable: the client will see that block 0 failed
         }
+        return 0;
+    }
+
+    // 2. Reading the "data" of each action
+
+    /**
+     * USER_REGISTRATION: data is a User {username, password, role}. The userID is given by the database,
+     * so the client must not send one. Only PATIENT accounts can be created from the patient application.
+     */
+    public User parseUserRegistration(JsonObject data) throws ServerProtocolException, InvalidInputException {
+        rejectIdFromClient(data, "userID");
+        String username = requireText(data, "username").trim();
+        String password = requireText(data, "password"); // not trimmed: spaces can be part of a password
+        String role = requireText(data, "role");
+
+        if (!Role.PATIENT.name().equals(role)) {
+            throw new ServerProtocolException("The patient application can only create PATIENT accounts");
+        }
+        if (RESERVED_ADMIN_USERNAME.equalsIgnoreCase(username)) {
+            throw new InvalidInputException("username", "this username is reserved, please choose another one");
+        }
+        InputValidator.checkUsername(username);              // 3-30 letters, digits, '.', '_' or '-'
+        InputValidator.checkPassword("password", password);  // at least 8 characters
+        return new User(username, password, Role.PATIENT);
     }
 
     /**
-     * Serializes the outgoing SUBMIT_MONITORING response.
-     * Pass SUCCESSFUL_SUBMISSION (-1) for OK, or a valid blockIndex (0..TOTAL_BLOCKS-1) for ERROR.
+     * CLIENT_REGISTRATION: data is a Patient. The patientID is the userID returned by USER_REGISTRATION.
+     * assignedDoctorID and monitoringSessionList are ignored: a new patient has no doctor and no sessions yet.
+     * The Patient constructor checks the date of birth and the phone number again on the server.
      */
-    public String toJsonMonitoring(int resultBlockIndex) {
-        if (resultBlockIndex == SUCCESSFUL_SUBMISSION) {
-            // if the obtained block index is -1, just like the established successful submission, then we return a successful response
-            return serializeSuccessResponse(SUBMIT_MONITORING, null);
+    public Patient parseClientRegistration(JsonObject data) throws ServerProtocolException, InvalidInputException {
+        int patientID = requireInt(data, "patientID", 1, Integer.MAX_VALUE);
+        String name = InputValidator.checkName("name", requireText(data, "name"));
+        String surname = InputValidator.checkName("surname", requireText(data, "surname"));
+        String email = InputValidator.checkEmail(requireText(data, "email"));
+        LocalDate dateOfBirth = requireDate(data, "dateOfBirth");
+        String phoneNumber = requireText(data, "phoneNumber").trim();
+        Gender gender = requireEnum(data, "gender", Gender.class);
+        return new Patient(patientID, name, surname, email, dateOfBirth, phoneNumber, gender);
+    }
+
+    /** LOGIN: data is {username, password} */
+    public LoginRequest parseLogin(JsonObject data) throws ServerProtocolException {
+        return new LoginRequest(requireText(data, "username").trim(), requireText(data, "password"));
+    }
+
+    /**
+     * SUBMIT_SIGNS_AND_SYMPTOMS: data is a SignsAndSymptoms questionnaire. The 4 yes/no answers must be booleans
+     * and the 4 levels must be between 1 and 5 (the same CHECK as in the database table).
+     */
+    public SignsAndSymptoms parseSignsAndSymptoms(JsonObject data) throws ServerProtocolException {
+        rejectIdFromClient(data, "signsAndSymptomsID");
+        int patientID = requireInt(data, "patientID", 1, Integer.MAX_VALUE);
+        boolean hasMotorTics = requireBoolean(data, "hasMotorTics");
+        boolean hasVocalTics = requireBoolean(data, "hasVocalTics");
+        int ticSeverityLevel = requireInt(data, "ticSeverityLevel", 1, 5);
+        boolean hasMuscleTension = requireBoolean(data, "hasMuscleTension");
+        boolean hasPremonitoryUrge = requireBoolean(data, "hasPremonitoryUrge");
+        int stressLevel = requireInt(data, "stressLevel", 1, 5);
+        int fatigueLevel = requireInt(data, "fatigueLevel", 1, 5);
+        int dailyLifeInterferenceLevel = requireInt(data, "dailyLifeInterferenceLevel", 1, 5);
+        return new SignsAndSymptoms(patientID, hasMotorTics, hasVocalTics, ticSeverityLevel, hasMuscleTension,
+                hasPremonitoryUrge, stressLevel, fatigueLevel, dailyLifeInterferenceLevel);
+    }
+
+    /**
+     * SUBMIT_MONITORING_SESSION: data is a MonitoringSession. The patient app records first and then saves the
+     * session, so the start and end times are known and the state is PENDING_SUBMISSION (the signal blocks come next).
+     */
+    public MonitoringSession parseMonitoringSession(JsonObject data) throws ServerProtocolException {
+        rejectIdFromClient(data, "monitoringSessionID");
+        int patientID = requireInt(data, "patientID", 1, Integer.MAX_VALUE);
+        int signsAndSymptomsID = requireInt(data, "signsAndSymptomsID", 1, Integer.MAX_VALUE);
+        LocalDateTime startTime = requireDateTime(data, "startTime");
+        LocalDateTime endTime = requireDateTime(data, "endTime");
+        MonitoringState monitoringState = requireEnum(data, "monitoringState", MonitoringState.class);
+        SignalMeasured signalMeasured = requireEnum(data, "signalMeasured", SignalMeasured.class);
+
+        if (endTime.isBefore(startTime)) {
+            throw new ServerProtocolException("The end time of the monitoring cannot be before its start time");
         }
+        if (monitoringState != MonitoringState.PENDING_SUBMISSION) {
+            throw new ServerProtocolException("A new monitoring session must be in state " + MonitoringState.PENDING_SUBMISSION);
+        }
+        if (signalMeasured == SignalMeasured.NONE) {
+            throw new ServerProtocolException("The signal measured must be ECG, EMG or BOTH");
+        }
+
+        MonitoringSession monitoringSession = new MonitoringSession(patientID, signsAndSymptomsID);
+        monitoringSession.setStartTime(startTime);
+        monitoringSession.setEndTime(endTime);
+        monitoringSession.setMonitoringState(monitoringState);
+        monitoringSession.setSignalMeasured(signalMeasured);
+        return monitoringSession;
+    }
+
+    /**
+     * SUBMIT_MONITORING: data is one block of the recording:
+     * {monitoringSessionID, samplingFrequency: 100, channelsToAcquire: [0] | [1] | [0,1], blockIndex: 0-59,
+     * totalBlocks: 60, frames: [[v], [v], ...] (1000 frames, one value per channel, each value 0-1023)}
+     */
+    public MonitoringBlock parseMonitoringBlock(JsonObject data) throws ServerProtocolException {
+        int monitoringSessionID = requireInt(data, "monitoringSessionID", 1, Integer.MAX_VALUE);
+        int samplingFrequency = requireInt(data, "samplingFrequency", 1, Integer.MAX_VALUE);
+        if (samplingFrequency != SAMPLING_FREQUENCY) {
+            throw new ServerProtocolException("The sampling frequency must be " + SAMPLING_FREQUENCY + " Hz");
+        }
+        int[] channels = requireChannels(data);
+        int blockIndex = requireInt(data, "blockIndex", 0, TOTAL_BLOCKS - 1);
+        int totalBlocks = requireInt(data, "totalBlocks", 1, Integer.MAX_VALUE);
+        if (totalBlocks != TOTAL_BLOCKS) {
+            throw new ServerProtocolException("A recording must have exactly " + TOTAL_BLOCKS + " blocks");
+        }
+
+        JsonArray framesArray = requireArray(data, "frames");
+        if (framesArray.size() != FRAMES_PER_BLOCK) {
+            throw new ServerProtocolException("Each block must have exactly " + FRAMES_PER_BLOCK + " frames");
+        }
+        int[][] frames = new int[FRAMES_PER_BLOCK][channels.length];
+        for (int frameIndex = 0; frameIndex < FRAMES_PER_BLOCK; frameIndex++) {
+            JsonElement frame = framesArray.get(frameIndex);
+            if (!frame.isJsonArray() || frame.getAsJsonArray().size() != channels.length) {
+                throw new ServerProtocolException("Frame " + frameIndex + " must have one value for each channel");
+            }
+            for (int channelIndex = 0; channelIndex < channels.length; channelIndex++) {
+                frames[frameIndex][channelIndex] = toIntInRange(frame.getAsJsonArray().get(channelIndex),
+                        "frames", 0, MAX_SAMPLE_VALUE);
+            }
+        }
+        return new MonitoringBlock(monitoringSessionID, channels, blockIndex, frames);
+    }
+
+    /** GET_MONITORING_SESSIONS and GET_SIGNS_AND_SYMPTOMS_QUESTIONNAIRES: data is {patientID} */
+    public int parsePatientID(JsonObject data) throws ServerProtocolException {
+        return requireInt(data, "patientID", 1, Integer.MAX_VALUE);
+    }
+
+    /** CHOOSE_DOCTOR: data is {patientID, doctorID} */
+    public ChooseDoctorRequest parseChooseDoctor(JsonObject data) throws ServerProtocolException {
+        return new ChooseDoctorRequest(requireInt(data, "patientID", 1, Integer.MAX_VALUE),
+                requireInt(data, "doctorID", 1, Integer.MAX_VALUE));
+    }
+
+    /** UPDATE_PATIENT_INFO: data is {patientID, name, surname, email, phoneNumber, dateOfBirth} */
+    public UpdatePatientInfoRequest parseUpdatePatientInfo(JsonObject data) throws ServerProtocolException, InvalidInputException {
+        int patientID = requireInt(data, "patientID", 1, Integer.MAX_VALUE);
+        String name = InputValidator.checkName("name", requireText(data, "name"));
+        String surname = InputValidator.checkName("surname", requireText(data, "surname"));
+        String email = InputValidator.checkEmail(requireText(data, "email"));
+        String phoneNumber = requireText(data, "phoneNumber").trim();
+        LocalDate dateOfBirth = requireDate(data, "dateOfBirth");
+        return new UpdatePatientInfoRequest(patientID, name, surname, email, phoneNumber, dateOfBirth);
+    }
+
+    // 3. Building the responses
+
+    /** OK response without data (CLIENT_REGISTRATION, CHOOSE_DOCTOR, UPDATE_PATIENT_INFO, SUBMIT_MONITORING) */
+    public String okResponse(String action) {
+        return buildResponse(action, OK, null, null);
+    }
+
+    /**
+     * OK response whose data is one ID, for example {"userID": 7} or {"monitoringSessionID": 3}
+     * @param idFieldName name of the field, the same name that PatientProtocol reads
+     */
+    public String okResponseWithID(String action, String idFieldName, int id) {
         JsonObject data = new JsonObject();
-        data.addProperty("blockIndex", resultBlockIndex);
-
-        // if the obtained block index is not -1, unlike the established successful submission, then we return an error response
-        return serializeResponse(SUBMIT_MONITORING, ERROR, "Failed to store monitoring block " + resultBlockIndex, data);
-    }
-
-
-
-    // Get Monitoring Sessions: Serialize and Deserialize methods
-
-    /**
-     * Deserializes the incoming GET_MONITORING_SESSIONS request and retrieves the patient's sessions.
-     */
-    public List<MonitoringSession> fromJsonGetMonitoringSessions(String json) {
-        JsonObject data = extractRequestDataObject(json, GET_MONITORING_SESSIONS);
-
-        if (!data.has("patientID") || data.get("patientID").isJsonNull()) {
-            throw new IllegalArgumentException("The patientID is required");
-        }
-
-        int patientID = data.get("patientID").getAsBigDecimal().intValueExact();
-        if (patientID <= 0) {
-            throw new IllegalArgumentException("The patientID must be positive");
-        }
-
-        try {
-            // We call the manager method that retrieves a list of MonitoringSession objects associated to the patient ID
-            return sessionMan.getMonitoringSessionsByPatientId(patientID);
-
-        } catch (Exception e) {
-            throw new IllegalStateException("Failed to retrieve monitoring sessions", e);
-        }
+        data.addProperty(idFieldName, id);
+        return buildResponse(action, OK, data, null);
     }
 
     /**
-     * Serializes the outgoing GET_MONITORING_SESSIONS response.
+     * OK response whose data is an object or a list converted by Gson: a Patient (LOGIN), a List of Doctor,
+     * MonitoringSession or SignsAndSymptoms. Gson uses the field names of the classes, which are the same as in
+     * the patient application.
      */
-    public String serializeGetMonitoringSessions(List<MonitoringSession> sessionsData) {
-        if (sessionsData == null) {
-            return serializeErrorResponse(GET_MONITORING_SESSIONS, "No monitoring sessions data available");
-        }
-        return serializeSuccessResponse(GET_MONITORING_SESSIONS, gson.toJsonTree(sessionsData));
+    public String okResponseWithObject(String action, Object dataObject) {
+        return buildResponse(action, OK, gson.toJsonTree(dataObject), null);
     }
 
-
-    // Get Doctors: Serialization and Deserialization methods
-
-    /**
-     * Deserializes the incoming FIND_DOCTORS request and retrieves matching doctors via doctorMan.
-     */
-    public List<Doctor> deserializeGetDoctors(String json) {
-        JsonObject data = extractRequestDataObject(json, GET_DOCTORS);
-
-        try {
-            // We call the doctor manager method that receives a status by parameter and returns a list of all the doctors with that status
-            return doctorMan.getListOfDoctorsByStatus(AccountStatus.APPROVED);
-
-        } catch (Exception e) {
-            throw new IllegalStateException("Failed to retrieve doctors", e);
-        }
+    /** ERROR response with an explanation in "info" that the patient application shows to the user */
+    public String errorResponse(String action, String info) {
+        return buildResponse(action, ERROR, null, info);
     }
 
     /**
-     * Serializes the outgoing FIND_DOCTORS response containing the list of doctors.
+     * ERROR response of SUBMIT_MONITORING: PatientProtocol requires data {"blockIndex": i} to know which block failed.
      */
-    public String serializeGetDoctors(List<Doctor> doctors) {
-        if (doctors == null) {
-            return serializeErrorResponse(GET_DOCTORS, "No doctors data available");
-        }
-        return serializeSuccessResponse(GET_DOCTORS, gson.toJsonTree(doctors));
-    }
-
-
-
-    // Set Patient's Info: Serialize and Deserialize methods
-
-    /**
-     * Deserializes the incoming SET_PATIENT_INFO request and updates the patient via patientMan.
-     * Returns true if updated successfully, false otherwise.
-     */
-//    public boolean deserializeSetPatientInfo(String json) {
-//        JsonElement data = extractRequestData(json, SET_PATIENT_INFO);
-//        Patient patient = gson.fromJson(data, Patient.class);
-//
-//        Objects.requireNonNull(patient, "The patient information cannot be null");
-//
-//        try {
-//            // TODO: Call your patientMan update method
-//            return patientMan.updatePatient(patient);
-//            return false;
-//        } catch (StorageException e) {
-//            throw new IllegalStateException("Failed to update patient information", e);
-//        }
-//    }
-
-//    /**
-//     * Serializes the outgoing SET_PATIENT_INFO confirmation response.
-//     */
-//    public String serializeSetPatientInfo(boolean updated) {
-//        if (!updated) {
-//            return serializeErrorResponse(SET_PATIENT_INFO, "Failed to update patient information");
-//        }
-//        return serializeSuccessResponse(SET_PATIENT_INFO, null);
-//    }
-
-
-
-    // Get Signs and Symptoms: Serialize and Deserialize methods
-
-    /**
-     * Deserializes the incoming GET_SIGNS_AND_SYMPTOMS request and retrieves records via the Signs and Symptoms Manager.
-     */
-    public List<SignsAndSymptoms> deserializeGetSignsAndSymptoms(String json) {
-        JsonObject data = extractRequestDataObject(json, GET_SIGNS_AND_SYMPTOMS);
-
-        if (!data.has("patientID") || data.get("patientID").isJsonNull()) {
-            throw new IllegalArgumentException("The patientID is required");
-        }
-
-        int patientID = data.get("patientID").getAsBigDecimal().intValueExact();
-        if (patientID <= 0) {
-            throw new IllegalArgumentException("The patientID must be positive");
-        }
-
-        try {
-            // We call the Signs and Symptoms Manager method that returns the list of SignsAndSymptoms associated to the patient with the retrieved ID
-            return signMan.getSignsAndSymptomsByPatientId(patientID);
-        } catch (Exception e) {
-            throw new IllegalStateException("Failed to retrieve signs and symptoms", e);
-        }
+    public String monitoringBlockErrorResponse(int blockIndex, String info) {
+        JsonObject data = new JsonObject();
+        data.addProperty("blockIndex", blockIndex);
+        return buildResponse(SUBMIT_MONITORING, ERROR, data, info);
     }
 
     /**
-     * Serializes the outgoing GET_SIGNS_AND_SYMPTOMS response.
+     * Builds the common structure of every response. Only the five fields that PatientProtocol accepts are used:
+     * type, action, status, data (optional) and info (optional). Any other field would be rejected by the client.
      */
-    public String serializeGetSignsAndSymptoms(List<SignsAndSymptoms> signsData) {
-        if (signsData == null) {
-            return serializeErrorResponse(GET_SIGNS_AND_SYMPTOMS, "No signs and symptoms data available");
-        }
-        return serializeSuccessResponse(GET_SIGNS_AND_SYMPTOMS, gson.toJsonTree(signsData));
-    }
-
-
-
-    // Helper methods
-    
-    /**
-     * Method that receives a JSON String and validates its outer "envelope" (its top-level message structure). Finally,
-     * the method returns the received JSON as a JsonObject (throwing a JsonParseException if the text isn't valid JSON,
-     * or IllegalStateException if the top-level JSON isn't as expected.
-     * @param json raw JSON request string received from the client
-     * @return a JsonObject
-     */
-    private JsonObject parseRequestEnvelope(String json) {
-        Objects.requireNonNull(json, "The client request cannot be null");
-
-        JsonObject request = JsonParser.parseString(json).getAsJsonObject();
-        // If any of action or type are null or not present in the request, an IllegalArgumentException is thrown
-        if (!request.has("type") || request.get("type").isJsonNull()
-                || !request.has("action") || request.get("action").isJsonNull()) {
-            throw new IllegalArgumentException("Malformed client request: missing 'type' or 'action'");
-        }
-
-        // We store the "type"  contained within the received String in a String type
-        String type = request.get("type").getAsString();
-        if (!REQUEST.equals(type)) {
-            // If the "type" of the received JSON is not REQUEST, we throw an IllegalArgumentException
-            throw new IllegalArgumentException("Invalid request type: " + type);
-        }
-        // We return the JsonObject
-        return request;
-    }
-
-    /**
-     * Helper method that extracts and validates the "data" element for an expected request action.
-     */
-    private JsonElement extractRequestData(String json, String expectedAction) {
-        JsonObject request = parseRequestEnvelope(json);
-
-        String action = request.get("action").getAsString();
-        if (!expectedAction.equals(action)) {
-            throw new IllegalArgumentException("Unexpected request action: " + action);
-        }
-        if (!request.has("data") || request.get("data").isJsonNull()) {
-            throw new IllegalArgumentException("The request does not contain data");
-        }
-
-        return request.get("data");
-    }
-
-    /**
-     * Helper method that extracts and validates that the "data" payload for an expected action is a JsonObject.
-     */
-    private JsonObject extractRequestDataObject(String json, String expectedAction) {
-        JsonElement data = extractRequestData(json, expectedAction);
-        if (!data.isJsonObject()) {
-            throw new IllegalArgumentException("The request data must be a JSON object");
-        }
-        return data.getAsJsonObject();
-    }
-
-    /**
-     * Method that builds a successful RESPONSE JSON message.
-     */
-    private String serializeSuccessResponse(String action, JsonElement data) {
-        return serializeResponse(action, OK, null, data);
-    }
-
-    /**
-     * Method that builds an ERROR RESPONSE JSON message with an explanatory info field.
-     */
-    private String serializeErrorResponse(String action, String errorInfo) {
-        String info = (errorInfo == null || errorInfo.isBlank()) ? "Unknown server error" : errorInfo;
-        return serializeResponse(action, ERROR, info, null);
-    }
-
-    /**
-     * Method that builds the common JSON response structure.
-     */
-    private String serializeResponse(String action, String status, String info, JsonElement data) {
-        Objects.requireNonNull(action, "Action cannot be null");
-        Objects.requireNonNull(status, "Status cannot be null");
-
-        if (!OK.equals(status) && !ERROR.equals(status)) {
-            throw new IllegalArgumentException("Unknown response status: " + status);
-        }
-
+    private String buildResponse(String action, String status, JsonElement data, String info) {
         JsonObject response = new JsonObject();
         response.addProperty("type", RESPONSE);
-        response.addProperty("action", action);
+        response.addProperty("action", action == null ? UNKNOWN_ACTION : action);
         response.addProperty("status", status);
-
-        if (info != null) {
-            response.addProperty("info", info);
-        }
         if (data != null && !data.isJsonNull()) {
             response.add("data", data);
         }
+        if (ERROR.equals(status)) {
+            response.addProperty("info", (info == null || info.isBlank()) ? "Unknown server error" : info);
+        } else if (info != null && !info.isBlank()) {
+            response.addProperty("info", info);
+        }
+        return gson.toJson(response); // one line: Gson escapes any line break inside the texts as \n
+    }
 
-        return gson.toJson(response);
+    // 4. Private helpers that check one field (the same idea as the validate... methods of PatientProtocol)
+
+    /** IDs are given by the database: a new object sent by the client must not have one */
+    private static void rejectIdFromClient(JsonObject data, String field) throws ServerProtocolException {
+        if (data.has(field) && !data.get(field).isJsonNull()) {
+            throw new ServerProtocolException("The field " + field + " is given by the server and must not be sent");
+        }
+    }
+
+    private static String requireText(JsonObject object, String field) throws ServerProtocolException {
+        JsonElement value = object.get(field);
+        if (value == null || !value.isJsonPrimitive() || !value.getAsJsonPrimitive().isString()) {
+            throw new ServerProtocolException("The field " + field + " must be a text");
+        }
+        String text = value.getAsString();
+        if (text.isBlank()) {
+            throw new ServerProtocolException("The field " + field + " cannot be empty");
+        }
+        return text;
+    }
+
+    private static int requireInt(JsonObject object, String field, int min, int max) throws ServerProtocolException {
+        JsonElement value = object.get(field);
+        if (value == null || !value.isJsonPrimitive() || !value.getAsJsonPrimitive().isNumber()) {
+            throw new ServerProtocolException("The field " + field + " must be a whole number");
+        }
+        return toIntInRange(value, field, min, max);
+    }
+
+    private static int toIntInRange(JsonElement value, String field, int min, int max) throws ServerProtocolException {
+        int number;
+        try {
+            // intValueExact() fails with 2.5 or with numbers that do not fit in an int, instead of rounding them
+            number = value.getAsBigDecimal().intValueExact();
+        } catch (ArithmeticException | NumberFormatException | UnsupportedOperationException | IllegalStateException e) {
+            throw new ServerProtocolException("The field " + field + " must be a whole number", e);
+        }
+        if (number < min || number > max) {
+            String range = (max == Integer.MAX_VALUE) ? "at least " + min : "between " + min + " and " + max;
+            throw new ServerProtocolException("The field " + field + " must be " + range);
+        }
+        return number;
+    }
+
+    private static boolean requireBoolean(JsonObject object, String field) throws ServerProtocolException {
+        JsonElement value = object.get(field);
+        if (value == null || !value.isJsonPrimitive() || !value.getAsJsonPrimitive().isBoolean()) {
+            throw new ServerProtocolException("The field " + field + " must be true or false");
+        }
+        return value.getAsBoolean();
+    }
+
+    private static LocalDate requireDate(JsonObject object, String field) throws ServerProtocolException {
+        String text = requireText(object, field);
+        try {
+            return LocalDate.parse(text); // format yyyy-MM-dd
+        } catch (DateTimeParseException e) {
+            throw new ServerProtocolException("The field " + field + " must be a date like 2004-03-15", e);
+        }
+    }
+
+    private static LocalDateTime requireDateTime(JsonObject object, String field) throws ServerProtocolException {
+        String text = requireText(object, field);
+        try {
+            return LocalDateTime.parse(text); // format yyyy-MM-ddTHH:mm:ss
+        } catch (DateTimeParseException e) {
+            throw new ServerProtocolException("The field " + field + " must be a date and time like 2026-11-29T10:15:30", e);
+        }
+    }
+
+    private static <E extends Enum<E>> E requireEnum(JsonObject object, String field, Class<E> enumType)
+            throws ServerProtocolException {
+        String text = requireText(object, field);
+        try {
+            return Enum.valueOf(enumType, text);
+        } catch (IllegalArgumentException e) {
+            throw new ServerProtocolException("The field " + field + " has an unknown value: " + text);
+        }
+    }
+
+    private static JsonArray requireArray(JsonObject object, String field) throws ServerProtocolException {
+        JsonElement value = object.get(field);
+        if (value == null || !value.isJsonArray()) {
+            throw new ServerProtocolException("The field " + field + " must be a JSON array");
+        }
+        return value.getAsJsonArray();
+    }
+
+    /** channelsToAcquire must be [0], [1] or [0, 1] (one or two channels, ascending, no repetitions) */
+    private static int[] requireChannels(JsonObject data) throws ServerProtocolException {
+        JsonArray array = requireArray(data, "channelsToAcquire");
+        if (array.size() < 1 || array.size() > 2) {
+            throw new ServerProtocolException("One or two channels must be sent");
+        }
+        int[] channels = new int[array.size()];
+        for (int i = 0; i < channels.length; i++) {
+            channels[i] = toIntInRange(array.get(i), "channelsToAcquire", EMG_CHANNEL, ECG_CHANNEL);
+        }
+        if (channels.length == 2 && channels[0] >= channels[1]) {
+            throw new ServerProtocolException("The channels must be in ascending order: [0, 1]");
+        }
+        return channels;
     }
 }
