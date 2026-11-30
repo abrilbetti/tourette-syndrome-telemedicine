@@ -70,8 +70,6 @@ public interface PatientActions {
 
     void showMedicalReportsPanel(List<MonitoringSession> monitoringSessions);
 
-    void showNotificationCenter();
-
     void showChooseSignalToMonitorPanel();
 
     void showStartCancelMonitoringPanel(SignalMeasured signalMeasured);

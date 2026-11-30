@@ -62,6 +62,7 @@ public class PatientController implements PatientActions {
 
     // GUI panel
     private StartCancelMonitoringPanel startCancelMonitoringPanel;
+    private MonitoringSubmissionPanel monitoringSubmissionPanel;
 
     // Current monitoring information
     private SignsAndSymptoms currentSignsAndSymptoms; // questionnaire associated with the current monitoring workflow.
@@ -81,7 +82,7 @@ public class PatientController implements PatientActions {
     //NOTE: a new attempt always starts again from block 0, because the server deletes an unfinished recording
     private static final int FRAMES_PER_BLOCK = 1000; // same value as in PatientProtocol and in the server
     private static final int TOTAL_BLOCKS = DESIRED_FRAMES / FRAMES_PER_BLOCK; // 60 blocks of 1000 frames
-    private MonitoringSubmissionPanel monitoringSubmissionPanel; // screen that sends the finished recording to the hospital
+    private boolean isSubmissionInProgress;
     private Timer submissionPollTimer; // checks the progress of the background thread that sends the 60 blocks
 
 
@@ -1018,10 +1019,7 @@ public class PatientController implements PatientActions {
             currentMonitoringSession.setMonitoringState(MonitoringState.PENDING_SUBMISSION);
 
             // Update the GUI
-            startCancelMonitoringPanel.updateMonitoringStatus("Acquisition completed successfully");
-            startCancelMonitoringPanel.updateFramesInformation("Recorded frames: " + currentRecordedFrames.size());
-            startCancelMonitoringPanel.setStartButtonEnabled(false);
-            startCancelMonitoringPanel.setCancelButtonEnabled(false);
+            showMonitoringSubmissionPanel();
 
             JOptionPane.showMessageDialog(appFrame,
                     "Physiological signal acquisition completed successfully.\n" +
@@ -1177,22 +1175,45 @@ public class PatientController implements PatientActions {
     }
 
     /**
-     * Displays the panel that sends the finished recording to the hospital (questionnaire already sent before).
+     * This method displays the submission panel associated with a successfully recorded monitoring session that is pending submission.
+     * The panel displays the monitoring information and the number of physiological signal blocks already confirmed by the server.
      */
     @Override
-    public void showMonitoringSubmissionPanel(){
-        if(!hasRecordingWaitingToBeSent()){
-            showPatientMainPanel();
+    public void showMonitoringSubmissionPanel() {
+        // Guard clauses
+        if (loggedInPatient == null) {
+            throw new IllegalStateException("No patient is currently logged in");
+        }
+
+        if (currentMonitoringSession == null || currentSignsAndSymptoms == null || currentRecordedFrames == null) {
+            throw new IllegalStateException("There is no monitoring session pending submission");
+        }
+
+        if (currentMonitoringSession.getMonitoringState() != MonitoringState.PENDING_SUBMISSION) {
+            throw new IllegalStateException("The monitoring session is not pending submission");
+        }
+
+        if (currentRecordedFrames.size() != DESIRED_FRAMES) {
+            throw new IllegalStateException("The physiological signal recording is incomplete");
+        }
+
+        if (isSubmissionInProgress) {
             return;
         }
-        monitoringSubmissionPanel = new MonitoringSubmissionPanel(this, currentMonitoringSession,
-                currentRecordedFrames.size(), TOTAL_BLOCKS);
+
+        // Create the monitoring submission panel
+        monitoringSubmissionPanel = new MonitoringSubmissionPanel(currentMonitoringSession, currentRecordedFrames.size(),
+                SAMPLING_FREQUENCY_HZ, TOTAL_BLOCKS, this);
+
+        // Restore progress from previous submission attempts
+        monitoringSubmissionPanel.updateSubmissionProgress(totalConfirmedBlocksCounter);
+
+        // Display the panel
         if (appFrame != null) {
             appFrame.addCard(monitoringSubmissionPanel, "MONITORING_SUBMISSION");
             appFrame.showScreen("MONITORING_SUBMISSION");
         }
     }
-
     /**
      * Sends the finished recording to the hospital in two steps:
      * 1. SUBMIT_MONITORING_SESSION: the session data (questionnaire ID, signal, start and end time). The server answers
