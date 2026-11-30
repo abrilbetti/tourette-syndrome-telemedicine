@@ -1,7 +1,6 @@
 package patient.ui.view;
 
 import patient.model.enums.SignalMeasured;
-import patient.model.SignsAndSymptoms;
 import patient.ui.PatientActions;
 
 import javax.swing.*;
@@ -30,17 +29,13 @@ public class ChooseSignalToMonitorPanel extends JPanel {
     private JButton continueButton;
 
     private final PatientActions patientActions;
-    private final SignsAndSymptoms submittedQuestionnaire;
 
     /**
      * Constructor for the class that calls all the methods that set the GUI up.
      * @param patientActions instance of the interface that defines all the methods implemented in PatientController.
-     * @param submittedQuestionnaire object of SignsAndSymptoms that represents the questionnaire answered by the patient.
      */
-    public ChooseSignalToMonitorPanel(PatientActions patientActions, SignsAndSymptoms submittedQuestionnaire) {
+    public ChooseSignalToMonitorPanel(PatientActions patientActions) {
         this.patientActions = patientActions;
-        this.submittedQuestionnaire = submittedQuestionnaire;
-
         setLayout(new BorderLayout(0, 15));
         setBackground(BG_COLOR);
         setBorder(BorderFactory.createEmptyBorder(15, 15, 15, 15));
@@ -238,7 +233,7 @@ public class ChooseSignalToMonitorPanel extends JPanel {
                 } else if (source == continueButton) {
                     SignalMeasured selectedSignal = getSelectedSignal();
                     // Redirect the flow to the appropriate panel
-                    patientActions.showStartCancelMonitoringPanel(selectedSignal, submittedQuestionnaire);
+                    patientActions.showStartCancelMonitoringPanel(selectedSignal);
                 }
             }
         };

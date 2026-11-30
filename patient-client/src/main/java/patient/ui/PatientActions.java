@@ -14,21 +14,19 @@ import java.util.List;
  */
 public interface PatientActions {
 
-    // BUSINESS LOGIC METHODS
-
-    // This method is called whenever the patient clicks login
-    void login(String username, String password) throws InvalidInputException;
+    /// BUSINESS LOGIC METHODS
+    // LOGIN AND REGISTRATION
+    void login(String username, String password) throws InvalidInputException; // this method is called whenever the patient clicks login
 
     void registerUser(User user);
 
-    //This method is called whenever the doctor clicks register
-    void registerPatient(String name, String surname, String gender, String email, String telephone, String dob) throws InvalidInputException;
+    void registerPatient(String name, String surname, String gender, String email, String telephone, String dob) throws InvalidInputException; // this
+    // method is called whenever the doctor clicks register
 
-    // Method used to update a patient's personal data
-    void updatePatientData(String updatedName, String updatedSurname, String updatedEmail, String updatedPhone, String updatedDob);
+    void updatePatientData(String updatedName, String updatedSurname, String updatedEmail, String updatedPhone, String updatedDob); // method used to
+    // update a patient's personal data
 
-    // This function is used to show the user the "My doctor" or "Find a doctor" panel.
-    void retrieveAvailableDoctorSearch();
+    void retrieveAvailableDoctorSearch(); // this method is used to show the user the "My doctor" or "Find a doctor" panel
 
     void assignDoctorToPatient(int doctorID);
 
@@ -36,8 +34,11 @@ public interface PatientActions {
 
     void disconnect(); // this method could be in the common package
 
-    void submitSignsAndSymptoms(SignsAndSymptoms signsAndSymptomsQuestionnaire);
-    // TODO submitMonitoing(...)
+    void registerSignsAndSymptoms(SignsAndSymptoms signsAndSymptomsQuestionnaire);
+
+    void startMonitoring(); // starts the physiological signal acquisition
+
+    void cancelMonitoring(); // cancels the current monitoring workflow
 
     void retrieveMedicalReports(); // should this method receive a patientID as parameter?
 
@@ -45,7 +46,7 @@ public interface PatientActions {
 
 
 
-    // METHODS USED TO SHOW A PANEL
+    /// METHODS USED TO SHOW A PANEL
 
     void showLoginPanel();
 
@@ -71,7 +72,7 @@ public interface PatientActions {
 
     void showNotificationCenter();
 
-    void showChooseSignalToMonitorPanel(SignsAndSymptoms questionnaire);
+    void showChooseSignalToMonitorPanel();
 
-    void showStartCancelMonitoringPanel(SignalMeasured signalMeasured, SignsAndSymptoms questionnaire);
+    void showStartCancelMonitoringPanel(SignalMeasured signalMeasured);
 }

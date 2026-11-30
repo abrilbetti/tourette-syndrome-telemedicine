@@ -259,14 +259,15 @@ public class RegisterSignsAndSymptomsPanel extends JPanel {
             public void actionPerformed(ActionEvent e) {
                 // Validate the questionnaire
                 if(!isQuestionnaireValid()){
-                    return;
+                    return; // remain in the current panel
                 }
 
                 // Collect the patient's answers
                 SignsAndSymptoms signsAndSymptomsQuestionnaire = collectQuestionnaireAnswers();
 
-                // Pass the questionnaire to the controller
-                patientActions.submitSignsAndSymptoms(signsAndSymptomsQuestionnaire);
+                // Register the questionnaire locally in the controller. It will be submitted to the hospital server once
+                //the physiological signal acquisition has been completed
+                patientActions.registerSignsAndSymptoms(signsAndSymptomsQuestionnaire);
             }
         });
 

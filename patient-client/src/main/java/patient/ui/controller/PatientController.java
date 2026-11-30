@@ -1,9 +1,12 @@
 package patient.ui.controller;
 
 import patient.exceptions.InvalidInputException;
+import patient.infrastructure.bitalino.BITalino;
+import patient.infrastructure.bitalino.Frame;
 import patient.infrastructure.protocol.PatientProtocolException;
 import patient.model.*;
 import patient.model.enums.Gender;
+import patient.model.enums.MonitoringState;
 import patient.model.enums.SignalMeasured;
 import patient.infrastructure.network.PatientServerConnection;
 import patient.infrastructure.protocol.PatientProtocol;
@@ -16,11 +19,13 @@ import patient.ui.view.AppFrame;
 import patient.ui.view.*;
 
 import javax.swing.*;
+import java.awt.*;
 import java.awt.event.ActionEvent;
 import java.awt.event.ActionListener;
 import java.io.File;
 import java.io.IOException;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
 import java.util.List;
@@ -31,22 +36,50 @@ import java.util.Objects;
  */
 public class PatientController implements PatientActions {
     private AppFrame appFrame;
+    private PatientMainPanel patientMainPanel;
 
+    // POJOS
     private Patient loggedInPatient;
     private User registeredUser;
 
-    private PatientMainPanel patientMainPanel;
 
     private List<SignsAndSymptoms> questionnaires = new ArrayList<>(); // TODO delete this since it is only used for the mocking trial
-    private MonitoringService monitoringService; // TODO SEE HOW DO I INITIALISE MONITORING SERVICE AND WHERE
-
-    // TODO CHECK WHERE SHOULD WE INCLUDE THIS MAC ADDRESS
-    private static final String BITALINO_MAC_ADDRESS = "98:D3:41:FD:4E:E8";
+    private final MonitoringService monitoringService; // final because we only need one instance thought the PatientController lifetime
+    // We reuse the same MonitoringService for different monitorings, while the service itself creates a new AcquisitionTask for each acquisition
 
     private final PatientServerConnection patientServerConnection;
     private final NetworkService networkService; // final because the reference to the object does not change. However,
     //its internal attributes can change each time a new network operation has been started
     private final PatientProtocol patientProtocol;
+
+    // Signal acquisition constants
+    private static final String BITALINO_MAC_ADDRESS = "98:D3:41:FD:4E:E8";
+    private static final int SAMPLING_FREQUENCY_HZ = 100; // in Hz
+    private static final int TARGET_DURATION_SECONDS = 10 * 60;
+    private static final int DESIRED_FRAMES = SAMPLING_FREQUENCY_HZ * TARGET_DURATION_SECONDS;
+    private static final int EMG_CHANNEL = 0;
+    private static final int ECG_CHANNEL = 1;
+
+    // GUI panel
+    private StartCancelMonitoringPanel startCancelMonitoringPanel;
+
+    // Current monitoring information
+    private SignsAndSymptoms currentSignsAndSymptoms; // questionnaire associated with the current monitoring workflow.
+    //It remains stored locally until the signal acquisition has been completed
+    private MonitoringSession currentMonitoringSession; // monitoring session associated with the current monitoring workflow
+    private List<Frame> currentRecordedFrames; // physiological signal frames retained until successful submission
+
+    // Monitoring management
+    private Timer acquisitionPollTimer;
+    private long acquisitionStartTime; // stores the value returned by System.nanoTime() when the acquisition task starts,
+    //allowing us to calculate the elapsed time
+    private boolean isCancellationRequested; // indicates that the patient has requested cancellation and that we must wait for the
+    //acquisition thread to finish before leaving the panel
+
+    // Submission management
+    private int totalConfirmedBlocksCounter; // total number of blocks confirmed to be submitted successfully accross different
+    //submission attempts
+
 
     /**
      * Constructor of PatientController that receives an object of PatientServerConnection and creates both
@@ -57,7 +90,7 @@ public class PatientController implements PatientActions {
         this.patientServerConnection = Objects.requireNonNull(patientServerConnection, "The server connection cannot be null");
         this.patientProtocol = new PatientProtocol();
         this.networkService = new NetworkService(patientServerConnection, patientProtocol);
-        //this.monitoringService = new MonitoringService();
+        this.monitoringService = new MonitoringService(new BITalino());
         // TODO INITIALIZE MONITORING SERVICE
 
 //        try {
@@ -798,101 +831,302 @@ public class PatientController implements PatientActions {
     }
 
     /**
-     * Method that sends a signs and symptoms questionnaire to the server.
-     * @param signsAndSymptomsQuestionnaire object of the class SignsAndSymptoms that represents a questionnaire.
+     * Method that stores the completed patient's signs and symptoms questionnaire locally and redirects the patient to
+     * the signal acquisition selection panel.
+     * The questionnaire is not submitted to the hospital server until the physiological acquisition has been completed
+     * successfully.
+     * @param signsAndSymptomsQuestionnaire completed questionnaire
      */
     @Override
-    public void submitSignsAndSymptoms(SignsAndSymptoms signsAndSymptomsQuestionnaire){
-        // First, we check if there is an existent connection between the patient and the server
-        if(!ensureConnected()){
+    public void registerSignsAndSymptoms(SignsAndSymptoms signsAndSymptomsQuestionnaire){
+        // Guard clauses
+        Objects.requireNonNull(signsAndSymptomsQuestionnaire, "The questionnaire cannot be null");
+        if (loggedInPatient == null) {
+            throw new IllegalStateException("There is no logged-in patient");
+        }
+        if (signsAndSymptomsQuestionnaire.getPatientID() != loggedInPatient.getPatientID()) {
+            throw new IllegalArgumentException("The questionnaire must belong to the logged-in patient");
+        }
+        if (signsAndSymptomsQuestionnaire.getSignsAndSymptomsID() != null) {
+            throw new IllegalArgumentException("The questionnaire already has an assigned ID");
+        }
+
+        // Store the questionnaire locally
+        currentSignsAndSymptoms = signsAndSymptomsQuestionnaire;
+
+        // Continue to the signal selection stage
+        showChooseSignalToMonitorPanel();
+
+        // NOTE: this method is very simple because the operation that performs is entirely local and synchronous (it
+        //is performed in the Swing thread)
+    }
+
+    /**
+     * Starts the acquisition of the physiological signals selected by the patient for the current monitoring session.
+     */
+    @Override
+    public void startMonitoring() {
+        // Guard clauses
+        if(loggedInPatient == null || currentMonitoringSession == null || currentSignsAndSymptoms == null){
+            JOptionPane.showMessageDialog(appFrame,
+                    "The monitoring session has not been initialized correctly.",
+                    "Monitoring Error",
+                    JOptionPane.ERROR_MESSAGE);
             return;
         }
 
-        /*
-        Try-catch block that generates a message (jsonRequest), which is used to implement the appropriate method of
-        NetworkService that returns an object of NetworkTask. This NetworkTask object is further used to check task
-        completion.
-        This block also instantiates Timer, in order to check every 50 milliseconds whether the task of, in this case,
-        submitting the questionnaire, is finished or not and acts based on this.
-         */
-        try {
-            // We create the submit signs and symptoms JSON request
-            String jsonRequest = patientProtocol.toJsonSignsAndSymptoms(signsAndSymptomsQuestionnaire);
+        MonitoringState currentState = currentMonitoringSession.getMonitoringState();
 
-            // Start the background network task on NetworkService --> prevents overlapping requests
-            NetworkTask task = networkService.submitSingleMessage(jsonRequest);
-
-            // We create a Timer object that will check task completion every 50 ms
-            Timer timer = new Timer(50, new java.awt.event.ActionListener() {
-                @Override
-                public void actionPerformed(java.awt.event.ActionEvent e) {
-                    // If the task is finished, we exit the method
-                    if (!task.isFinished()) {
-                        return;
-                    }
-                    // Stop polling (counting) once the task is done
-                    ((Timer) e.getSource()).stop();
-
-                    // If the task failed (transport / socket-level errors), we show a message and exit the method
-                    if (task.getError() != null) {
-                        JOptionPane.showMessageDialog(
-                                appFrame,
-                                "Error communicating with server: " + task.getError().getMessage(),
-                                "Network Error",
-                                JOptionPane.ERROR_MESSAGE
-                        );
-                        return;
-                    }
-
-                    // We retrieve a response form the server
-                    try {
-                        String response = task.getRawResponseFromServer();
-                        // We deserialize the response obtained from the server and store it in a SignsAndSymptoms object
-                        int signsAndSymptomsID = patientProtocol.fromJsonSignsAndSymptoms(response);
-                        // NOTE: local variables references from an inner class must be final or effectively final
-
-                        signsAndSymptomsQuestionnaire.setSignsAndSymptomsID(signsAndSymptomsID);
-                        // We call the method that shows the choose signal to monitor panel
-                        showChooseSignalToMonitorPanel(signsAndSymptomsQuestionnaire);
-
-                    } catch (PatientProtocolException ex) {
-                        handleProtocolException(ex);
-                    } catch (IllegalArgumentException | IllegalStateException ex) {
-                        JOptionPane.showMessageDialog(appFrame, "Submit signs and symptoms failed: " + ex.getMessage(),
-                                "Submit Signs and Symptoms Error", JOptionPane.ERROR_MESSAGE);
-                    }
-                }
-            });
-            timer.start();
-        } catch (IllegalArgumentException | IllegalStateException ex) {
-            JOptionPane.showMessageDialog(
-                    appFrame,
-                    ex.getMessage(),
-                    "Submit Signs and Symptoms Error",
-                    JOptionPane.ERROR_MESSAGE
-            );
+        // We only allow starting a new monitoring or retrying a previously failed acquisition
+        if(currentState != MonitoringState.PENDING_MONITORING && currentState != MonitoringState.FAILED_MONITORING){
+            return;
         }
 
-        // TODO THIS LINES ABOVE ARE TEMPORARY --------- (replace them until the next TODO line)
-//        // NOTE: this lines are being printed in the console, not displayed in the application
-//        System.out.println("QUESTIONNAIRE RECEIVED");
-//
-//        System.out.println("Motor tics: " + signsAndSymptomsQuestionnaire.getHasMotorTics());
-//        System.out.println("Vocal tics: " + signsAndSymptomsQuestionnaire.getHasVocalTics());
-//        System.out.println("Tic severity: " + signsAndSymptomsQuestionnaire.getTicSeverityLevel());
-//
-//        System.out.println("Muscle tension: " + signsAndSymptomsQuestionnaire.getHasMuscleTension());
-//        System.out.println("Premonitory urge: " + signsAndSymptomsQuestionnaire.getHasPremonitoryUrge());
-//
-//        System.out.println("Stress level: " + signsAndSymptomsQuestionnaire.getStressLevel());
-//        System.out.println("Fatigue level: " + signsAndSymptomsQuestionnaire.getFatigueLevel());
-//        System.out.println("Daily-life interference: " + signsAndSymptomsQuestionnaire.getDailyLifeInterferenceLevel());
-//
-//        // TODO ----------------------------------------
-//        //  when client-server communication is implemented, replace the lines above with the logic that sends the questionnaire through a socket
-//
-//        // We redirect the flow to the screen where a user is asked to select what signal/s they want to measure
-//        showChooseSignalToMonitorScreen(signsAndSymptomsQuestionnaire);
+        // We also prevent simultaneous acquisitions
+        if (monitoringService.isAcquisitionThreadAlive()) {
+            return;
+        }
+
+        try{
+            // Determine which physiological signals will be acquired
+            int[] channelsToAcquire = getChannelsToAcquire(currentMonitoringSession.getSignalMeasured());
+
+            // Initialize the corresponing monitoring attributes
+            currentRecordedFrames = null;
+            totalConfirmedBlocksCounter = 0;
+            isCancellationRequested = false;
+            currentMonitoringSession.setStartTime(null);
+            currentMonitoringSession.setEndTime(null);
+
+            // Update the GUI
+            startCancelMonitoringPanel.setStartButtonEnabled(false);
+            startCancelMonitoringPanel.setCancelButtonEnabled(true);
+            startCancelMonitoringPanel.updateElapsedDisplay(0);
+            startCancelMonitoringPanel.updateMonitoringStatus("Starting physiological signal acquisition... Let's go!");
+            startCancelMonitoringPanel.updateFramesInformation("Target frames: " + DESIRED_FRAMES);
+
+            // Register the time at which the monitoring is started
+            // NOTE: we use LocalDateTime because the hospital must know when the patient's monitoring session took place.
+            //However, System.nanoTime() is more appropriate for calculating how much time has elapsed
+            currentMonitoringSession.setStartTime(LocalDateTime.now());
+            acquisitionStartTime = System.nanoTime();
+
+            // Start the actual monitoring
+            monitoringService.startMonitoring(BITALINO_MAC_ADDRESS, SAMPLING_FREQUENCY_HZ, channelsToAcquire, DESIRED_FRAMES);
+
+            // Update the monitoring state internally
+            currentMonitoringSession.setMonitoringState(MonitoringState.IN_PROGRESS_MONITORING);
+            startCancelMonitoringPanel.updateMonitoringStatus("Monitoring in progress...");
+
+            // We periodically check the acquisition thread
+            acquisitionPollTimer = new Timer(250, new ActionListener() {
+                @Override
+                public void actionPerformed(ActionEvent e) {
+                    pollAcquisitionProgress();
+                }
+            });
+            acquisitionPollTimer.start();
+        } catch (IllegalArgumentException | IllegalStateException ex){
+            stopAcquisitionPollTimer();
+            currentMonitoringSession.setMonitoringState(MonitoringState.FAILED_MONITORING);
+            currentMonitoringSession.setEndTime(LocalDateTime.now());
+            startCancelMonitoringPanel.setStartButtonEnabled(true);
+            startCancelMonitoringPanel.setCancelButtonEnabled(true);
+            startCancelMonitoringPanel.updateMonitoringStatus("Could not start monitoring");
+            JOptionPane.showMessageDialog(appFrame,
+                    "Could not start monitoring: " + ex.getMessage(),
+                    "Monitoring Error",
+                    JOptionPane.ERROR_MESSAGE);
+        }
+    }
+
+    /**
+     * Method that determines the BITalino channels corresponding to the physiological signals selected by the patient.
+     * @param signalMeasured physiological signals to be acquired
+     * @return array containing the selected BITalino channels
+     */
+    private int[] getChannelsToAcquire(SignalMeasured signalMeasured) {
+        if (signalMeasured == null) {
+            throw new IllegalArgumentException("The signal measured cannot be null");
+        }
+        switch (signalMeasured) {
+            case EMG:
+                int[] channelToAcquireEMG = new int[]{EMG_CHANNEL};
+                return channelToAcquireEMG;
+
+            case ECG:
+                int[] channelToAcquireECG = new int[]{ECG_CHANNEL};
+                return channelToAcquireECG;
+
+            case BOTH:
+                int[] channelToAcquireBOTH = new int[]{EMG_CHANNEL, ECG_CHANNEL};
+                return channelToAcquireBOTH;
+
+            default:
+                throw new IllegalArgumentException("At least one physiological signal must be selected");
+        }
+    }
+
+    /**
+     * This method periodically checks the acquisition thread and updates the GUI.
+     * Once the acquisition thread has terminated, determines whether the monitoring session was successful, failed or cancelled.
+     */
+    private void pollAcquisitionProgress() {
+        // Calculate elapsed time in seconds
+        int elapsedSeconds = (int) ((System.nanoTime() - acquisitionStartTime) / 1_000_000_000L);
+        startCancelMonitoringPanel.updateElapsedDisplay(elapsedSeconds);
+
+        // Acquisition is still running
+        if (monitoringService.isAcquisitionThreadAlive()) {
+            return;
+        }
+
+        // Acquisition thread has terminated
+        stopAcquisitionPollTimer();
+        currentMonitoringSession.setEndTime(LocalDateTime.now());
+
+        // Handle cancellation before attempting to retrieve the frames
+        if (isCancellationRequested) {
+            currentMonitoringSession.setMonitoringState(MonitoringState.CANCELLED_MONITORING);
+            currentRecordedFrames = null;
+            currentSignsAndSymptoms = null;
+            totalConfirmedBlocksCounter = 0;
+            isCancellationRequested = false; // restore value back to false
+            showPatientMainPanel();
+            return;
+        }
+
+        try {
+            // Retrieve the frames recorded by the acquisition task
+            List<Frame> recordedFrames = monitoringService.getRecordedFrames(); // throws IllegalStateException
+
+            // Verify that the recording is complete
+            if (recordedFrames.size() != DESIRED_FRAMES) {
+                throw new IllegalStateException(
+                        "Expected " + DESIRED_FRAMES + " frames but received " + recordedFrames.size());
+            }
+
+            // Preserve the complete recording locally. Therefore, if an exception occurs while communicating with the
+            //hospital server, the patient will not have to repeat the 10-minute acquisition
+            //However, closing the application would lose the locally-stored recording
+            currentRecordedFrames = recordedFrames;
+
+            // Update the monitoring session state
+            currentMonitoringSession.setMonitoringState(MonitoringState.PENDING_SUBMISSION);
+
+            // Update the GUI
+            startCancelMonitoringPanel.updateMonitoringStatus("Acquisition completed successfully");
+            startCancelMonitoringPanel.updateFramesInformation("Recorded frames: " + currentRecordedFrames.size());
+            startCancelMonitoringPanel.setStartButtonEnabled(false);
+            startCancelMonitoringPanel.setCancelButtonEnabled(false);
+
+            JOptionPane.showMessageDialog(appFrame,
+                    "Physiological signal acquisition completed successfully.\n" +
+                            "Your recording is ready to be submitted.",
+                    "Acquisition Completed",
+                    JOptionPane.INFORMATION_MESSAGE);
+
+            // TODO: Navigate to MonitoringSubmissionPanel
+            // showMonitoringSubmissionPanel();
+
+        } catch (IllegalStateException ex) {
+            currentMonitoringSession.setMonitoringState(MonitoringState.FAILED_MONITORING);
+            currentRecordedFrames = null;
+            startCancelMonitoringPanel.updateMonitoringStatus("Monitoring failed");
+            startCancelMonitoringPanel.updateFramesInformation("A complete recording could not be obtained.");
+
+            // Allow the patient to retry acquisition or cancel
+            startCancelMonitoringPanel.setStartButtonEnabled(true);
+            startCancelMonitoringPanel.setCancelButtonEnabled(true);
+
+            JOptionPane.showMessageDialog(appFrame,
+                    "Monitoring failed: " + ex.getMessage(),
+                    "Monitoring Error",
+                    JOptionPane.ERROR_MESSAGE);
+        }
+    }
+
+    /**
+     * Cancels the current monitoring workflow. If acquisition is running, requests its termination and waits asynchronously
+     * until the acquisition thread has finished.
+     */
+    @Override
+    public void cancelMonitoring() {
+        // Guard clauses
+        if (currentMonitoringSession == null) {
+            return;
+        }
+
+        // The patient has clicked Cancel button in StartCancelMonitoringPanel
+        MonitoringState currentState = currentMonitoringSession.getMonitoringState();
+        if(currentState == MonitoringState.PENDING_SUBMISSION || currentState == MonitoringState.COMPLETED_MONITORING){
+            return; // we don't allow the discarding of a pending submission (which is a finished monitoring) or a
+            // completed monitoring (which is the case in which the monitoring has been successfully acknowledged by the server)
+        }
+        // Prevent repeated cancellation requests
+        if (isCancellationRequested) {
+            return;
+        }
+
+        // Ask the patient to confirm the cancellation
+        int selectedOption = JOptionPane.showConfirmDialog(appFrame,
+                "Are you sure you want to cancel the monitoring session?\n" +
+                        "The questionnaire and any recorded signals will be discarded.",
+                "Cancel Monitoring",
+                JOptionPane.YES_NO_OPTION,
+                JOptionPane.WARNING_MESSAGE);
+        if (selectedOption != JOptionPane.YES_OPTION) {
+            return;
+        }
+
+        /// Cancellation DURING the monitoring
+        if (currentMonitoringSession.getMonitoringState() == MonitoringState.IN_PROGRESS_MONITORING) {
+            isCancellationRequested = true;
+            startCancelMonitoringPanel.setStartButtonEnabled(false);
+            startCancelMonitoringPanel.setCancelButtonEnabled(false);
+            startCancelMonitoringPanel.updateMonitoringStatus("Cancelling monitoring. Please wait...");
+
+            try {
+                if (monitoringService.isAcquisitionThreadAlive()) {
+                    monitoringService.stopMonitoring();
+                }
+
+            } catch (IllegalStateException ex) {
+                // The thread may have terminated between checking its status and requesting cancellation
+                if (monitoringService.isAcquisitionThreadAlive()) {
+                    isCancellationRequested = false;
+                    startCancelMonitoringPanel.setCancelButtonEnabled(true);
+                    startCancelMonitoringPanel.updateMonitoringStatus("Monitoring in progress...");
+                    JOptionPane.showMessageDialog(appFrame,
+                            "Could not cancel monitoring: " + ex.getMessage(),
+                            "Monitoring Error",
+                            JOptionPane.ERROR_MESSAGE);
+                }
+            }
+
+            // We don't stop the polling timer here. It must detect when the acquisition thread terminates.
+            return;
+        }
+
+        // Once the acquisition thread has terminated, we set the monitoring state to cancel and return to the patient dashboard
+        currentMonitoringSession.setMonitoringState(MonitoringState.CANCELLED_MONITORING);
+        currentRecordedFrames = null;
+        currentSignsAndSymptoms = null;
+        totalConfirmedBlocksCounter = 0;
+        stopAcquisitionPollTimer();
+        showPatientMainPanel(); // patient dashboard
+    }
+
+    /**
+     * This method stops the Swing timer responsible for periodically checking the acquisition thread.
+     * We use this method when the monitoring (acquisition) finishes, when the acquisition fails to start or when the patient
+     * cancels before aquisistion.
+     */
+    private void stopAcquisitionPollTimer() {
+        if (acquisitionPollTimer != null) {
+            acquisitionPollTimer.stop();
+            acquisitionPollTimer = null;
+        }
     }
 
     /**
@@ -1190,6 +1424,35 @@ public class PatientController implements PatientActions {
      */
     @Override
     public void showRegisterSignsAndSymptomsPanel(){
+        // Guard clauses
+        if (monitoringService.isAcquisitionThreadAlive()){ // we prevent replacing a monitoring in progress
+            JOptionPane.showMessageDialog(appFrame,
+                    "A monitoring session is already in progress.",
+                    "Monitoring Error",
+                    JOptionPane.WARNING_MESSAGE);
+            return;
+        }
+        if (currentMonitoringSession != null && currentMonitoringSession.getMonitoringState() == MonitoringState.PENDING_SUBMISSION) {
+            // we prevent overwriting a monitoring session that is in pending submission
+            JOptionPane.showMessageDialog(appFrame,
+                    "You have a monitoring session pending submission.",
+                    "Pending Monitoring Session",
+                    JOptionPane.WARNING_MESSAGE);
+            // TODO: showMonitoringSubmissionPanel(); // if there is a pending submission and tha patient clicks on
+            //Register Signs, Symptoms & Signals button, we redirect the patient to the corresponding submission panel rather than
+            //initiating another acquisition
+            return;
+        }
+
+
+        // Whenever the patient starts a completely new monitoring session from the dashboard, we discard the previous
+        // draft. Therefore:
+        // Initialize a new monitoring workflow
+        currentSignsAndSymptoms = null;
+        currentMonitoringSession = null;
+        currentRecordedFrames = null;
+        totalConfirmedBlocksCounter = 0;
+        isCancellationRequested = false;
         RegisterSignsAndSymptomsPanel registerSignsAndSymptomsPanel = new RegisterSignsAndSymptomsPanel(loggedInPatient, this); // this refers
         //to the current PatientController object. We can pass our controller as the argument because it implements the
         //PatientActions interface
@@ -1217,14 +1480,16 @@ public class PatientController implements PatientActions {
     }
 
     /**
-     * Displays the screen where the patient selects which signal(s) to monitor (ECG, EMG, or BOTH) after submitting the signs and symptoms questionnaire.
-     *
-     * @param questionnaire the submitted SignsAndSymptoms questionnaire associated with the patient's current flow.
+     * Displays the panel where the patient selects which physiological signal(s) to monitor (ECG, EMG, or BOTH).
      */
     @Override
-    public void showChooseSignalToMonitorPanel(SignsAndSymptoms questionnaire) {
-        ChooseSignalToMonitorPanel chooseSignalPanel = new ChooseSignalToMonitorPanel(this, questionnaire);
+    public void showChooseSignalToMonitorPanel() {
+        // Guard clause
+        if (currentSignsAndSymptoms == null) {
+            throw new IllegalStateException("The signs and symptoms questionnaire must be completed first");
+        }
 
+        ChooseSignalToMonitorPanel chooseSignalPanel = new ChooseSignalToMonitorPanel(this);
 
         if (appFrame != null) {
             appFrame.addCard(chooseSignalPanel, "CHOOSE_SIGNAL_TO_MONITOR");
@@ -1233,15 +1498,43 @@ public class PatientController implements PatientActions {
     }
 
     /**
-     * Method used to show the patient the panel where they can start or cancel the monitoring.
-     * @param signalMeasured SignalMeasured variable that contains the type of signal/s that will be measured.
-     * @param questionnaire SignsAndSymptoms object that contains the questionnaire the user filled.
+     * Method that displays the panel where the patient can start or cancel the physiological signal acquisition (monitoring).
+     * @param signalMeasured type of physiological signal/s to acquire.
      */
     @Override
-    public void showStartCancelMonitoringPanel(SignalMeasured signalMeasured, SignsAndSymptoms questionnaire){
-        StartCancelMonitoringPanel startCancelMonitoringPanel = new StartCancelMonitoringPanel(loggedInPatient, signalMeasured,
-                questionnaire, this, monitoringService, BITALINO_MAC_ADDRESS);
+    public void showStartCancelMonitoringPanel(SignalMeasured signalMeasured){
+        // Guard clauses
+        if (loggedInPatient == null) {
+            throw new IllegalStateException("No patient is currently logged in");
+        }
+        if (currentSignsAndSymptoms == null) {
+            throw new IllegalStateException("The questionnaire must be completed first");
+        }
+        if (signalMeasured == null || signalMeasured == SignalMeasured.NONE) {
+            throw new IllegalArgumentException("A valid physiological signal must be selected");
+        }
+        if (currentMonitoringSession != null && currentMonitoringSession.getMonitoringState() == MonitoringState.PENDING_SUBMISSION) {
+            // Prevent overwriting a recording pending submission
+            throw new IllegalStateException("A monitoring session is pending submission");
+        }
+        if (currentMonitoringSession != null && currentMonitoringSession.getMonitoringState() == MonitoringState.IN_PROGRESS_MONITORING) {
+            // Prevent replacing an ongoing monitoring session
+            throw new IllegalStateException("A monitoring session is already in progress");
+        }
 
+        // Create the monitoring session LOCALLY! Its initial state is PENDING_MONITORING, as established by its constructor
+        currentMonitoringSession = new MonitoringSession(loggedInPatient.getPatientID(), null); // null because
+        //the questionnaire has not been submitted yet, and thus introduced in the database which assigns the IDs
+        currentMonitoringSession.setSignalMeasured(signalMeasured);
+
+        // Initialize submission-related attributes
+        currentRecordedFrames = null;
+        totalConfirmedBlocksCounter = 0;
+
+        // Create the panel
+        startCancelMonitoringPanel = new StartCancelMonitoringPanel(this, signalMeasured, DESIRED_FRAMES);
+
+        // Display the panel
         if (appFrame != null) {
             appFrame.addCard(startCancelMonitoringPanel, "START_CANCEL_MONITORING_SESSION");
             appFrame.showScreen("START_CANCEL_MONITORING_SESSION");
