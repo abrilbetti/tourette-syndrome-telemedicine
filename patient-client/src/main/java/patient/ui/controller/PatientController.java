@@ -816,11 +816,12 @@ public class PatientController implements PatientActions {
     }
 
     /**
-     * Method that sends the completed signs and symptoms questionnaire to the hospital server and, when the server has
-     * saved it, redirects the patient to the signal selection panel.
-     * The questionnaire is sent BEFORE the recording, as the project guide says ("once the patient has submitted this
-     * information, the application will allow the patient to begin registering ... physiological parameters"). In this
-     * way the doctor receives the symptoms even if the BITalino recording cannot be done.
+     * Method that stores the completed patient's signs and symptoms questionnaire locally and redirects the patient to
+     * the signal acquisition selection panel.
+     * The questionnaire is NOT sent now: after the recording, the three things are sent together, in this order:
+     * questionnaire (SUBMIT_SIGNS_AND_SYMPTOMS) -> monitoring session (SUBMIT_MONITORING_SESSION, it needs the ID of the
+     * questionnaire) -> 60 blocks of frames (SUBMIT_MONITORING, they need the ID of the session).
+     * See submitMonitoringWorkflow().
      * @param signsAndSymptomsQuestionnaire completed questionnaire
      */
     @Override
@@ -837,33 +838,13 @@ public class PatientController implements PatientActions {
             throw new IllegalArgumentException("The questionnaire already has an assigned ID");
         }
 
-        // First, we check if there is an existent connection between the patient and the server
-        if(!ensureConnected()){
-            return;
-        }
+        //store the questionnaire locally
+        currentSignsAndSymptoms = signsAndSymptomsQuestionnaire;
 
-        try {
-            String jsonRequest = patientProtocol.toJsonSignsAndSymptoms(signsAndSymptomsQuestionnaire);
-            NetworkTask task = networkService.submitSingleMessage(jsonRequest);
-            whenTaskFinishes(task, response -> {
-                try {
-                    // The server saved the questionnaire and returns the ID that the database gave to it
-                    int signsAndSymptomsID = patientProtocol.fromJsonSignsAndSymptoms(response);
-                    signsAndSymptomsQuestionnaire.setSignsAndSymptomsID(signsAndSymptomsID);
-                    currentSignsAndSymptoms = signsAndSymptomsQuestionnaire;
+        //continue to the signal selection stage
+        showChooseSignalToMonitorPanel();
 
-                    // Continue to the signal selection stage
-                    showChooseSignalToMonitorPanel();
-                } catch (PatientProtocolException ex) {
-                    handleProtocolException(ex);
-                } catch (IllegalArgumentException | IllegalStateException ex) { // the server answered ERROR
-                    JOptionPane.showMessageDialog(appFrame, "Your questionnaire could not be sent: " + ex.getMessage(),
-                            "Signs and Symptoms Error", JOptionPane.ERROR_MESSAGE);
-                }
-            });
-        } catch (IllegalArgumentException | IllegalStateException ex) {
-            JOptionPane.showMessageDialog(appFrame, ex.getMessage(), "Signs and Symptoms Error", JOptionPane.ERROR_MESSAGE);
-        }
+        // NOTE: this method is very simple because the operation that performs is entirely local and synchronous (itis performed in the Swing thread)
     }
 
     /**
@@ -1019,9 +1000,6 @@ public class PatientController implements PatientActions {
             // Update the monitoring session state
             currentMonitoringSession.setMonitoringState(MonitoringState.PENDING_SUBMISSION);
 
-            // Update the GUI
-            showMonitoringSubmissionPanel();
-
             JOptionPane.showMessageDialog(appFrame,
                     "Physiological signal acquisition completed successfully.\n" +
                             "Your recording is ready to be submitted.",
@@ -1153,6 +1131,7 @@ public class PatientController implements PatientActions {
         currentRecordedFrames = null;
         totalConfirmedBlocksCounter = 0;
         isCancellationRequested = false;
+        isSubmissionInProgress = false;
         monitoringSubmissionPanel = null;
     }
 
@@ -1206,7 +1185,8 @@ public class PatientController implements PatientActions {
         monitoringSubmissionPanel = new MonitoringSubmissionPanel(currentMonitoringSession, currentRecordedFrames.size(),
                 SAMPLING_FREQUENCY_HZ, TOTAL_BLOCKS, this);
 
-        // Restore progress from previous submission attempts
+        // Show the blocks confirmed in the last attempt (a new attempt starts again from block 0, because the server
+        //deletes an unfinished recording)
         monitoringSubmissionPanel.updateSubmissionProgress(totalConfirmedBlocksCounter);
 
         // Display the panel
