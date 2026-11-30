@@ -172,6 +172,7 @@ public class MonitoringSubmissionPanel extends JPanel {
      */
     public void updateSubmissionStatus(String status) {
         statusLabel.setText(status);
+        statusLabel.setForeground(ACCENT_BLUE); // blue again, in case the previous attempt failed (orange)
     }
 
     /**

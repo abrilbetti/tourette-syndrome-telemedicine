@@ -196,12 +196,7 @@ public class MyDoctorPanel extends JPanel {
                 } else if (source == back) {
                     // Redirect to disconnect method
                     patientActions.showPatientMainPanel();
-                } else if (source == back) {
-                    // Redirect to disconnect method
-                    patientActions.showPatientMainPanel();
                 }
-            }
-        };
             }
         };
 

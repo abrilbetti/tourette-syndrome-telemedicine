@@ -60,8 +60,8 @@ class TlsClientSocketFactoryTest {
 
             assertEquals(request, reader.readLine(), "The JSON line must arrive unchanged through TLS");
             assertEquals("TLSv1.3", socket.getSession().getProtocol());
-            assertEquals(0, socket.getSoTimeout(), "After the handshake the socket must wait for answers without a limit");
-        }
+            assertEquals(TlsClientSocketFactory.ANSWER_TIMEOUT_MS, socket.getSoTimeout(),
+                    "After the handshake the socket waits at most 60 s for each answer of the server");        }
         server.join(TIMEOUT_MS);
     }
 

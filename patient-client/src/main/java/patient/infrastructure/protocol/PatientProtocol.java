@@ -521,6 +521,25 @@ public class PatientProtocol {
     }
 
     /**
+     * Reads the explanation ("info") of a server response, for example the reason why a monitoring block was rejected.
+     * fromJsonMonitoring() only returns the index of the rejected block, so the controller uses this method to show the
+     * reason to the patient.
+     * @param json JSON-format string containing the server's response
+     * @return the text of the "info" field, or a general message if the response has no "info"
+     */
+    public String readInfo(String json){
+        try{
+            JsonObject response = gson.fromJson(json, JsonObject.class);
+            if(response != null && response.has("info") && response.get("info").isJsonPrimitive()){
+                return response.get("info").getAsString();
+            }
+        } catch (JsonSyntaxException e) {
+            // not valid JSON: we return the general message below
+        }
+        return "the hospital server did not accept the data";
+    }
+
+    /**
      * Converts to JSON a new monitoring session whose physiological acquisition has been successfully completed but which
      * has not yet been inserted into the database.
      * @param monitoringSession monitoring session to be submitted

@@ -23,7 +23,9 @@ public class NetworkTask implements Runnable{
     private volatile boolean isFinished = false; // indicates that the background operation has finished, whether it was
     //successfully or unsuccessfully. It is visible (volatile) for the rest of the threads (only the Swing thread in our application)
     private final boolean isSubmitMonitoringRequested;
-    private int confirmedBlocksCounter = 0; // TODO SEE IF WE CAN USE THIS IN PATIENT CONTROLLER TO INDICATE THE AMOUNT OF BLOCKS SUCCESSFULLY SENT
+
+    private volatile int confirmedBlocksCounter = 0; // number of monitoring blocks confirmed (OK) by the server. It is
+    //volatile because the background thread writes it and the Swing thread reads it to show the progress bar
     private String rawResponseFromServer; // stores the JSON response from the server
     private Exception error; // stores any exception occurring during communication
 
@@ -109,6 +111,13 @@ public class NetworkTask implements Runnable{
             throw new IllegalStateException("The network operation failed", error);
         }
         return rawResponseFromServer;
+    }
+
+    /**
+     * @return number of monitoring blocks that the server has confirmed with OK until now (used for the progress bar)
+     */
+    public int getConfirmedBlocksCounter() {
+        return confirmedBlocksCounter;
     }
 
     public Exception getError() {

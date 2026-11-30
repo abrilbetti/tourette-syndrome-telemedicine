@@ -103,7 +103,7 @@ public class MonitoringService {
         // Check whether an error occurred during acquisition
         Throwable error = acquisitionTask.getAcquisitionError();
         if(error !=null){
-            throw new IllegalStateException("An error occurred during the acquisition: ", error);
+            throw new IllegalStateException("An error occurred during the acquisition: " + error.getMessage(), error);
         }
 
         return acquisitionTask.getRecordedFrames();

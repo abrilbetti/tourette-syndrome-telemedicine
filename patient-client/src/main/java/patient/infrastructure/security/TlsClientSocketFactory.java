@@ -43,6 +43,15 @@ public final class TlsClientSocketFactory {
     /** Maximum time to open the TCP connection and to finish the TLS handshake. */
     public static final int DEFAULT_TIMEOUT_MS = 5000;
 
+
+    /**
+     * Maximum time to wait for the answer of the server after a request. The server answers in milliseconds, so 60 s
+     * only passes when the network or the server has a problem (for example, the Wi-Fi is lost while a recording is
+     * being sent). Then receiveTextMessage() throws SocketTimeoutException, the NetworkTask closes the connection and
+     * the patient can try again, instead of waiting forever.
+     */
+    public static final int ANSWER_TIMEOUT_MS = 60000;
+
     // NOTE: the trust file only contains the PUBLIC certificate of the server, so its password is not a secret:
     // it only lets Java check that the file was not modified.
     private static final String DEFAULT_PASSWORD = "TicTrackTLS2026";
@@ -114,7 +123,7 @@ public final class TlsClientSocketFactory {
             socket.connect(new InetSocketAddress(host, port), timeoutMs); // 1. TCP connection
             socket.setSoTimeout(timeoutMs);  // the handshake cannot wait forever
             socket.startHandshake();         // 2. TLS handshake: certificate check+ key agreement
-            socket.setSoTimeout(0);          // 3. after the handshake, wait for answers as long as needed, like a normal Socket
+            socket.setSoTimeout(ANSWER_TIMEOUT_MS); // 3. after the handshake, wait for each answer at most 60 s
             return socket;
 
         } catch (SSLHandshakeException e) {

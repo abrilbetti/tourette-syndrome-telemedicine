@@ -40,6 +40,8 @@ public interface PatientActions {
 
     void cancelMonitoring(); // cancels the current monitoring workflow
 
+    void submitMonitoringWorkflow(); // sends questionnaire -> monitoring session -> 60 blocks of frames to the hospital
+
     void retrieveMedicalReports(); // should this method receive a patientID as parameter?
 
     void exportSessionsAsPDF(List<MonitoringSession> sessionsToBeExportedAsPDF, List<SignsAndSymptoms> questionnaires); // Method that exports provided sessions to PDF
@@ -73,4 +75,6 @@ public interface PatientActions {
     void showChooseSignalToMonitorPanel();
 
     void showStartCancelMonitoringPanel(SignalMeasured signalMeasured);
+
+    void showMonitoringSubmissionPanel();
 }

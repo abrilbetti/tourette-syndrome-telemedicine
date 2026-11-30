@@ -179,6 +179,7 @@ public class PatientController implements PatientActions {
         }
         loggedInPatient = null;
         patientMainPanel = null;
+        isSubmissionInProgress = false; // if a recording was being sent, the sending has stopped (it is kept)
         String message = "The connection with the hospital server was lost.\nPlease log in again.";
         if(hasRecordingWaitingToBeSent()){
             message += "\n\nYour recording has been kept: you can send it after logging in.";
@@ -1215,39 +1216,73 @@ public class PatientController implements PatientActions {
         }
     }
     /**
-     * Sends the finished recording to the hospital in two steps:
-     * 1. SUBMIT_MONITORING_SESSION: the session data (questionnaire ID, signal, start and end time). The server answers
-     *    with the ID of the session. This step is skipped if the session already has an ID (a previous attempt).
-     * 2. SUBMIT_MONITORING: the 60 blocks of 1000 frames, one by one. The server answers OK or ERROR to every block.
-     * If something fails, the recording is kept and the patient can press the button again. The blocks are always
-     * sent again from block 0, because the server deletes an unfinished recording.
+     * Sends everything to the hospital after a successful recording ("Submit Monitoring" button), in 3 steps:
+     * 1. SUBMIT_SIGNS_AND_SYMPTOMS: the questionnaire. The server answers with its ID.
+     * 2. SUBMIT_MONITORING_SESSION: the session (questionnaire ID, signal, start and end time). The server answers with
+     *    the ID of the session.
+     * 3. SUBMIT_MONITORING: the 60 blocks of 1000 frames, one by one. The server answers OK or ERROR to every block.
+     * The order is forced by the database: the session needs the ID of the questionnaire and the blocks need the ID of
+     * the session. If a step fails, the recording is kept and "Retry Submission" continues from the step that failed
+     * (a step that already has its ID is not sent again). The blocks always start again from block 0, because the
+     * server deletes an unfinished recording.
      */
     @Override
-    public void submitMonitoring(){
+    public void submitMonitoringWorkflow(){
         // Guard clauses
-        if(!hasRecordingWaitingToBeSent() || monitoringSubmissionPanel == null){
+        if(!hasRecordingWaitingToBeSent() || monitoringSubmissionPanel == null || currentSignsAndSymptoms == null){
             return;
         }
-        if(networkService.isNetworkThreadAlive()){ // the recording is already being sent
+        if(isSubmissionInProgress || networkService.isNetworkThreadAlive()){ // it is already being sent
             return;
         }
         // First, we check if there is an existent connection between the patient and the server
         if(!ensureConnected()){
             return;
         }
-        monitoringSubmissionPanel.setSending(true);
-        if(currentMonitoringSession.getMonitoringSessionID() == null){
-            submitMonitoringSession(); // step 1 (and then step 2)
+        isSubmissionInProgress = true;
+        monitoringSubmissionPanel.setSubmissionInProgress(true);
+
+        if(currentSignsAndSymptoms.getSignsAndSymptomsID() == null){
+            submitSignsAndSymptoms(); // step 1 (then 2 and 3)
+        } else if(currentMonitoringSession.getMonitoringSessionID() == null){
+            submitMonitoringSession(); // step 2 (then 3): the questionnaire was sent in a previous attempt
         } else{
-            submitSignalBlocks(); // step 2 only: the server already has the session
+            submitSignalBlocks(); // step 3: the questionnaire and the session were sent in a previous attempt
         }
     }
 
     /**
-     * Step 1 of the submission: sends the monitoring session and stores the ID that the database gives to it.
+     * Step 1 of the submission: sends the questionnaire. Its ID is stored in the questionnaire AND in the monitoring
+     * session (the session needs it in step 2).
+     */
+    private void submitSignsAndSymptoms(){
+        monitoringSubmissionPanel.updateSubmissionStatus("Sending your signs and symptoms questionnaire...");
+        try {
+            String jsonRequest = patientProtocol.toJsonSignsAndSymptoms(currentSignsAndSymptoms);
+            NetworkTask task = networkService.submitSingleMessage(jsonRequest);
+            whenTaskFinishes(task, response -> {
+                try {
+                    int signsAndSymptomsID = patientProtocol.fromJsonSignsAndSymptoms(response);
+                    currentSignsAndSymptoms.setSignsAndSymptomsID(signsAndSymptomsID);
+                    currentMonitoringSession.setSignsAndSymptomsID(signsAndSymptomsID);
+                    submitMonitoringSession(); // step 2
+                } catch (PatientProtocolException ex) {
+                    handleProtocolException(ex);
+                    submissionFailed("The answer of the server was not valid.");
+                } catch (IllegalArgumentException | IllegalStateException ex) { // the server answered ERROR
+                    submissionFailed("The hospital did not accept the questionnaire: " + ex.getMessage());
+                }
+            });
+        } catch (IllegalArgumentException | IllegalStateException ex) {
+            submissionFailed(ex.getMessage());
+        }
+    }
+
+    /**
+     * Step 2 of the submission: sends the monitoring session and stores the ID that the database gives to it.
      */
     private void submitMonitoringSession(){
-        monitoringSubmissionPanel.showStatus("Sending the data of the session...", false);
+        monitoringSubmissionPanel.updateSubmissionStatus("Sending the data of the monitoring session...");
         try {
             String jsonRequest = patientProtocol.toJsonMonitoringSession(currentMonitoringSession);
             NetworkTask task = networkService.submitSingleMessage(jsonRequest);
@@ -1255,7 +1290,7 @@ public class PatientController implements PatientActions {
                 try {
                     int monitoringSessionID = patientProtocol.fromJsonMonitoringSession(response);
                     currentMonitoringSession.setMonitoringSessionID(monitoringSessionID);
-                    submitSignalBlocks(); // step 2
+                    submitSignalBlocks(); // step 3
                 } catch (PatientProtocolException ex) {
                     handleProtocolException(ex);
                     submissionFailed("The answer of the server was not valid.");
@@ -1269,7 +1304,7 @@ public class PatientController implements PatientActions {
     }
 
     /**
-     * Step 2 of the submission: sends the 60 blocks in a background thread (NetworkTask) and shows the progress.
+     * Step 3 of the submission: sends the 60 blocks in a background thread (NetworkTask) and shows the progress.
      */
     private void submitSignalBlocks(){
         try {
@@ -1279,8 +1314,8 @@ public class PatientController implements PatientActions {
             NetworkTask task = networkService.submitMonitoring(blocks);
 
             totalConfirmedBlocksCounter = 0;
-            monitoringSubmissionPanel.showProgress(0);
-            monitoringSubmissionPanel.showStatus("Sending the recording...", false);
+            monitoringSubmissionPanel.updateSubmissionProgress(0);
+            monitoringSubmissionPanel.updateSubmissionStatus("Sending the physiological signals...");
 
             // We check the background thread every 100 ms to update the progress bar
             submissionPollTimer = new Timer(100, new ActionListener() {
@@ -1288,7 +1323,7 @@ public class PatientController implements PatientActions {
                 public void actionPerformed(ActionEvent e) {
                     totalConfirmedBlocksCounter = task.getConfirmedBlocksCounter();
                     if (monitoringSubmissionPanel != null) {
-                        monitoringSubmissionPanel.showProgress(totalConfirmedBlocksCounter);
+                        monitoringSubmissionPanel.updateSubmissionProgress(totalConfirmedBlocksCounter);
                     }
                     if (!task.isFinished()) {
                         return;
@@ -1315,46 +1350,31 @@ public class PatientController implements PatientActions {
     }
 
     /**
-     * The server confirmed the 60 blocks: the recording is saved in the hospital and the doctor can see it.
+     * The server confirmed the 60 blocks: the questionnaire, the session and the signals are saved in the hospital.
      */
     private void submissionCompleted(){
         currentMonitoringSession.setMonitoringState(MonitoringState.COMPLETED_MONITORING);
+        if (monitoringSubmissionPanel != null) {
+            monitoringSubmissionPanel.showSubmissionSuccess(); // the panel stays, with "Back to Dashboard" enabled
+        }
         JOptionPane.showMessageDialog(appFrame,
-                "Your recording has been sent to the hospital successfully.\nYour doctor can now review it.",
-                "Recording Sent", JOptionPane.INFORMATION_MESSAGE);
+                "Your questionnaire and your recording have been sent to the hospital successfully.\n" +
+                        "Your doctor can now review them.",
+                "Monitoring Submitted", JOptionPane.INFORMATION_MESSAGE);
         resetMonitoringWorkflow(); // frees the memory of the 60,000 frames
-        showPatientMainPanel();
     }
 
     /**
-     * The submission failed, but the recording is kept: the patient can try again or discard it.
+     * The submission failed, but the recording is kept: the patient can press "Retry Submission".
      * @param reason explanation for the patient
      */
     private void submissionFailed(String reason){
+        isSubmissionInProgress = false;
         if(monitoringSubmissionPanel != null){
-            monitoringSubmissionPanel.setSending(false);
-            monitoringSubmissionPanel.showStatus("Not sent: " + reason, true);
+            monitoringSubmissionPanel.showSubmissionFailure("Not sent: " + reason);
         }
         JOptionPane.showMessageDialog(appFrame, reason + "\n\nYour recording has been kept. You can try again.",
-                "Recording Not Sent", JOptionPane.ERROR_MESSAGE);
-    }
-
-    /**
-     * Deletes the finished recording without sending it, after a confirmation of the patient.
-     */
-    @Override
-    public void discardPendingRecording(){
-        if(networkService.isNetworkThreadAlive()){ // it is being sent at this moment
-            return;
-        }
-        int option = JOptionPane.showConfirmDialog(appFrame,
-                "Do you want to delete this recording without sending it?\nYou would have to record it again.",
-                "Discard Recording", JOptionPane.YES_NO_OPTION, JOptionPane.WARNING_MESSAGE);
-        if(option != JOptionPane.YES_OPTION){
-            return;
-        }
-        resetMonitoringWorkflow();
-        showPatientMainPanel();
+                "Monitoring Not Submitted", JOptionPane.ERROR_MESSAGE);
     }
 
     /**
@@ -1726,8 +1746,9 @@ public class PatientController implements PatientActions {
         if (loggedInPatient == null) {
             throw new IllegalStateException("No patient is currently logged in");
         }
-        if (currentSignsAndSymptoms == null || currentSignsAndSymptoms.getSignsAndSymptomsID() == null) {
-            throw new IllegalStateException("The questionnaire must be completed and sent first");
+
+        if (currentSignsAndSymptoms == null) {
+            throw new IllegalStateException("The questionnaire must be completed first");
         }
         if (signalMeasured == null || signalMeasured == SignalMeasured.NONE) {
             throw new IllegalArgumentException("A valid physiological signal must be selected");
@@ -1742,9 +1763,9 @@ public class PatientController implements PatientActions {
         }
 
         // Create the monitoring session LOCALLY! Its initial state is PENDING_MONITORING, as established by its constructor
-        currentMonitoringSession = new MonitoringSession(loggedInPatient.getPatientID(),
-                currentSignsAndSymptoms.getSignsAndSymptomsID()); // the questionnaire was already saved by the server,
-        //so we know its ID. The session itself gets its ID later, when it is sent (SUBMIT_MONITORING_SESSION)
+        currentMonitoringSession = new MonitoringSession(loggedInPatient.getPatientID(), null); // null because the
+        //questionnaire has not been sent yet: it gets its ID in step 1 of submitMonitoringWorkflow(), and the session
+        //gets its own ID in step 2
 
         currentMonitoringSession.setSignalMeasured(signalMeasured);
 
