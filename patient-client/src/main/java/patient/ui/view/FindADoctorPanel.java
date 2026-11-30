@@ -181,14 +181,11 @@ public class FindADoctorPanel extends JPanel {
 
                 if (source == chooseDoctor) {
                     if(selectedDoctorID != -1){
+                        // The controller sends CHOOSE_DOCTOR in the background and, when the server answers, shows the
+                        //result and the dashboard (the panel must not say "success" before the server confirms it)
                         patientActions.assignDoctorToPatient(selectedDoctorID);
-                        JOptionPane.showMessageDialog(
-                                FindADoctorPanel.this,
-                                "Doctor assigned successfully!",
-                                "Success",
-                                JOptionPane.INFORMATION_MESSAGE
-                        );
-                        patientActions.showPatientMainPanel();
+
+
                     } else{
                         // If the patient has not chosen any doctor and tries to click "Save doctor", a warning message pops up
                         JOptionPane.showMessageDialog(

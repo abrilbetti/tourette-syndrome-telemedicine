@@ -50,6 +50,8 @@ class HospitalServerTest {
     private Path recordingsFolder;
     private ConnectionManagerJDBC database;
     private HospitalServer server;
+    private int testDoctorID; // approved doctor that the test patients choose before sending data
+
 
     @BeforeEach
     void startServer() throws Exception {
@@ -66,6 +68,14 @@ class HospitalServerTest {
         server = new HospitalServer(0, () -> new ServerController(serverProtocol, authenticationService,
                 clinicalService, storageService));
         server.start();
+
+        //a patient must choose a doctor before sending questionnaires and recordings
+        try (TestClient doctor = new TestClient()) {
+            JsonObject registration = doctor.request(ServerProtocol.DOCTOR_REGISTRATION, newDoctor("dr.test"));
+            assertEquals("OK", registration.get("status").getAsString(), registration.toString());
+            testDoctorID = registration.getAsJsonObject("data").get("doctorID").getAsInt();
+        }
+        assertTrue(database.getDoctorManager().updateAccountStatusOfDoctor(testDoctorID)); // what the administrator does
     }
 
     @AfterEach
@@ -110,6 +120,58 @@ class HospitalServerTest {
 
             JsonObject again = client.request(ServerProtocol.USER_REGISTRATION, newUser("ana.garcia"));
             assertEquals("ERROR", again.get("status").getAsString());
+        }
+    }
+
+    @Test
+    void unfinishedRegistrationDoesNotBlockTheUsername() throws Exception {
+        // Step 1 only, and then the patient closes the application
+        try (TestClient client = new TestClient()) {
+            JsonObject registration = client.request(ServerProtocol.USER_REGISTRATION, newUser("lola"));
+            assertEquals("OK", registration.get("status").getAsString(), registration.toString());
+        }
+        waitUntil(() -> server.getConnectedClientCount() == 0);
+        Thread.sleep(200);
+
+        try (TestClient client = new TestClient()) {
+            assertEquals("OK", client.request(ServerProtocol.USER_REGISTRATION, newUser("lola")).get("status").getAsString(),
+                    "The account of the unfinished registration must have been deleted when the connection closed");
+            // The patient goes back from step 2 and does step 1 again on the same connection
+            assertEquals("OK", client.request(ServerProtocol.USER_REGISTRATION, newUser("lola")).get("status").getAsString(),
+                    "Doing step 1 again must not block the username");
+            registerAndLogin(client, "ana.garcia"); // a finished registration
+        }
+        waitUntil(() -> server.getConnectedClientCount() == 0);
+        Thread.sleep(200);
+
+        try (TestClient client = new TestClient()) {
+            JsonObject login = client.request(ServerProtocol.LOGIN, credentials("ana.garcia"));
+            assertEquals("OK", login.get("status").getAsString(), "A finished registration is never deleted");
+        }
+    }
+
+    @Test
+    void questionnairesAndRecordingsNeedAChosenDoctor() throws Exception {
+        try (TestClient client = new TestClient()) {
+            int patientID = registerAndLogin(client, "ana.garcia"); // a new patient has no doctor yet
+            JsonObject questionnaire = new JsonObject();
+            questionnaire.addProperty("patientID", patientID);
+            questionnaire.addProperty("hasMotorTics", true);
+            questionnaire.addProperty("hasVocalTics", false);
+            questionnaire.addProperty("ticSeverityLevel", 4);
+            questionnaire.addProperty("hasMuscleTension", true);
+            questionnaire.addProperty("hasPremonitoryUrge", true);
+            questionnaire.addProperty("stressLevel", 3);
+            questionnaire.addProperty("fatigueLevel", 2);
+            questionnaire.addProperty("dailyLifeInterferenceLevel", 5);
+
+            JsonObject withoutDoctor = client.request(ServerProtocol.SUBMIT_SIGNS_AND_SYMPTOMS, questionnaire);
+            assertEquals("ERROR", withoutDoctor.get("status").getAsString());
+            assertTrue(withoutDoctor.get("info").getAsString().contains("choose your doctor"), withoutDoctor.toString());
+
+            chooseTheTestDoctor(client, patientID);
+            JsonObject withDoctor = client.request(ServerProtocol.SUBMIT_SIGNS_AND_SYMPTOMS, questionnaire);
+            assertEquals("OK", withDoctor.get("status").getAsString(), withDoctor.toString());
         }
     }
 
@@ -330,6 +392,7 @@ class HospitalServerTest {
     }
 
     private int createSession(TestClient client, int patientID, String signal) throws IOException {
+        chooseTheTestDoctor(client, patientID);
         JsonObject questionnaire = new JsonObject();
         questionnaire.addProperty("patientID", patientID);
         questionnaire.addProperty("hasMotorTics", true);
@@ -353,6 +416,24 @@ class HospitalServerTest {
         JsonObject sessionResponse = client.request(ServerProtocol.SUBMIT_MONITORING_SESSION, session);
         assertEquals("OK", sessionResponse.get("status").getAsString(), sessionResponse.toString());
         return sessionResponse.getAsJsonObject("data").get("monitoringSessionID").getAsInt();
+    }
+
+    private void chooseTheTestDoctor(TestClient client, int patientID) throws IOException {
+        JsonObject choice = new JsonObject();
+        choice.addProperty("patientID", patientID);
+        choice.addProperty("doctorID", testDoctorID);
+        JsonObject response = client.request(ServerProtocol.CHOOSE_DOCTOR, choice);
+        assertEquals("OK", response.get("status").getAsString(), response.toString());
+    }
+
+    private static JsonObject newDoctor(String username) {
+        JsonObject doctor = credentials(username);
+        doctor.addProperty("name", "Laura");
+        doctor.addProperty("surname", "Perez");
+        doctor.addProperty("email", username + "@hospital.com");
+        doctor.addProperty("doctorSpecialty", "NEUROLOGY");
+        doctor.addProperty("gender", "FEMALE");
+        return doctor;
     }
 
     /** One block of 1000 frames of one channel; the value of sample n is n % 1024 */

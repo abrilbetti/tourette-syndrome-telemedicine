@@ -94,6 +94,25 @@ public class AuthenticationService {
     }
 
     /**
+     * Method that deletes an account whose registration was never finished: USER_REGISTRATION (step 1) created it,
+     * but CLIENT_REGISTRATION (step 2) never arrived, for example because the patient closed the application in the
+     * middle. Without this, the username would stay blocked ("Username already used") and the login would always say
+     * that the registration is not complete. Accounts that already have patient data are never deleted.
+     * @param userID ID of the account created in step 1.
+     * @return true if the account was deleted.
+     */
+    public boolean cancelUnfinishedRegistration(int userID){
+        try {
+            if (patientManager.getPatientByUserId(userID) != null) {
+                return false; // the registration was finished: nothing to delete
+            }
+            return userManager.deleteUser(userID);
+        } catch(StorageException e){
+            throw new IllegalStateException("Error cancelling the unfinished registration ", e);
+        }
+    }
+
+    /**
      * Method that logs in  patient. It receives a username and a password by parameter and calls the respective methods of
      * UserManager and PatientManager to retrieve the Patient object associated to the given credentials.
      * @param username String that contains the username of the patient

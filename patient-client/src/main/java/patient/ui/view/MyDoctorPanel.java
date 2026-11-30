@@ -17,11 +17,6 @@ public class MyDoctorPanel extends JPanel {
     // Buttons
     private JButton changeDoctor;
     private JButton back;
-    private JButton sendMessage;
-
-    // Text fields for the "Contact My Doctor" panel
-    private JTextField subjectField;
-    private JTextArea messageTextArea;
 
     private PatientActions patientActions;
     private Doctor assignedDoctor;
@@ -128,72 +123,36 @@ public class MyDoctorPanel extends JPanel {
         leftPanel.add(detailsCard, BorderLayout.CENTER);
         splitWorkspace.add(leftPanel);
 
-        // We set the right side
+        // We set the right side: what the doctor does with the data of the patient.
+        // NOTE: there is no chat with the doctor in TicTrack (the server has no messages), so we show the email address
+        //of the doctor instead of a message form that would not send anything
         JPanel rightPanel = new JPanel(new BorderLayout(0, 10));
         rightPanel.setBackground(Color.WHITE);
 
-        JLabel contactTitle = new JLabel("Contact Dr. " + assignedDoctor.getName() + " " + assignedDoctor.getSurname());
-        contactTitle.setFont(new Font("Arial", Font.BOLD, 14));
-        contactTitle.setForeground(PRIMARY_BLUE);
-        rightPanel.add(contactTitle, BorderLayout.NORTH);
+        JLabel followUpTitle = new JLabel("How your doctor follows you");
+        followUpTitle.setFont(new Font("Arial", Font.BOLD, 14));
+        followUpTitle.setForeground(PRIMARY_BLUE);
+        rightPanel.add(followUpTitle, BorderLayout.NORTH);
 
-        JPanel formCard = new JPanel();
-        formCard.setLayout(new BoxLayout(formCard, BoxLayout.Y_AXIS));
-        formCard.setBackground(Color.WHITE);
-        formCard.setBorder(BorderFactory.createCompoundBorder(BorderFactory.createLineBorder(new Color(200, 225, 230)),
+        String doctorName = (assignedDoctor != null) ? "Dr. " + assignedDoctor.getSurname() : "Your doctor";
+        String doctorEmail = (assignedDoctor != null) ? assignedDoctor.getEmail() : "-";
+        JLabel followUpText = new JLabel("<html>"
+                + "<p>" + doctorName + " receives the signs and symptoms questionnaires and the ECG/EMG recordings "
+                + "that you send from TicTrack.</p><br>"
+                + "<p>Your doctor reviews them and writes comments in your clinical record at the hospital.</p><br>"
+                + "<p>If you need to contact your doctor, please write to:<br><b>" + doctorEmail + "</b></p>"
+                + "</html>");
+        followUpText.setFont(new Font("Arial", Font.PLAIN, 13));
+        followUpText.setForeground(PRIMARY_BLUE);
+        followUpText.setVerticalAlignment(SwingConstants.TOP);
+
+        JPanel followUpCard = new JPanel(new BorderLayout());
+        followUpCard.setBackground(Color.WHITE);
+        followUpCard.setBorder(BorderFactory.createCompoundBorder(BorderFactory.createLineBorder(new Color(200, 225, 230)),
                 BorderFactory.createEmptyBorder(15, 15, 15, 15)));
+        followUpCard.add(followUpText, BorderLayout.CENTER);
+        rightPanel.add(followUpCard, BorderLayout.CENTER);
 
-
-        // Subject of message Input
-        JLabel subjectLabel = new JLabel("Subject: ");
-        subjectLabel.setFont(new Font("Arial", Font.BOLD, 12));
-        subjectLabel.setForeground(PRIMARY_BLUE);
-        formCard.add(subjectLabel);
-        formCard.add(Box.createVerticalStrut(4));
-
-        subjectField = new JTextField();
-        subjectField.setFont(new Font("Arial", Font.PLAIN, 12));
-        subjectField.setMaximumSize(new Dimension(Integer.MAX_VALUE, 30));
-        subjectField.setBorder(BorderFactory.createCompoundBorder(BorderFactory.createLineBorder(new Color(200, 205, 210)),
-                BorderFactory.createEmptyBorder(4, 6, 4, 6)));
-        formCard.add(subjectField);
-        formCard.add(Box.createVerticalStrut(10));
-
-
-        // Message Input
-        JLabel messageLabel = new JLabel("Message: ");
-        messageLabel.setFont(new Font("Arial", Font.BOLD, 12));
-        messageLabel.setForeground(PRIMARY_BLUE);
-        formCard.add(messageLabel);
-        formCard.add(Box.createVerticalStrut(4));
-
-        messageTextArea = new JTextArea();
-        messageTextArea.setFont(new Font("Arial", Font.PLAIN, 12));
-        messageTextArea.setLineWrap(true);
-        messageTextArea.setWrapStyleWord(true);
-
-        JScrollPane messageScrollPane = new JScrollPane(messageTextArea);
-        messageScrollPane.setBorder(BorderFactory.createLineBorder(new Color(200, 205, 210)));
-        formCard.add(messageScrollPane);
-        formCard.add(Box.createVerticalStrut(12));
-
-
-        // Send button within the contact panel
-        sendMessage = new JButton("Send");
-        sendMessage.setFont(new Font("Arial", Font.BOLD, 13));
-        sendMessage.setForeground(Color.WHITE);
-        sendMessage.setBackground(ACCENT_BLUE);
-        sendMessage.setFocusPainted(false);
-        sendMessage.setOpaque(true);
-        sendMessage.setBorderPainted(false);
-        sendMessage.setAlignmentX(Component.RIGHT_ALIGNMENT);
-
-        JPanel sendButtonWrapper = new JPanel(new FlowLayout(FlowLayout.RIGHT, 0, 0));
-        sendButtonWrapper.setBackground(Color.WHITE);
-        sendButtonWrapper.add(sendMessage);
-        formCard.add(sendButtonWrapper);
-
-        rightPanel.add(formCard, BorderLayout.CENTER);
         splitWorkspace.add(rightPanel);
 
         card.add(splitWorkspace, BorderLayout.CENTER);
@@ -237,37 +196,16 @@ public class MyDoctorPanel extends JPanel {
                 } else if (source == back) {
                     // Redirect to disconnect method
                     patientActions.showPatientMainPanel();
-                } else if (source == sendMessage) {
-                    String subject = subjectField.getText().trim();
-                    String message = messageTextArea.getText().trim();
-
-                    if (subject.isEmpty() || message.isEmpty()) {
-                        JOptionPane.showMessageDialog(
-                                MyDoctorPanel.this,
-                                "Please fill in both the subject and message fields.",
-                                "Missing Fields",
-                                JOptionPane.WARNING_MESSAGE
-                        );
-                    } else {
-                        // TODO: Send message to doctor through the server
-                        JOptionPane.showMessageDialog(
-                                MyDoctorPanel.this,
-                                "Your message has been sent successfully to Dr. " + (assignedDoctor != null ? assignedDoctor.getName() : "Doctor") + "!",
-                                "Message Sent",
-                                JOptionPane.INFORMATION_MESSAGE
-                        );
-                        // Clear fields after sending
-                        subjectField.setText("");
-                        messageTextArea.setText("");
-
-                        patientActions.showPatientMainPanel();
-                    }
+                } else if (source == back) {
+                    // Redirect to disconnect method
+                    patientActions.showPatientMainPanel();
                 }
+            }
+        };
             }
         };
 
         back.addActionListener(listener);
         changeDoctor.addActionListener(listener);
-        sendMessage.addActionListener(listener);
     }
 }

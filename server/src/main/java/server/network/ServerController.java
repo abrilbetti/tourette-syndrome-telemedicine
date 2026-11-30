@@ -52,6 +52,8 @@ import java.util.Set;
  *     logging in.</li>
  *     <li>The other patient actions need a LOGIN, and a patient can only send or read his/her own data (the
  *     patientID of the request must be the logged-in patient).</li>
+ *     <li>SUBMIT_SIGNS_AND_SYMPTOMS and SUBMIT_MONITORING_SESSION also need a chosen doctor (CHOOSE_DOCTOR), so that
+ *     every questionnaire and recording has a doctor who can review it.</li>
  *     <li>The other doctor actions need a DOCTOR_LOGIN (only doctors approved by the administrator can log in), and a
  *     doctor can only read and comment on the data of the patients that chose him/her as their doctor.</li>
  * </ul>
@@ -138,6 +140,7 @@ public class ServerController {
             }
         }
         recordingsStartedHere.clear();
+        cancelUnfinishedRegistration(); // step 1 done but step 2 never arrived: the username must not stay blocked
         loggedInPatientID = null;
         loggedInDoctorID = null;
     }
@@ -188,6 +191,8 @@ public class ServerController {
     /** Step 1 of the registration: creates the account (username + hashed password) and returns its userID */
     private String handleUserRegistration(JsonObject data) throws ServerProtocolException, InvalidInputException {
         User user = serverProtocol.parseUserRegistration(data);
+        // The patient went back from step 2 and did step 1 again: the previous unfinished account is replaced
+        cancelUnfinishedRegistration();
         int userID = authenticationService.RegisterUser(user); // IllegalArgumentException if the username is used
         registeredUserID = userID; // only this connection can now complete the registration of this account
         ServerLog.info(clientName + ": USER_REGISTRATION OK (new user " + userID + ")");
@@ -225,6 +230,7 @@ public class ServerController {
         requireLoggedIn();
         SignsAndSymptoms questionnaire = serverProtocol.parseSignsAndSymptoms(data);
         requireOwnData(questionnaire.getPatientID());
+        requireChosenDoctor(questionnaire.getPatientID());
         int signsAndSymptomsID = clinicalService.submitSignsAndSymptoms(questionnaire);
         ServerLog.info(clientName + ": SUBMIT_SIGNS_AND_SYMPTOMS OK (questionnaire " + signsAndSymptomsID + ")");
         return serverProtocol.okResponseWithID(ServerProtocol.SUBMIT_SIGNS_AND_SYMPTOMS, "signsAndSymptomsID", signsAndSymptomsID);
@@ -235,6 +241,7 @@ public class ServerController {
         requireLoggedIn();
         MonitoringSession monitoringSession = serverProtocol.parseMonitoringSession(data);
         requireOwnData(monitoringSession.getPatientID());
+        requireChosenDoctor(monitoringSession.getPatientID());
 
         // The questionnaire of the session must exist and belong to the same patient
         SignsAndSymptoms questionnaire = clinicalService.getSignsAndSymptomsById(monitoringSession.getSignsAndSymptomsID());
@@ -417,6 +424,37 @@ public class ServerController {
     private void requireOwnData(int patientIDInRequest) {
         if (patientIDInRequest != requireLoggedIn()) {
             throw new IllegalArgumentException("You can only send or read your own data");
+        }
+    }
+
+    /**
+     * A patient can only send questionnaires and recordings after choosing a doctor in "Find a doctor": every piece of
+     * data that reaches the hospital must have a doctor who can review it (the doctor application only shows the
+     * patients that chose that doctor).
+     */
+    private void requireChosenDoctor(int patientID) {
+        Patient patient = authenticationService.getPatientById(patientID);
+        if (patient == null || patient.getAssignedDoctorID() <= 0) {
+            throw new IllegalStateException("Please choose your doctor first (Find a doctor) before sending signs, symptoms or recordings");
+        }
+    }
+
+    /**
+     * Deletes the account of an unfinished registration of this connection (USER_REGISTRATION done, but
+     * CLIENT_REGISTRATION never arrived). It never throws, because it is also called when the connection closes.
+     */
+    private void cancelUnfinishedRegistration() {
+        Integer userID = registeredUserID;
+        registeredUserID = null;
+        if (userID == null) {
+            return;
+        }
+        try {
+            if (authenticationService.cancelUnfinishedRegistration(userID)) {
+                ServerLog.info(clientName + ": unfinished registration of user " + userID + " cancelled (step 2 never arrived)");
+            }
+        } catch (RuntimeException e) {
+            ServerLog.error(clientName + ": the unfinished registration of user " + userID + " could not be cancelled: " + e.getMessage());
         }
     }
 

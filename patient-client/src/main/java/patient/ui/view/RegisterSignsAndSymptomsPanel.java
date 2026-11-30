@@ -265,8 +265,8 @@ public class RegisterSignsAndSymptomsPanel extends JPanel {
                 // Collect the patient's answers
                 SignsAndSymptoms signsAndSymptomsQuestionnaire = collectQuestionnaireAnswers();
 
-                // Register the questionnaire locally in the controller. It will be submitted to the hospital server once
-                //the physiological signal acquisition has been completed
+                // Send the questionnaire to the hospital server. When the server has saved it, the controller shows the
+                //signal selection panel (the questionnaire is sent BEFORE the physiological signal acquisition)
                 patientActions.registerSignsAndSymptoms(signsAndSymptomsQuestionnaire);
             }
         });

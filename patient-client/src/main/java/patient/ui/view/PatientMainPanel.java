@@ -8,8 +8,6 @@ import java.awt.*;
 import java.awt.event.ActionEvent;
 import java.awt.event.ActionListener;
 
-import java.awt.event.MouseAdapter;
-import java.awt.event.MouseEvent;
 
 public class PatientMainPanel extends JPanel {
     // Define the colors
@@ -40,7 +38,6 @@ public class PatientMainPanel extends JPanel {
 
     private PatientActions patientActions;
 
-   // private List<Notification> notifications;
 
     public PatientMainPanel(Patient patient, PatientActions patientActions) {
         this.patient = patient;
@@ -54,8 +51,8 @@ public class PatientMainPanel extends JPanel {
         // Set the header panel (logo + title + logout button)
         setHeaderPanel();
         /*
-        Set the main content area: left sidebar (with account data and settings button) and 2x2 grid workspace
-        (with my doctor / find a doctor, notification center, register signs & symptoms and my medical reports buttons).
+        Set the main content area: left sidebar (with account data and settings button) and a workspace with 3 rows
+        (register signs & symptoms, my medical reports and my doctor / find a doctor buttons).
          */
         JPanel mainPanel = new JPanel(new BorderLayout(15, 0));
         mainPanel.setBackground(BG_COLOR);
@@ -166,7 +163,7 @@ public class PatientMainPanel extends JPanel {
     }
 
     private void createWorkspacePanel(JPanel mainPanel){
-        JPanel workspacePanel = new JPanel(new GridLayout(2,2,15,15)); // grid of 2 columns and 2 rows with 15 pixel spacing
+        JPanel workspacePanel = new JPanel(new GridLayout(3,1,15,15)); // grid of 1 column and 3 rows with 15 pixel spacing
         workspacePanel.setBackground(BG_COLOR);
 
         // Button 1 of main workspace: Register signs & symptoms
@@ -191,53 +188,9 @@ public class PatientMainPanel extends JPanel {
         workspacePanel.add(medicalReportsButton);
 
 
-        // Button 3 of main workspace: Notification center
-        JPanel notificationPanel = new JPanel(new BorderLayout());
-        notificationPanel.setBackground(Color.WHITE);
-
-        boolean hasUnread = false;
-        Color borderColor = new Color(220, 225, 230);;
-        JLabel notificationTitle = new JLabel("My Notifications");
-
-       // if(notifications != null){
-           /* for(Notification currentNotification : notifications){
-                if(!currentNotification.isRead()){
-                    hasUnread = true;
-                    borderColor = new Color(180, 220, 235);
-                    notificationTitle = new JLabel("My Notifications (NEW!)");
-                    break;
-                }
-            }*/
-       // }
-        notificationPanel.setBorder(BorderFactory.createCompoundBorder(BorderFactory.createLineBorder(borderColor),
-                BorderFactory.createEmptyBorder(10, 10, 10, 10)));
-
-        notificationTitle.setFont(new Font("Arial", Font.BOLD, 16));
-        notificationTitle.setForeground(PRIMARY_BLUE);
-        notificationPanel.add(notificationTitle, BorderLayout.NORTH);
-
-        // Build a dynamic preview of the latest notifications
-        JPanel previewContainer = new JPanel();
-        previewContainer.setLayout(new BoxLayout(previewContainer, BoxLayout.Y_AXIS));
-        populateNotificationPreview(previewContainer);
-
-        previewContainer.setBackground(Color.WHITE);
-
-        notificationPanel.add(new JScrollPane(previewContainer), BorderLayout.CENTER);
-
-        // Make the entire notification card clickable to open the Notification Center
-        notificationPanel.setCursor(new Cursor(Cursor.HAND_CURSOR));
-        notificationPanel.addMouseListener(new MouseAdapter() {
-            @Override
-            public void mouseClicked(MouseEvent e) {
-                patientActions.showNotificationCenter();
-            }
-        });
-
-        workspacePanel.add(notificationPanel);
 
 
-        // Button 4 of main workspace: My doctor / Find a doctor
+        // Button 3 of main workspace: My doctor / Find a doctor
         doctorActionButton = new JButton();
         doctorActionButton.setFont(new Font("Arial", Font.BOLD, 16));
         doctorActionButton.setForeground(PRIMARY_BLUE);
@@ -252,38 +205,7 @@ public class PatientMainPanel extends JPanel {
         mainPanel.add(workspacePanel, BorderLayout.CENTER);
     }
 
-    /**
-     * Method used to display notifications in the NotificationCenter area of the Patient's main panel
-     * @param container
-     */
-    private void populateNotificationPreview(JPanel container){
-        container.removeAll(); // we empty the container
-//        if (notifications == null || notifications.isEmpty()) {
-//            JLabel emptyLabel = new JLabel("No new notifications");
-//            emptyLabel.setFont(new Font("Arial", Font.ITALIC, 12));
-//            emptyLabel.setForeground(new Color(120, 130, 140));
-//            container.add(emptyLabel);
-//        } else {
-//            // Show up to the 3 most recent notifications as a preview
-//            int limitNotificationsDisplayed = Math.min(notifications.size(), 3);
-//            for (int i = 0; i < limitNotificationsDisplayed; i++) {
-//                /*Notification currentNotification = notifications.get(i);
-//                JLabel itemLabel = new JLabel("• " + currentNotification.getTitle());
-//                Font font;
-//                if(currentNotification.isRead()){
-//                   font = new Font("Arial", Font.PLAIN, 12);
-//                } else{
-//                    font = new Font("Arial", Font.BOLD, 12);
-//                }
-//                itemLabel.setFont(font);
-//                itemLabel.setForeground(PRIMARY_BLUE);
-//                container.add(itemLabel);
-//                container.add(Box.createVerticalStrut(4));*/
-//            }
-//        }
-        container.revalidate();
-        container.repaint();
-    }
+
 
 
     private void setUpListeners() {
@@ -351,24 +273,7 @@ public class PatientMainPanel extends JPanel {
        }
     }
 
-    // TODO DELETE THIS METHOD WHEN EVERYTHING WORKS JUST FINE
-    private void exampleNotificationCenter(){
-        /*LocalDateTime timestamp1 = LocalDateTime.of(2026, 11, 13, 20, 20);
-        Notification notification1 = new Notification(1,2, "Trial 1", "Hello this is a message to try the notification center",
-                 timestamp1, NotificationType.SYSTEM_REMINDER);
-        LocalDateTime timestamp2 = LocalDateTime.of(2026, 11, 15, 2, 10);
-        Notification notification2 = new Notification(1,-1, "Trial 2", "Hello this is a message to try the notification center",
-                timestamp2, NotificationType.DOCTOR_FEEDBACK);
-        LocalDateTime timestamp3 = LocalDateTime.of(2026, 11, 15, 16, 40);
-        Notification notification3 = new Notification(1,-1, "Trial 3", "Hello this is a message to try the notification center",
-                timestamp3, NotificationType.DOCTOR_FEEDBACK);
-        notifications.add(notification1);
-        notifications.add(notification2);
-        notifications.add(notification3);*/
-    }
 
-    // TODO add this method so that when a socket message arrives, the controller can instantly update the dashboard preview
-    public void refreshNotifications(){
 
-    }
+
 }
