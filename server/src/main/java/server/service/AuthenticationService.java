@@ -33,7 +33,6 @@ public class AuthenticationService {
      * @param patientManager PatientManagerJDBC object.
      */
     public AuthenticationService(UserManagerJDBC userManager, DoctorManagerJDBC doctorManager, PatientManagerJDBC patientManager){
-        // TODO SHOULD WE CHECK THE RECEIVED OBJECTS ARE NOT NULL?
         this.userManager = userManager;
         this.doctorManager = doctorManager;
         this.patientManager = patientManager;
@@ -171,7 +170,6 @@ public class AuthenticationService {
         }
         try {
             boolean doctorAssignedSuccessfully = patientManager.updateAssignedDoctor(patientID, doctorID);
-            // TODO I SHOULD ALSO ADD THE PATIENT TO THE LIST OF PATIENTS OF THE DOCTOR HERE
 
             if(!doctorAssignedSuccessfully){
                 throw new IllegalStateException("Error assigning the doctor ");
@@ -238,7 +236,6 @@ public class AuthenticationService {
             throw new IllegalStateException("Error finding the doctor ", e);
         }
     }
-    // TODO ADD PASSWORD HASHERS HELPERS HERE
 
     // Doctor application
 
