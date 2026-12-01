@@ -26,11 +26,11 @@ public interface PatientActions {
     void updatePatientData(String updatedName, String updatedSurname, String updatedEmail, String updatedPhone, String updatedDob); // method used to
     // update a patient's personal data
 
-    void retrieveAvailableDoctorSearch(); // this method is used to show the user the "My doctor" or "Find a doctor" panel
+    void getAvailableDoctorSearch(); // this method is used to show the user the "My doctor" or "Find a doctor" panel
 
     void assignDoctorToPatient(int doctorID);
 
-    void retrieveAssignedDoctorDetails();
+    void getAssignedDoctorDetails();
 
     void disconnect(); // this method could be in the common package
 
@@ -42,9 +42,9 @@ public interface PatientActions {
 
     void submitMonitoringWorkflow(); // sends questionnaire -> monitoring session -> 60 blocks of frames to the hospital
 
-    void retrieveMedicalReports(); // should this method receive a patientID as parameter?
+    void getMedicalReports(); // should this method receive a patientID as parameter?
 
-    void exportSessionsAsPDF(List<MonitoringSession> sessionsToBeExportedAsPDF, List<SignsAndSymptoms> questionnaires); // Method that exports provided sessions to PDF
+    void exportSessionsAsPDF(List<MonitoringSession> sessionsToBeExportedAsPDF); // Method that exports provided sessions to PDF
 
 
 

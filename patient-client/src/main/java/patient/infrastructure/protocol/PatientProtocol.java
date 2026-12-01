@@ -521,13 +521,13 @@ public class PatientProtocol {
     }
 
     /**
-     * Reads the explanation ("info") of a server response, for example the reason why a monitoring block was rejected.
-     * fromJsonMonitoring() only returns the index of the rejected block, so the controller uses this method to show the
-     * reason to the patient.
+     * Reads the "info" field of a server's response, for example the reason why a monitoring block was rejected.
      * @param json JSON-format string containing the server's response
      * @return the text of the "info" field, or a general message if the response has no "info"
      */
-    public String readInfo(String json){
+    public String fromJsonInfo(String json){
+        // NOTE: fromJsonMonitoring() only returns the index of the rejected block, so the controller uses this method to show the
+        //reason to the patient
         try{
             JsonObject response = gson.fromJson(json, JsonObject.class);
             if(response != null && response.has("info") && response.get("info").isJsonPrimitive()){

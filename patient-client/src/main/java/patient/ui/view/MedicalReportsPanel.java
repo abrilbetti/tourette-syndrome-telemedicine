@@ -254,32 +254,7 @@ public class MedicalReportsPanel extends JPanel {
                                 JOptionPane.WARNING_MESSAGE
                         );
                     } else {
-                        // TODO delete this lines
-                        // TODO: Pass selectedSessions to controller / PDF generator service
-                        List<SignsAndSymptoms> questionnaires = new ArrayList<>();
-
-                        SignsAndSymptoms questionnaire1 = new SignsAndSymptoms(1, true, false, 4, true, false, 2, 3, 4);
-                        SignsAndSymptoms questionnaire2 = new SignsAndSymptoms(2, true, true, 1, true, true, 4, 2, 2);
-                        SignsAndSymptoms questionnaire3 = new SignsAndSymptoms(3, true, false, 3, true, false, 3, 3, 3);
-                        SignsAndSymptoms questionnaire4 = new SignsAndSymptoms(4, true, true, 3, true, true, 3, 3, 3);
-                        questionnaires.add(questionnaire1);
-                        questionnaires.add(questionnaire2);
-                        questionnaires.add(questionnaire3);
-                        questionnaires.add(questionnaire4);
-
-                        // TODO implement the protocol so that the signs and symptoms are obtained
-//                        for(MonitoringSession session : selectedSessions) {
-//                            questionnaires.add(session.getSignsAndSymptomsID())
-//                        }
-                        patientActions.exportSessionsAsPDF(selectedSessions, questionnaires);
-                        JOptionPane.showMessageDialog(
-                                MedicalReportsPanel.this,
-                                "Exporting " + selectedSessions.size() + " report(s) as PDF...",
-                                "Export Successful",
-                                JOptionPane.INFORMATION_MESSAGE
-                        );
-                        // We redirect the user to the MainPanel again
-                        patientActions.showPatientMainPanel();
+                        patientActions.exportSessionsAsPDF(selectedSessions);
                     }
                 }
             }

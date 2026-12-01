@@ -225,13 +225,13 @@ public class PatientMainPanel extends JPanel {
                     patientActions.showRegisterSignsAndSymptomsPanel();
                 } else if(source == medicalReportsButton){
                     // Redirect to the panel that shows a patient's medical reports
-                    patientActions.retrieveMedicalReports(); // should this method receive a patientID as parameter?
+                    patientActions.getMedicalReports(); // should this method receive a patientID as parameter?
 
                 } else if(source == doctorActionButton){
                     if(patient.getAssignedDoctorID() == -1){
-                        patientActions.retrieveAvailableDoctorSearch(); // button = "Find a doctor" --> displays a table with available doctors
+                        patientActions.getAvailableDoctorSearch(); // button = "Find a doctor" --> displays a table with available doctors
                     } else{
-                        patientActions.retrieveAssignedDoctorDetails(); // Opens "My doctor" info & options
+                        patientActions.getAssignedDoctorDetails(); // Opens "My doctor" info & options
                     }
                 }
             }

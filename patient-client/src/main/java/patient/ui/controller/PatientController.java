@@ -17,9 +17,9 @@ import patient.service.PDFReportGenerator;
 import patient.ui.PatientActions;
 import patient.ui.view.AppFrame;
 import patient.ui.view.*;
+import java.util.function.Consumer;
 
 import javax.swing.*;
-import java.awt.*;
 import java.awt.event.ActionEvent;
 import java.awt.event.ActionListener;
 import java.io.File;
@@ -42,11 +42,10 @@ public class PatientController implements PatientActions {
     private Patient loggedInPatient;
     private User registeredUser;
 
-
-    private List<SignsAndSymptoms> questionnaires = new ArrayList<>(); // TODO delete this since it is only used for the mocking trial
     private final MonitoringService monitoringService; // final because we only need one instance thought the PatientController lifetime
     // We reuse the same MonitoringService for different monitorings, while the service itself creates a new AcquisitionTask for each acquisition
 
+    // Network
     private final PatientServerConnection patientServerConnection;
     private final NetworkService networkService; // final because the reference to the object does not change. However,
     //its internal attributes can change each time a new network operation has been started
@@ -497,7 +496,7 @@ public class PatientController implements PatientActions {
       */
     @Override
     public void updatePatientData(String name, String surname, String email, String telephone, String dob) {
-        // 1. We check the new data BEFORE sending anything. The Patient constructor checks the date and the phone number.
+        // We check the new data BEFORE sending anything. The Patient constructor checks the date and the phone number.
         //We create a NEW Patient object: the logged-in patient only changes when the server has saved the data
         if(name.isBlank() || surname.isBlank() || email.isBlank() || telephone.isBlank() || dob.isBlank()){
             JOptionPane.showMessageDialog(appFrame, "Please fill in all the fields.",
@@ -522,14 +521,14 @@ public class PatientController implements PatientActions {
             return;
         }
 
-        // 2. We send the new data and wait for the answer in the background (the window does not freeze)
+        // We send the new data and wait for the answer in the background (the window does not freeze)
         try {
             String jsonRequest = patientProtocol.toJsonUpdatePatientInfo(updatedPatient);
             NetworkTask task = networkService.submitSingleMessage(jsonRequest);
             whenTaskFinishes(task, response -> {
                 try {
                     if (patientProtocol.fromJsonUpdatePatientInfo(response)) {
-                        // 3. The server saved the data: only now we change the logged-in patient. We use the setters (and do
+                        // The server saved the data: only now we change the logged-in patient. We use the setters (and do
                         //not replace the object) because the dashboard panel keeps a reference to this same Patient object
                         loggedInPatient.setName(updatedPatient.getName());
                         loggedInPatient.setSurname(updatedPatient.getSurname());
@@ -559,7 +558,7 @@ public class PatientController implements PatientActions {
      * These 2 functions are used to show the user the "My doctor" or "Find a doctor" panel.
       */
     @Override
-    public void retrieveAvailableDoctorSearch(){
+    public void getAvailableDoctorSearch(){
         // First, we check if there is an existent connection between the patient and the server
         if(!ensureConnected()){
             return;
@@ -740,12 +739,12 @@ public class PatientController implements PatientActions {
      * the patient. In this way we do not need a new action in the protocol.
      */
     @Override
-    public void retrieveAssignedDoctorDetails(){
+    public void getAssignedDoctorDetails(){
         if(loggedInPatient == null){
             return;
         }
         if(loggedInPatient.getAssignedDoctorID() <= 0){ // no doctor yet: we show the list of doctors instead
-            retrieveAvailableDoctorSearch();
+            getAvailableDoctorSearch();
             return;
         }
         // First, we check if there is an existent connection between the patient and the server
@@ -1319,7 +1318,7 @@ public class PatientController implements PatientActions {
                         submissionCompleted();
                     } else { // the server answered ERROR to one block: its "info" explains why
                         submissionFailed("The hospital did not accept part " + (totalConfirmedBlocksCounter + 1) + " of "
-                                + blocks.size() + " of the recording: " + patientProtocol.readInfo(task.getRawResponseFromServer()));
+                                + blocks.size() + " of the recording: " + patientProtocol.fromJsonInfo(task.getRawResponseFromServer()));
                     }
                 }
             });
@@ -1362,9 +1361,7 @@ public class PatientController implements PatientActions {
      * to a patient.
      */
     @Override
-    public void retrieveMedicalReports(){
-        // TODO HERE WE SHOULD ALSO USE THE SERIALIZE AND DESERIALIZE SIGNS AND SYMPTOMS METHODS FROM PATIENT PROTOCOL
-
+    public void getMedicalReports(){
         // First, we check if there is an existent connection between the patient and the server
         if(!ensureConnected()){
             return;
@@ -1423,96 +1420,156 @@ public class PatientController implements PatientActions {
             });
             timer.start();
         } catch (IllegalArgumentException | IllegalStateException ex) {
-            JOptionPane.showMessageDialog(
-                    appFrame,
+            JOptionPane.showMessageDialog(appFrame,
                     ex.getMessage(),
                     "Retrieve Monitoring Sessions Error",
-                    JOptionPane.ERROR_MESSAGE
-            );
+                    JOptionPane.ERROR_MESSAGE);
         }
-
-        // TODO DELETE THE LINES BELOW ONCE EVERYTHING WORKS FINE!!
-//        LocalDateTime startTime = LocalDateTime.of(2026, 11, 13, 20, 20);
-//        LocalDateTime endTime = LocalDateTime.of(2026, 11, 13, 20, 35);
-//        LocalDateTime endTime2 = LocalDateTime.of(2026, 11, 13, 22, 40);
-//        LocalDateTime endTime3 = LocalDateTime.of(2026, 11, 13, 21, 10);
-//
-//        SignsAndSymptoms questionnaire1 = new SignsAndSymptoms(1, true, false, 4, true, false, 2, 3, 4);
-//        SignsAndSymptoms questionnaire2 = new SignsAndSymptoms(2, true, true, 1, true, true, 4, 2, 2);
-//        SignsAndSymptoms questionnaire3 = new SignsAndSymptoms(3, true, false, 3, true, false, 3, 3, 3);
-//        SignsAndSymptoms questionnaire4 = new SignsAndSymptoms(4, true, true, 3, true, true, 3, 3, 3);
-//        List<SignsAndSymptoms> questionnaires = new ArrayList<>();
-//        questionnaires.add(questionnaire1);
-//        questionnaires.add(questionnaire2);
-//        questionnaires.add(questionnaire3);
-//        questionnaires.add(questionnaire4);
-//
-//        MonitoringSession session1 = new MonitoringSession(1, loggedInPatient.getPatientID(), questionnaire1.getSignsAndSymptomsID(), startTime, endTime, MonitoringState.COMPLETED_MONITORING, SignalMeasured.ECG);
-//        MonitoringSession session2 = new MonitoringSession(2, loggedInPatient.getPatientID(), questionnaire2.getSignsAndSymptomsID(), startTime, endTime2, MonitoringState.COMPLETED_MONITORING, SignalMeasured.ECG);
-//        MonitoringSession session3 = new MonitoringSession(3, loggedInPatient.getPatientID(), questionnaire3.getSignsAndSymptomsID(), startTime, endTime3, MonitoringState.COMPLETED_MONITORING, SignalMeasured.EMG);
-//        MonitoringSession session4 = new MonitoringSession(4, loggedInPatient.getPatientID(), questionnaire4.getSignsAndSymptomsID(), startTime, endTime3, MonitoringState.COMPLETED_MONITORING, SignalMeasured.ECG);
-//
-//
-//        monitoringSessionList.add(session1);
-//        monitoringSessionList.add(session2);
-//        monitoringSessionList.add(session3);
-//        monitoringSessionList.add(session4);
     }
 
     /**
-     * Method that uses the retrieved MonitoringSession objects of showMedicalReport method and generates a PDF file
-     * with them that the user can download.
-     * @param sessionsToBeExportedAsPDF list of MonitoringSession objects.
+     * Method that retrieves the signs and symptoms questionnaires associated with the patient's monitoring sessions
+     * before exporting the PDF.
+     * @param sessionsToBeExportedAsPDF list of the selected monitoring sessions
      */
     @Override
-    public void exportSessionsAsPDF(List<MonitoringSession> sessionsToBeExportedAsPDF, List<SignsAndSymptoms> questionnaires){
+    public void exportSessionsAsPDF(List<MonitoringSession> sessionsToBeExportedAsPDF){
+        // Guard clauses
         // First, we check if there are any sessions in the list received as parameter
         if (sessionsToBeExportedAsPDF == null || sessionsToBeExportedAsPDF.isEmpty()) {
             JOptionPane.showMessageDialog(
                     appFrame,
                     "No sessions selected for export.",
                     "Warning",
-                    JOptionPane.WARNING_MESSAGE
-            );
+                    JOptionPane.WARNING_MESSAGE);
+            return;
+        }
+        if (loggedInPatient == null) {
+            return;
+        }
+        if (!ensureConnected()) {
             return;
         }
 
-        // Once we've made sure the list contains sessions to export, we ask the user to choose a destination path
-        JFileChooser fileChooser = new JFileChooser();
-        fileChooser.setDialogTitle("Save " + loggedInPatient.getName() + " " + loggedInPatient.getSurname()+ "'s Medical Reports as PDF");
-        fileChooser.setSelectedFile(new File("" + loggedInPatient.getName() + loggedInPatient.getSurname() + "_Medical_Reports.pdf"));
+        // Preserve the patient and selected sessions associated with this request
+        Patient patientRequestingExport = loggedInPatient;
+        List<MonitoringSession> selectedSessions = new ArrayList<>(sessionsToBeExportedAsPDF);
 
-        int userSelection = fileChooser.showSaveDialog(appFrame);
-        // If the user clicks save, then we export the file
-        if (userSelection == JFileChooser.APPROVE_OPTION) {
-            File fileToSave = fileChooser.getSelectedFile();
+        try {
+            // Generate the request to retrieve the patient's questionnaires
+            String jsonRequest = patientProtocol.toJsonGetSignsAndSymptomsQuestionnaires(patientRequestingExport.getPatientID());
 
-            try{
-                // Call PDF generation utility
-                PDFReportGenerator pdfGenerator = new PDFReportGenerator();
-                pdfGenerator.generateReportsPDF(loggedInPatient, sessionsToBeExportedAsPDF, questionnaires, fileToSave);
+            // Start the background network operation
+            NetworkTask task = networkService.submitSingleMessage(jsonRequest);
 
-                // If the PDF was correctly exported, then we show the following message
-                JOptionPane.showMessageDialog(
-                        appFrame,
-                        "PDF successfully exported to: " + fileToSave.getAbsolutePath(),
-                        "Export Successful",
-                        JOptionPane.INFORMATION_MESSAGE
-                );
-            } catch(Exception e){
-                // If the exportation was unsuccessful, then we show the following message
-                JOptionPane.showMessageDialog(
-                        appFrame,
-                        "Error generating PDF: " + e.getMessage(),
-                        "Export Error",
-                        JOptionPane.ERROR_MESSAGE
-                );
-                e.printStackTrace();
-            }
+            // Wait asynchronously until the network task has finished
+            whenTaskFinishes(task, new Consumer<String>() {
+                @Override
+                public void accept(String response) {
+                    // Ensure that the original patient is still logged in
+                    if (loggedInPatient != patientRequestingExport) {
+                        return;
+                    }
+
+                    try {
+                        // Process from JSON the questionnaires returned by the server
+                        List<SignsAndSymptoms> questionnaires = patientProtocol.fromJsonGetSignsAndSymptomsQuestionnaires(response);
+
+                        // Generate the PDF using the retrieved questionnaires
+                        generateMedicalReportsPDF(selectedSessions, questionnaires);
+
+                    } catch (PatientProtocolException ex) {
+                        handleProtocolException(ex);
+                    } catch (IllegalArgumentException | IllegalStateException ex) {
+                        JOptionPane.showMessageDialog(appFrame,
+                                "Could not retrieve questionnaires: " + ex.getMessage(),
+                                "Medical Reports Error",
+                                JOptionPane.ERROR_MESSAGE);
+                    }
+                }
+            });
+
+        } catch (IllegalArgumentException | IllegalStateException ex) {
+            JOptionPane.showMessageDialog(appFrame,
+                    ex.getMessage(),
+                    "Medical Reports Error",
+                    JOptionPane.ERROR_MESSAGE);
         }
     }
 
+    /**
+     * This method generates a PDF containing the selected monitoring sessions and their associated signs and symptoms questionnaires.
+     * @param sessionsToBeExportedAsPDF list of selected monitoring sessions
+     * @param questionnaires list of questionnaires retrieved from the server
+     */
+    private void generateMedicalReportsPDF(List<MonitoringSession> sessionsToBeExportedAsPDF, List<SignsAndSymptoms> questionnaires) {
+        // Guard clause
+        if (loggedInPatient == null) { // we ensure that there is a logged-in patient
+            return;
+        }
 
+        Patient patientRequestingExport = loggedInPatient;
+
+        // Verify that every selected monitoring session has an associated signs and symptoms questionnaire
+        for (MonitoringSession session : sessionsToBeExportedAsPDF) {
+            boolean hasquestionnaireAssociated = false;
+
+            for (SignsAndSymptoms questionnaire : questionnaires) {
+                if (questionnaire != null && session.getPatientID() == patientRequestingExport.getPatientID() &&
+                        questionnaire.getPatientID() == patientRequestingExport.getPatientID() && session.getSignsAndSymptomsID() != null &&
+                        session.getSignsAndSymptomsID().equals(questionnaire.getSignsAndSymptomsID())) {
+                    hasquestionnaireAssociated = true;
+                    break;
+                }
+            }
+
+            // We don't allow to generate an incomplete medical report
+            if (!hasquestionnaireAssociated) {
+                JOptionPane.showMessageDialog(appFrame,
+                        "The signs and symptoms questionnaire associated " +
+                                "with monitoring session " +
+                                session.getMonitoringSessionID() +
+                                " could not be retrieved.",
+                        "Incomplete Medical Report",
+                        JOptionPane.ERROR_MESSAGE);
+                return;
+            }
+        }
+
+        // Ask the patient to choose a destination path
+        JFileChooser fileChooser = new JFileChooser();
+        fileChooser.setDialogTitle("Save " + patientRequestingExport.getName() + " " + patientRequestingExport.getSurname() + "'s Medical Reports as PDF");
+        fileChooser.setSelectedFile(new File(patientRequestingExport.getName() + patientRequestingExport.getSurname() + "_Medical_Reports.pdf"));
+        int userSelection = fileChooser.showSaveDialog(appFrame);
+
+        // If the patient cancels the file chooser, do not export anything
+        if (userSelection != JFileChooser.APPROVE_OPTION) {
+            return;
+        }
+
+        // Ensure that the original patient is still logged in
+        if (loggedInPatient != patientRequestingExport) {
+            return;
+        }
+
+        File fileToSave = fileChooser.getSelectedFile();
+
+        try {
+            // Call the PDF generation utility
+            PDFReportGenerator pdfGenerator = new PDFReportGenerator();
+            pdfGenerator.generateReportsPDF(patientRequestingExport, sessionsToBeExportedAsPDF, questionnaires, fileToSave);
+
+            // We inform the patient that the PDF was successfully generated
+            JOptionPane.showMessageDialog(appFrame, "PDF successfully exported to: " + fileToSave.getAbsolutePath(),
+                    "Export Successful",
+                    JOptionPane.INFORMATION_MESSAGE);
+
+        } catch (Exception ex) {
+            JOptionPane.showMessageDialog(appFrame, "Error generating PDF: " + ex.getMessage(), "Export Error",
+                    JOptionPane.ERROR_MESSAGE);
+            ex.printStackTrace();
+        }
+    }
 
 
     // METHODS USED TO SHOW A PANEL
@@ -1659,7 +1716,7 @@ public class PatientController implements PatientActions {
                             "Your doctor is the person who will review your data.",
                     "Choose Your Doctor First",
                     JOptionPane.INFORMATION_MESSAGE);
-            retrieveAvailableDoctorSearch();
+            getAvailableDoctorSearch();
             return;
         }
 
