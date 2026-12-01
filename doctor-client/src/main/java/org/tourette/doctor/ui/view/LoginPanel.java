@@ -15,16 +15,13 @@ import static org.tourette.doctor.ui.view.TicTrackStyle.*;
 public class LoginPanel extends JPanel {
 
     private final DoctorActions doctorActions;
-
-    private final JTextField serverField;
     private final JTextField usernameField;
     private final JPasswordField passwordField;
 
     /**
-     * @param doctorActions        controller that does the login
-     * @param defaultServerAddress address written at the start (normally "localhost")
+     * @param doctorActions controller that does the login
      */
-    public LoginPanel(DoctorActions doctorActions, String defaultServerAddress) {
+    public LoginPanel(DoctorActions doctorActions) {
         this.doctorActions = doctorActions;
 
         setLayout(new GridBagLayout()); // GridBagLayout: flexible grid of cells, centered in the window
@@ -51,12 +48,10 @@ public class LoginPanel extends JPanel {
         add(titleLabel, constraints);
 
         // Fields: label in column 0, field in column 1
-        serverField = new JTextField(defaultServerAddress, 18);
         usernameField = new JTextField(18);
         passwordField = new JPasswordField(18);
-        addRow(constraints, 3, "Server address:", serverField);
-        addRow(constraints, 4, "Username:", usernameField);
-        addRow(constraints, 5, "Password:", passwordField);
+        addRow(constraints, 3, "Username:", usernameField);
+        addRow(constraints, 4, "Password:", passwordField);
 
         constraints.gridx = 0;
         constraints.gridy = 6;
@@ -77,7 +72,7 @@ public class LoginPanel extends JPanel {
         passwordField.addActionListener(e -> onLogin()); // Enter in the password field = Login
         registerButton.addActionListener(e -> {
             passwordField.setText("");
-            doctorActions.startRegistration(serverField.getText());
+            doctorActions.startRegistration();
         });
     }
 
@@ -99,7 +94,7 @@ public class LoginPanel extends JPanel {
             return;
         }
         passwordField.setText(""); // the password is never left on the screen
-        doctorActions.login(serverField.getText(), username, password); // the controller clears the array
+        doctorActions.login(username, password); // the controller clears the array
     }
 }
 

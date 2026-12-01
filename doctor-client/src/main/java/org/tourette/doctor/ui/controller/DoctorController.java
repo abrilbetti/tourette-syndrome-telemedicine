@@ -82,7 +82,6 @@ public class DoctorController implements DoctorActions {
     private int runningTasks = 0;
 
     // Registration in two steps: the data of step 1 waits here until step 2
-    private String registrationServerAddress;
     private String registrationUsername;
     private char[] registrationPassword;
 
@@ -115,8 +114,7 @@ public class DoctorController implements DoctorActions {
     /** Creates the screens that exist from the start (the dashboard is created after the login) */
     public void setAppFrame(AppFrame appFrame) {
         this.appFrame = appFrame;
-        appFrame.addCard(new LoginPanel(this, defaultServerAddress), LOGIN);
-        appFrame.addCard(new RegistrationAccountPanel(this), REGISTRATION_ACCOUNT);
+        appFrame.addCard(new LoginPanel(this), LOGIN);        appFrame.addCard(new RegistrationAccountPanel(this), REGISTRATION_ACCOUNT);
         appFrame.addCard(new DoctorRegistrationPersonalInfoPanel(this), REGISTRATION_PERSONAL);
     }
 
@@ -139,12 +137,12 @@ public class DoctorController implements DoctorActions {
     // Login and registration
 
     @Override
-    public void login(String serverAddress, String username, char[] password) {
+    public void login(String username, char[] password) {
         String passwordText = new String(password); // JSON needs a String; the char[] is cleared at once
         Arrays.fill(password, '\0');
         ServerAddress address;
         try {
-            address = ServerAddress.parse(serverAddress);
+            address = ServerAddress.parse(defaultServerAddress);
         } catch (IllegalArgumentException e) {
             showWarning(e.getMessage());
             return;
@@ -167,14 +165,13 @@ public class DoctorController implements DoctorActions {
     }
 
     @Override
-    public void startRegistration(String serverAddress) {
+    public void startRegistration() {
         try {
-            ServerAddress.parse(serverAddress); // only to check it now, before the doctor fills in the forms
+            ServerAddress.parse(defaultServerAddress); // only to check it now, before the doctor fills in the forms
         } catch (IllegalArgumentException e) {
             showWarning(e.getMessage());
             return;
         }
-        registrationServerAddress = serverAddress;
         showRegistrationAccountScreen();
     }
 
@@ -213,8 +210,7 @@ public class DoctorController implements DoctorActions {
             showWarning("Please write your email.");
             return;
         }
-        ServerAddress address = ServerAddress.parse(registrationServerAddress == null ? defaultServerAddress
-                : registrationServerAddress);
+        ServerAddress address = ServerAddress.parse(defaultServerAddress);
         lastServerAddress = address.toString();
         String request = doctorProtocol.toJsonDoctorRegistration(registrationUsername, new String(registrationPassword),
                 name.trim(), surname.trim(), email.trim(), DoctorSpecialty.valueOf(specialty), Gender.valueOf(gender));

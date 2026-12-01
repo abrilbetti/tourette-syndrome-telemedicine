@@ -19,14 +19,13 @@ public interface DoctorActions {
 
     /**
      * Connects to the server and logs in.
-     * @param serverAddress address of the server, for example "localhost", "192.168.1.20" or "192.168.1.20:9000"
-     * @param username      username of the doctor
-     * @param password      typed password (the array is cleared after use)
+     * @param username username of the doctor
+     * @param password typed password (the array is cleared after use)
      */
-    void login(String serverAddress, String username, char[] password);
+    void login(String username, char[] password);
 
     /** Step 0 of the registration: remembers the server address of the login screen and opens step 1 */
-    void startRegistration(String serverAddress);
+    void startRegistration();
 
     /** Step 1 of the registration: username and password (typed twice). Opens step 2 if they are valid */
     void continueRegistration(String username, char[] password, char[] repeatedPassword);

@@ -166,6 +166,7 @@ public class ConnectionManagerJDBC {
                 addColumnIfMissing(connection, "monitoring_sessions", "ecg_file", "TEXT");
                 addColumnIfMissing(connection, "monitoring_sessions", "emg_file", "TEXT");
                 // The same for the comment of the doctor (columns added for the doctor application)
+                // TODO CHECK IF WE LEAVE THESE 2 LINES OR NOT
                 addColumnIfMissing(connection, "monitoring_sessions", "doctor_feedback", "TEXT");
                 addColumnIfMissing(connection, "monitoring_sessions", "feedback_time", "TEXT");
                 connection.commit();
