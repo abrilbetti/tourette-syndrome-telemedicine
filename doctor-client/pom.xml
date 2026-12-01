@@ -31,4 +31,20 @@
             <version>2.13.1</version>
         </dependency>
     </dependencies>
+
+    <properties>
+        <app.mainClass>org.tourette.doctor.DoctorApp</app.mainClass>
+    </properties>
+
+    <build>
+        <finalName>doctor-client</finalName>
+
+        <plugins>
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-shade-plugin</artifactId>
+            </plugin>
+        </plugins>
+    </build>
+
 </project>

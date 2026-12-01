@@ -46,4 +46,20 @@
             <version>2.13.1</version>
         </dependency>
     </dependencies>
+
+    <properties>
+        <app.mainClass>patient.PatientApp</app.mainClass>
+    </properties>
+
+    <build>
+        <finalName>patient-client</finalName>
+
+        <plugins>
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-shade-plugin</artifactId>
+            </plugin>
+        </plugins>
+    </build>
+
 </project>
