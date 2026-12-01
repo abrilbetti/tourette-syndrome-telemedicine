@@ -1,0 +1,12 @@
+# TicTrack-address of the hospital server for THIS computer
+#
+# HOW TO USE IT:
+#  1. Copy this file in the same folder (the project folder) and call the copy tictrack.properties   (without ".example").
+#  2. On the computer that runs the server, start AdminApp: it shows "Patients connect to: x.x.x.x".
+#  3. Write that address below (server.host) and save. Start PatientApp / DoctorApp again.
+#
+# - If the server runs on THIS same computer, you do not need the file (the default is localhost).
+# - tictrack.properties is in .gitignore: your IP address is not uploaded to GitHub.
+
+server.host=localhost
+server.port=9000

@@ -1,6 +1,7 @@
 package patient;
 
 import patient.infrastructure.network.PatientServerConnection;
+import patient.infrastructure.network.ServerAddressConfig;
 import patient.ui.view.AppFrame;
 import patient.ui.controller.PatientController;
 
@@ -21,8 +22,13 @@ public class PatientApp {
             }
 
 
-            // Create the connection TODO THIS MUST BE FIXED, WE NEED TO ESTABLISH CONNECTION WITH THE SERVER IN ORDER TO RUN THIS CLASS
-            PatientServerConnection patientServerConnection = new PatientServerConnection("localhost", 9000);
+
+            // Address of the hospital server: read from tictrack.properties (if there is no file: localhost:9000)
+            ServerAddressConfig serverAddress = ServerAddressConfig.load();
+
+            // Create the connection (it is opened later, with the first request: login or registration)
+            PatientServerConnection patientServerConnection =
+                    new PatientServerConnection(serverAddress.getHost(), serverAddress.getPort());
             // Create the controller
             PatientController controller = new PatientController(patientServerConnection);
 

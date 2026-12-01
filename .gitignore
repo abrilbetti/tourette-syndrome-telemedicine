@@ -31,5 +31,9 @@ logs/
 hs_err_pid*
 replay_pid*
 
+# Address of the hospital server of EACH computer (every member has his/her own copy).
+# Only the template tictrack.properties.example is uploaded.
+tictrack.properties
+
 # Working copies made by generate-tls-keys; the real files are copied to the modules
 tls/generated/
