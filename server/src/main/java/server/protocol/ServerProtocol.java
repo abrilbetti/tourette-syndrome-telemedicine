@@ -33,18 +33,15 @@ import java.util.Set;
 /**
  * Text-based protocol of the TicTrack server: it converts the JSON lines received from the patient application and
  * from the doctor application into Java objects, and the results of the server into JSON response lines.
- * <p>
+ *
  * Every message is ONE JSON object in ONE line (the line break "\n" marks the end of the message).
- * <ul>
- *     <li>Request (client to server): {"type":"REQUEST","action":"LOGIN","data":{...}}</li>
- *     <li>Response (server to client): {"type":"RESPONSE","action":"LOGIN","status":"OK"|"ERROR","data":...,"info":"..."}</li>
- * </ul>
+ *  Request (client to server): {"type":"REQUEST","action":"LOGIN","data":{...}}
+ *  Response (server to client): {"type":"RESPONSE","action":"LOGIN","status":"OK"|"ERROR","data":...,"info":"..."}
+ *
  * This class is the server-side partner of PatientProtocol (patient application) and DoctorProtocol (doctor
  * application): the action names, the field names and the monitoring constants are exactly the same in the classes.
- * <p>
  * This class only reads and writes JSON. It never uses the database: that is the job of the ServerController and
  * the services. It has no state that changes, so one single object can be shared by all the client threads.
- * <p>
  * The server never trusts the client: every field is checked here (type and range) before it is used.
  */
 public class ServerProtocol {
@@ -53,7 +50,7 @@ public class ServerProtocol {
     public static final String REQUEST = "REQUEST";
     public static final String RESPONSE = "RESPONSE";
 
-    // Actions (the same names as in PatientProtocol)
+    // Response Actions of the patient application
     public static final String USER_REGISTRATION = "USER_REGISTRATION";
     public static final String CLIENT_REGISTRATION = "CLIENT_REGISTRATION";
     public static final String LOGIN = "LOGIN";
@@ -66,7 +63,7 @@ public class ServerProtocol {
     public static final String UPDATE_PATIENT_INFO = "UPDATE_PATIENT_INFO";
     public static final String GET_SIGNS_AND_SYMPTOMS_QUESTIONNAIRES = "GET_SIGNS_AND_SYMPTOMS_QUESTIONNAIRES";
 
-    // Actions of the doctor application (the same names as in DoctorProtocol)
+    // Response Actions of the doctor application
     public static final String DOCTOR_REGISTRATION = "DOCTOR_REGISTRATION";
     public static final String DOCTOR_LOGIN = "DOCTOR_LOGIN";
     public static final String GET_ASSIGNED_PATIENTS = "GET_ASSIGNED_PATIENTS";

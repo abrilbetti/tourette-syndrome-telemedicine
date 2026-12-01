@@ -504,7 +504,3 @@ public class ServerController {
         return serverProtocol.errorResponse(action, info);
     }
 }
-
-
-
-
