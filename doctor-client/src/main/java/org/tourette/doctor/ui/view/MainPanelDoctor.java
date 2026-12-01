@@ -311,7 +311,7 @@ public class MainPanelDoctor extends JPanel {
 
         JPanel commentColumn = new JPanel(new BorderLayout(0, 6));
         commentColumn.setBackground(Color.WHITE);
-        commentColumn.add(fieldLabel("Your comment about this monitoring"), BorderLayout.NORTH);
+        commentColumn.add(fieldLabel("Clinical note for the patient's record"), BorderLayout.NORTH);
         commentArea.setLineWrap(true);
         commentArea.setWrapStyleWord(true);
         commentArea.setFont(new Font("Arial", Font.PLAIN, 13));

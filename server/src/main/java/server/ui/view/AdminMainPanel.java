@@ -19,8 +19,8 @@ import java.util.List;
 /**
  * Dashboard of the server administrator. It shows:
  * <ul>
- *     <li>the state of the server (running or stopped), its port and the addresses the patients must use;</li>
- *     <li>the connected patients, refreshed every second;</li>
+ *     <li>the state of the server (running or stopped), its port and the addresses the clients must use;</li>
+ *     <li>the connected clients, refreshed every second;</li>
  *     <li>the doctors, with a button to approve the ones waiting for approval;</li>
  *     <li>the activity log of the server (the same lines as the console).</li>
  * </ul>
@@ -171,9 +171,9 @@ public class AdminMainPanel extends JPanel {
         accountSidebarPanel.add(Box.createVerticalStrut(8));
         portValueLabel = addProfileField(accountSidebarPanel, "Port: ", "");
         accountSidebarPanel.add(Box.createVerticalStrut(8));
-        connectedValueLabel = addProfileField(accountSidebarPanel, "Connected patients: ", "");
+        connectedValueLabel = addProfileField(accountSidebarPanel, "Connected clients: ", "");
         accountSidebarPanel.add(Box.createVerticalStrut(8));
-        addressesValueLabel = addProfileField(accountSidebarPanel, "Patients connect to: ", "");
+        addressesValueLabel = addProfileField(accountSidebarPanel, "Clients connect to: ", "");
 
         mainPanel.add(accountSidebarPanel, BorderLayout.WEST);
     }
@@ -225,7 +225,7 @@ public class AdminMainPanel extends JPanel {
 
         JTabbedPane tabs = new JTabbedPane();
         tabs.setFont(new Font("Arial", Font.BOLD, 13));
-        tabs.addTab("Connected patients", createClientsTab());
+        tabs.addTab("Connected clients", createClientsTab());
         tabs.addTab("Doctors", createDoctorsTab());
         tabs.addTab("Activity log", createLogTab());
         workspacePanel.add(tabs, BorderLayout.CENTER);
@@ -234,7 +234,7 @@ public class AdminMainPanel extends JPanel {
     }
 
     private JComponent createClientsTab() {
-        clientsTableModel = new ReadOnlyTableModel(new String[]{"Client", "Address (IP:port)", "Logged-in patient"});
+        clientsTableModel = new ReadOnlyTableModel(new String[]{"Client", "Address (IP:port)", "Logged-in user"});
         JTable clientsTable = new JTable(clientsTableModel);
         styleTable(clientsTable);
         return new JScrollPane(clientsTable);
@@ -305,7 +305,7 @@ public class AdminMainPanel extends JPanel {
         addTestDoctorsButton.addActionListener(listener);
     }
 
-    /** Called every second by the timer: state of the server and connected patients */
+    /** Called every second by the timer: state of the server and connected clients */
     private void refreshServerState() {
         boolean running = adminController.isServerRunning();
         statusValueLabel.setText(running ? "RUNNING (TLS 1.3)" : "STOPPED");

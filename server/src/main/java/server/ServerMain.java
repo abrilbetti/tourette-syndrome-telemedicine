@@ -143,7 +143,7 @@ public class ServerMain {
     private void printHelp() {
         System.out.println("""
                 Commands:
-                  status            port and connected clients (and which patient is logged in)
+                  status            port and connected clients (and which patient or doctor is logged in)
                   doctors           list of doctors and their account status
                   approve <id>      approve a doctor account that is PENDING_APPROVAL
                   add-demo-doctors  create two approved test doctors (password %s)
@@ -157,8 +157,10 @@ public class ServerMain {
                 + server.getPortNumber() + " (TLS 1.3). Connected clients: " + clients.size());
         for (ClientHandler client : clients) {
             Integer patientID = client.getLoggedInPatientID();
-            System.out.println("  " + client.getClientName() + "  " + client.getRemoteAddress() + "  "
-                    + (patientID == null ? "not logged in" : "patient " + patientID));
+            Integer doctorID = client.getLoggedInDoctorID(); // the doctor application uses the same server
+            String user = (patientID != null) ? "patient " + patientID
+                    : (doctorID != null) ? "doctor " + doctorID : "not logged in";
+            System.out.println("  " + client.getClientName() + "  " + client.getRemoteAddress() + "  " + user);
         }
     }
 

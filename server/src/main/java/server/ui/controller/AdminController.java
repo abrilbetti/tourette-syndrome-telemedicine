@@ -382,8 +382,8 @@ public class AdminController {
         int connected = server.getConnectedClientCount();
         if (connected > 0) {
             int answer = JOptionPane.showConfirmDialog(appFrame,
-                    "There are " + connected + " connected patient(s).\nIf you continue they will be disconnected.\n\nContinue?",
-                    "Connected patients", JOptionPane.YES_NO_OPTION, JOptionPane.WARNING_MESSAGE);
+                    "There are " + connected + " connected client(s) (patients or doctors).\nIf you continue they will be disconnected.\n\nContinue?",
+                    "Connected clients", JOptionPane.YES_NO_OPTION, JOptionPane.WARNING_MESSAGE);
             return answer == JOptionPane.YES_OPTION;
         }
         return true;
